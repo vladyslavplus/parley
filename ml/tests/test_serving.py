@@ -23,6 +23,7 @@ from parley_ml.serving.artifacts import (
     CODE_PROVENANCE_NOT_SERVED,
     CODE_SCHEMA_UNSUPPORTED,
     MANIFEST_FILE,
+    UPLIFT_MODEL_FILE,
     load_registry,
 )
 from parley_ml.serving.contracts import CONTRACTS_DIR, MODEL_CONTRACTS, SAMPLES_DIR, generated_files, render_schema
@@ -367,7 +368,7 @@ def test_a_bad_checksum_marks_one_model_unavailable_and_the_others_still_score(
 ) -> None:
     root = _copy_stub(stub_root, tmp_path / "models")
     uplift_dir = next(p for p in root.iterdir() if p.name.startswith("crm_uplift-"))
-    (uplift_dir / "treated.ubj").write_bytes(b"tampered")
+    (uplift_dir / UPLIFT_MODEL_FILE).write_bytes(b"tampered")
 
     with _client(root) as test_client:
         models = test_client.get("/models", headers=KEY_HEADER).json()["models"]

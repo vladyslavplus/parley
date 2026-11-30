@@ -16,8 +16,8 @@ import numpy as np
 import xgboost as xgb
 
 from parley_ml.datasets.checksums import sha256_file, write_json
-from parley_ml.serving.artifacts import MANIFEST_FILE, MANIFEST_SCHEMA_VERSION, UPLIFT_FILES
-from parley_ml.serving.scoring import UPLIFT_FEATURE_ORDER, feature_matrix
+from parley_ml.serving.artifacts import MANIFEST_FILE, MANIFEST_SCHEMA_VERSION, UPLIFT_LEARNER, UPLIFT_MODEL_FILE
+from parley_ml.serving.scoring import UPLIFT_FEATURE_ORDER, feature_matrix, s_layout
 from parley_ml.serving.schemas import UpliftFeatures
 
 MODEL_NAME: Final = "crm_uplift"
@@ -94,23 +94,21 @@ def _fit(matrix: np.ndarray, labels: np.ndarray, seed: int) -> xgb.Booster:
         "eta": STUB_ETA,
         "seed": seed,
     }
-    data = xgb.DMatrix(matrix, label=labels, feature_names=list(UPLIFT_FEATURE_ORDER))
+    data = xgb.DMatrix(matrix, label=labels)
     return xgb.train(params, data, num_boost_round=STUB_ROUNDS)
 
 
 def write_stub_uplift(root: Path) -> Path:
-    """Write ``<root>/<version>/`` with two boosters and a schema 2 manifest. Returns the directory."""
+    """Write ``<root>/<version>/`` with one S-learner booster and a schema 2 manifest. Returns the directory."""
     seed = STUB_SEED
     matrix, treatment, outcome = _synthetic_rows(STUB_ROWS, seed)
-    treated_model = _fit(matrix[treatment == 1], outcome[treatment == 1], seed)
-    control_model = _fit(matrix[treatment == 0], outcome[treatment == 0], seed + 1)
+    model = _fit(s_layout(treatment, matrix), outcome, seed)
 
     version = stub_version()
     directory = root / version
     directory.mkdir(parents=True, exist_ok=True)
-    treated_path, control_path = directory / UPLIFT_FILES[0], directory / UPLIFT_FILES[1]
-    treated_model.save_model(treated_path)
-    control_model.save_model(control_path)
+    model_path = directory / UPLIFT_MODEL_FILE
+    model.save_model(model_path)
 
     manifest = {
         "schema_version": MANIFEST_SCHEMA_VERSION,
@@ -121,13 +119,11 @@ def write_stub_uplift(root: Path) -> Path:
         "provenance": PROVENANCE,
         "trained_at": STUB_VERSION_DATE.isoformat(),
         "note": STUB_NOTE,
+        "learner": UPLIFT_LEARNER,
         "feature_order": list(UPLIFT_FEATURE_ORDER),
         "segment_rules": STUB_RULES,
         "metrics": {"status": "stub, not evaluated"},
-        "files": {
-            UPLIFT_FILES[0]: sha256_file(treated_path),
-            UPLIFT_FILES[1]: sha256_file(control_path),
-        },
+        "files": {UPLIFT_MODEL_FILE: sha256_file(model_path)},
     }
     write_json(directory / MANIFEST_FILE, manifest)
     return directory

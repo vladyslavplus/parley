@@ -5,6 +5,9 @@ Each artifact is a directory ``<root>/<version>/`` holding ``manifest.json`` and
 ``provenance``, ``trained_at``, ``metrics`` and ``files`` (relative path -> sha256 of the file). Every listed file must
 match its checksum before the model is loaded. A model that fails a check is reported as unavailable with a stable
 code and is never loaded; the other models keep working.
+
+An uplift artifact is one S-learner booster (``model.ubj``). Its manifest says ``learner: "s_learner"``: the booster's
+feature 0 is the treatment flag and features 1..8 are ``feature_order``, so the flag is not part of ``feature_order``.
 """
 
 from __future__ import annotations
@@ -39,7 +42,8 @@ REQUIRED_MANIFEST_KEYS: Final[tuple[str, ...]] = (
     "trained_at",
     "files",
 )
-UPLIFT_FILES: Final[tuple[str, str]] = ("treated.ubj", "control.ubj")
+UPLIFT_MODEL_FILE: Final = "model.ubj"
+UPLIFT_LEARNER: Final = "s_learner"
 CLV_FILES: Final[tuple[str, ...]] = ("parameters.json",)
 # Segment thresholds, in the manifest. Mapping (first match): uplift below the do-not-disturb threshold ->
 # do_not_disturb; uplift at or above the persuadable threshold -> persuadable; control rate at or above the sure-thing
@@ -66,8 +70,7 @@ class ArtifactError(Exception):
 
 @dataclass(frozen=True)
 class UpliftPayload:
-    treated: xgb.Booster
-    control: xgb.Booster
+    booster: xgb.Booster  # S-learner: feature 0 is the treatment flag, then the features in feature_order
     rules: dict[str, float]
 
 
@@ -176,7 +179,9 @@ def _load_clv(directory: Path, manifest: dict[str, Any]) -> ClvPayload:
 
 
 def _load_uplift(directory: Path, manifest: dict[str, Any]) -> UpliftPayload:
-    files = _listed_files(manifest, UPLIFT_FILES)
+    files = _listed_files(manifest, (UPLIFT_MODEL_FILE,))
+    if manifest.get("learner") != UPLIFT_LEARNER:
+        raise ArtifactError(CODE_MANIFEST_INVALID, f"learner must be {UPLIFT_LEARNER!r}")
     feature_order = manifest.get("feature_order")
     if not isinstance(feature_order, list) or [str(name) for name in feature_order] != list(UPLIFT_FEATURE_ORDER):
         raise ArtifactError(
@@ -186,17 +191,14 @@ def _load_uplift(directory: Path, manifest: dict[str, Any]) -> UpliftPayload:
     rules = manifest.get("segment_rules")
     if not isinstance(rules, dict) or any(key not in rules for key in UPLIFT_RULE_KEYS):
         raise ArtifactError(CODE_MANIFEST_INVALID, f"segment_rules must define {list(UPLIFT_RULE_KEYS)}")
-    paths = {name: _verified_path(directory, name, files[name]) for name in UPLIFT_FILES}
+    path = _verified_path(directory, UPLIFT_MODEL_FILE, files[UPLIFT_MODEL_FILE])
     try:
-        treated = xgb.Booster()
-        treated.load_model(str(paths["treated.ubj"]))
-        control = xgb.Booster()
-        control.load_model(str(paths["control.ubj"]))
-        treated.set_param({"device": "cpu"})
-        control.set_param({"device": "cpu"})
+        booster = xgb.Booster()
+        booster.load_model(str(path))
+        booster.set_param({"device": "cpu"})
     except (xgb.core.XGBoostError, OSError, ValueError) as error:
         raise ArtifactError(CODE_LOAD_FAILED, "booster file could not be loaded") from error
-    return UpliftPayload(treated=treated, control=control, rules={k: float(rules[k]) for k in UPLIFT_RULE_KEYS})
+    return UpliftPayload(booster=booster, rules={k: float(rules[k]) for k in UPLIFT_RULE_KEYS})
 
 
 def load_model_directory(directory: Path) -> ModelInfo:

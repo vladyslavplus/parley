@@ -15,7 +15,7 @@ flowchart LR
 
     subgraph train["Training (fixed seeds and configs)"]
         upliftGrid["uplift.train_grid<br/>response, S-learner, T-learner<br/>XGBoost, validation grid"]
-        crmDemo["uplift.train_crm_demo<br/>T-learner on the semi-synthetic<br/>crm_uplift fixture"]
+        crmDemo["uplift.train_crm_demo<br/>S-learner on the semi-synthetic<br/>crm_uplift fixture"]
         clvFit["clv.fit<br/>BG/NBD and Gamma-Gamma MAP<br/>PyMC-Marketing"]
     end
 
@@ -26,7 +26,7 @@ flowchart LR
     end
 
     subgraph artifacts["Artifacts (git-ignored)"]
-        upliftModel["crm_uplift-&lt;date&gt;-&lt;hash&gt;/<br/>manifest.json, treated.ubj, control.ubj"]
+        upliftModel["crm_uplift-&lt;date&gt;-&lt;hash&gt;/<br/>manifest.json, model.ubj"]
         clvModel["clv_bgnbd_gg-&lt;date&gt;-&lt;hash&gt;/<br/>manifest.json, parameters.json"]
         stub["stub artifacts<br/>provenance stub<br/>pipeline check only"]
         results["ml/results<br/>CSV, Markdown, curves<br/>(committed)"]

@@ -20,7 +20,7 @@ from fastapi.testclient import TestClient
 from parley_ml.experiments.demo_effect import ContactFeatures, load_effect_config, tau
 from parley_ml.experiments.holdout import assign_arm
 from parley_ml.features.crm import FEATURE_FIELDS
-from parley_ml.serving.artifacts import MANIFEST_FILE, load_registry
+from parley_ml.serving.artifacts import MANIFEST_FILE, UPLIFT_MODEL_FILE, load_registry
 from parley_ml.serving.service import create_app
 from parley_ml.serving.settings import ML_ROOT, ServiceSettings, ServingConfig
 from parley_ml.serving.stub import write_stub_uplift
@@ -191,9 +191,10 @@ def test_training_writes_a_schema_two_artifact_labeled_semi_synthetic(trained: d
     assert len(manifest["training_data"]["snapshots"]) == 4
     assert manifest["training_data"]["test_snapshot"] == "2011-06-10T00:00:00+00:00"
     assert len(manifest["metrics"]["seed_table"]) == 2
-    for name in ("treated.ubj", "control.ubj"):
-        booster = xgb.Booster(model_file=str(directory / name))
-        assert booster.num_boosted_rounds() == manifest["rounds"][name.split(".")[0]]
+    assert manifest["learner"] == "s_learner"
+    assert list(manifest["files"]) == [UPLIFT_MODEL_FILE]
+    booster = xgb.Booster(model_file=str(directory / UPLIFT_MODEL_FILE))
+    assert booster.num_boosted_rounds() == manifest["rounds"]["s"]
 
 
 def test_the_report_leads_with_true_effect_metrics_and_names_the_references(trained: dict[str, Any]) -> None:
@@ -238,8 +239,10 @@ def test_the_service_serves_the_new_artifact_with_its_provenance(trained: dict[s
     model = load_registry(trained["root"] / "models").find(trained["result"]["version"])
     assert model is not None and model.available
     matrix = np.asarray([[float(item["features"][name]) for name in FEATURE_FIELDS] for item in items], dtype=np.float32)
-    expected_treated = model.payload.treated.inplace_predict(matrix)
-    expected_control = model.payload.control.inplace_predict(matrix)
+    saved = xgb.Booster(model_file=str(trained["result"]["artifact"] / UPLIFT_MODEL_FILE))
+    flag = np.ones((len(items), 1), dtype=np.float32)
+    expected_treated = saved.inplace_predict(np.hstack([flag, matrix]))
+    expected_control = saved.inplace_predict(np.hstack([0 * flag, matrix]))
     for score, p_treated, p_control in zip(body["scores"], expected_treated, expected_control, strict=True):
         assert score["p_treated"] == pytest.approx(float(p_treated), abs=1e-6)
         assert score["p_control"] == pytest.approx(float(p_control), abs=1e-6)
@@ -247,7 +250,7 @@ def test_the_service_serves_the_new_artifact_with_its_provenance(trained: dict[s
 
 def test_a_rerun_of_the_same_config_gives_the_same_artifact_bytes(trained: dict[str, Any]) -> None:
     directory = trained["result"]["artifact"]
-    names = ("treated.ubj", "control.ubj", MANIFEST_FILE)
+    names = (UPLIFT_MODEL_FILE, MANIFEST_FILE)
     before = {name: hashlib.sha256((directory / name).read_bytes()).hexdigest() for name in names}
 
     again = run(trained["config"], root=trained["root"], reproduce=True)

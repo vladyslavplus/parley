@@ -14,6 +14,7 @@ from typing import Any, Final
 import numpy as np
 import xgboost as xgb
 
+from parley_ml.serving.scoring import s_layout
 from parley_ml.uplift.data import SplitArrays
 
 FAMILY_RESPONSE: Final = "response"
@@ -73,10 +74,6 @@ def fit_booster(
     return FittedBooster(booster=booster, rounds=rounds)
 
 
-def _s_layout(treatment: np.ndarray, features: np.ndarray) -> np.ndarray:
-    return np.column_stack([treatment.astype(np.float32), features]).astype(np.float32, copy=False)
-
-
 class ResponseLearner:
     """P(outcome | x), trained on treated rows only. Ranks by response, not by uplift."""
 
@@ -111,9 +108,9 @@ class SLearner:
 
     def fit(self, train: SplitArrays, val: SplitArrays, outcome: str, settings: BoosterSettings) -> dict[str, int]:
         self.models["s"] = fit_booster(
-            _s_layout(train.treatment, train.features),
+            s_layout(train.treatment, train.features),
             train.outcome(outcome),
-            _s_layout(val.treatment, val.features),
+            s_layout(val.treatment, val.features),
             val.outcome(outcome),
             settings,
         )
@@ -121,8 +118,8 @@ class SLearner:
 
     def score(self, features: np.ndarray) -> np.ndarray:
         model = self.models["s"]
-        treated = model.predict(_s_layout(np.ones(features.shape[0], dtype=np.int8), features))
-        control = model.predict(_s_layout(np.zeros(features.shape[0], dtype=np.int8), features))
+        treated = model.predict(s_layout(np.ones(features.shape[0], dtype=np.int8), features))
+        control = model.predict(s_layout(np.zeros(features.shape[0], dtype=np.int8), features))
         return treated - control
 
 

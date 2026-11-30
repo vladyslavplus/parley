@@ -1,4 +1,4 @@
-"""Scoring math shared by the service and the stub artifact: T-learner uplift, segment mapping and CLV closed forms."""
+"""Scoring math shared by the service and the stub artifact: S-learner uplift, segment mapping and CLV closed forms."""
 
 from __future__ import annotations
 
@@ -31,13 +31,19 @@ def feature_matrix(rows: Sequence[UpliftFeatures]) -> np.ndarray:
     return np.asarray(values, dtype=np.float32).reshape(len(rows), len(UPLIFT_FEATURE_ORDER))
 
 
+def s_layout(treatment: np.ndarray, features: np.ndarray) -> np.ndarray:
+    """S-learner input: the treatment flag as feature 0, then the features in ``UPLIFT_FEATURE_ORDER``. float32."""
+    return np.column_stack([treatment.astype(np.float32), features]).astype(np.float32, copy=False)
+
+
 def predict_uplift(payload: UpliftPayload, matrix: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """T-learner: response probability under treatment and under control, each from its own booster."""
-    if matrix.shape[0] == 0:
+    """S-learner: the one booster predicts the response probability with the treatment flag set to 1 and to 0."""
+    rows = matrix.shape[0]
+    if rows == 0:
         empty = np.zeros(0, dtype=np.float64)
         return empty, empty
-    p_treated = np.asarray(payload.treated.inplace_predict(matrix), dtype=np.float64)
-    p_control = np.asarray(payload.control.inplace_predict(matrix), dtype=np.float64)
+    p_treated = np.asarray(payload.booster.inplace_predict(s_layout(np.ones(rows, dtype=np.int8), matrix)), dtype=np.float64)
+    p_control = np.asarray(payload.booster.inplace_predict(s_layout(np.zeros(rows, dtype=np.int8), matrix)), dtype=np.float64)
     return p_treated, p_control
 
 

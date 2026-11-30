@@ -4,12 +4,12 @@ Pipeline validation on semi-synthetic data, not an effect estimate. Steps, in or
 1. Build the snapshot panel (real covariates and baseline outcomes, injected effect from the config). The primary
    snapshot carries the split and the only test rows; earlier snapshots are stacked as training rows for train
    customers.
-2. Fit the T-learner (one XGBoost model per arm) on the stacked training rows, early-stopped on ``validation_model``.
+2. Fit the S-learner (one XGBoost model over the treatment flag and the 8 features) on the stacked training rows, early-stopped on ``validation_model``.
 3. Choose the segment thresholds on ``validation_selection`` only, with a precision floor for do-not-disturb. When no
    threshold reaches the floor the label is switched off and the model never emits it.
 4. Open the primary test split once (recorded in the access log), score it with the frozen thresholds, and compute
    tau-based metrics, reference rows (perfect score and 300 random scores) and the seed table.
-5. Write ``<artifact root>/crm_uplift-<date>-<hash>/`` (schema 2, provenance ``semi_synthetic``) and the report.
+5. Write ``<artifact root>/crm_uplift-<date>-<hash>/`` (one booster, provenance ``semi_synthetic``) and the report.
 
 The report leads with true-effect metrics and never claims accuracy: the effect of one message on one person is never
 observed, so an uplift model has no accuracy, only a ranking.
@@ -39,7 +39,8 @@ from sklearn.metrics import roc_auc_score
 from parley_ml.datasets.checksums import sha256_file, write_json
 from parley_ml.evaluation.uplift import auuc, bootstrap, qini_coefficient, rank_sample, summarize, uplift_at_k
 from parley_ml.features.crm import FEATURE_FIELDS
-from parley_ml.serving.artifacts import MANIFEST_FILE, MANIFEST_SCHEMA_VERSION, UPLIFT_FILES
+from parley_ml.serving.artifacts import MANIFEST_FILE, MANIFEST_SCHEMA_VERSION, UPLIFT_LEARNER, UPLIFT_MODEL_FILE
+from parley_ml.serving.scoring import s_layout
 from parley_ml.serving.scoring import segment_of as served_segment
 from parley_ml.serving.settings import ML_ROOT
 from parley_ml.serving.stub import refuse_stub_in_artifact_root
@@ -60,7 +61,7 @@ from parley_ml.uplift.crm_demo_fixture import (
     stack_training_rows,
 )
 from parley_ml.uplift.data import SplitArrays
-from parley_ml.uplift.learners import BoosterSettings, TLearner
+from parley_ml.uplift.learners import BoosterSettings, FittedBooster, SLearner
 from parley_ml.uplift.test_access import check_access, record_attempt, update_attempt
 
 MODEL_NAME: Final = "crm_uplift"
@@ -165,7 +166,7 @@ def load_train_settings(config_path: Path, root: Path = ML_ROOT) -> TrainSetting
     )
 
 
-def _split_arrays(frame: pd.DataFrame, name: str) -> SplitArrays:
+def split_arrays(frame: pd.DataFrame, name: str) -> SplitArrays:
     rows = frame.loc[frame["split"] == name]
     return SplitArrays(
         name=name,
@@ -384,6 +385,14 @@ def segment_precision(true_labels: np.ndarray, predicted: np.ndarray, label: str
     }
 
 
+def _arm_probabilities(model: FittedBooster, features: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Response probability of the one S-learner booster with the treatment flag at 1 and at 0."""
+    rows = features.shape[0]
+    treated = model.predict(s_layout(np.ones(rows, dtype=np.int8), features)).astype(float)
+    control = model.predict(s_layout(np.zeros(rows, dtype=np.int8), features)).astype(float)
+    return treated, control
+
+
 def seed_table(
     settings: TrainSettings,
     orders: pd.DataFrame,
@@ -396,10 +405,10 @@ def seed_table(
         fixture = seeded_fixture(settings.fixture, index, settings.seed_stride)
         primary = build_fixture(orders, customer_refs, fixture)
         panel = stack_training_rows(orders, customer_refs, fixture, primary)
-        learner = TLearner()
+        learner = SLearner()
         learner.fit(
-            _split_arrays(panel, SPLIT_TRAIN),
-            _split_arrays(primary, SPLIT_VALIDATION_MODEL),
+            split_arrays(panel, SPLIT_TRAIN),
+            split_arrays(primary, SPLIT_VALIDATION_MODEL),
             "conversion",
             BoosterSettings(
                 params=settings.booster_params,
@@ -464,10 +473,10 @@ def run(config_path: Path, root: Path = ML_ROOT, reproduce: bool = False) -> dic
         flush=True,
     )
 
-    learner = TLearner()
+    learner = SLearner()
     rounds = learner.fit(
-        _split_arrays(panel, SPLIT_TRAIN),
-        _split_arrays(primary, SPLIT_VALIDATION_MODEL),
+        split_arrays(panel, SPLIT_TRAIN),
+        split_arrays(primary, SPLIT_VALIDATION_MODEL),
         "conversion",
         BoosterSettings(
             params=settings.booster_params,
@@ -475,12 +484,12 @@ def run(config_path: Path, root: Path = ML_ROOT, reproduce: bool = False) -> dic
             max_rounds=settings.max_rounds,
         ),
     )
-    treated_model, control_model = learner.models["treated"], learner.models["control"]
+    model = learner.models["s"]
 
     selection_rows = primary.loc[primary["split"] == SPLIT_VALIDATION_SELECTION]
     selection_x = feature_matrix(selection_rows)
-    selection_p_control = control_model.predict(selection_x).astype(float)
-    selection_uplift = treated_model.predict(selection_x).astype(float) - selection_p_control
+    selection_p_treated, selection_p_control = _arm_probabilities(model, selection_x)
+    selection_uplift = selection_p_treated - selection_p_control
     rules, selection = choose_segment_rules(
         selection_uplift,
         selection_p_control,
@@ -496,8 +505,7 @@ def run(config_path: Path, root: Path = ML_ROOT, reproduce: bool = False) -> dic
 
     test_rows = primary.loc[primary["split"] == "test"]
     test_x = feature_matrix(test_rows)
-    test_p_treated = treated_model.predict(test_x).astype(float)
-    test_p_control = control_model.predict(test_x).astype(float)
+    test_p_treated, test_p_control = _arm_probabilities(model, test_x)
     test_uplift = test_p_treated - test_p_control
     true_test = test_rows["segment"].to_numpy()
     served_test = predicted_segments(test_uplift, test_p_control, rules)
@@ -525,8 +533,7 @@ def run(config_path: Path, root: Path = ML_ROOT, reproduce: bool = False) -> dic
         settings,
         rules,
         rounds,
-        treated_model,
-        control_model,
+        model,
         metrics,
         references,
         seed_rows,
@@ -573,8 +580,7 @@ def _write_artifact(
     settings: TrainSettings,
     rules: dict[str, float],
     rounds: dict[str, int],
-    treated_model: Any,
-    control_model: Any,
+    model: FittedBooster,
     metrics: dict[str, Any],
     references: dict[str, Any],
     seed_rows: list[dict[str, Any]],
@@ -594,10 +600,9 @@ def _write_artifact(
     version = f"{MODEL_NAME}-{settings.trained_at:%Y%m%d}-{config_hash}"
     directory = settings.artifact_root / version
     directory.mkdir(parents=True, exist_ok=True)
-    treated_path, control_path = directory / UPLIFT_FILES[0], directory / UPLIFT_FILES[1]
+    model_path = directory / UPLIFT_MODEL_FILE
     # Early stopping keeps the best iteration; slicing drops the rounds after it so the service scores the same model.
-    treated_model.booster[: treated_model.rounds].save_model(treated_path)
-    control_model.booster[: control_model.rounds].save_model(control_path)
+    model.booster[: model.rounds].save_model(model_path)
 
     manifest = {
         "schema_version": MANIFEST_SCHEMA_VERSION,
@@ -608,6 +613,7 @@ def _write_artifact(
         "provenance": PROVENANCE,
         "trained_at": settings.trained_at.isoformat(),
         "label": LABEL,
+        "learner": UPLIFT_LEARNER,
         "feature_order": list(FEATURE_FIELDS),
         "segment_rules": rules,
         "metrics": {
@@ -618,10 +624,7 @@ def _write_artifact(
             "seed_table": _plain(seed_rows),
             "success_criterion": _plain(success),
         },
-        "files": {
-            UPLIFT_FILES[0]: sha256_file(treated_path),
-            UPLIFT_FILES[1]: sha256_file(control_path),
-        },
+        "files": {UPLIFT_MODEL_FILE: sha256_file(model_path)},
         "training_data": {
             "source": "Online Retail II demo export (cleaned orders)",
             "demo_export_manifest_sha256": demo_manifest_sha,
@@ -723,7 +726,7 @@ def _render_report(
         "`validation_selection` chooses the segment thresholds. The two parts never share rows.",
         f"- Arms: {summary['arms']} (1 treated, 0 control), shared holdout algorithm, "
         f"{settings.fixture.holdout_share_bps} bps holdout. Observed rates: {summary['rates']}.",
-        f"- Model: T-learner, XGBoost per arm, rounds kept {rounds}, early stopping on `validation_model` logloss.",
+        f"- Model: S-learner, one XGBoost booster over the treatment flag and the 8 features, rounds kept {rounds}, early stopping on `validation_model` logloss.",
         "- Thresholds chosen on `validation_selection` only: "
         + ", ".join(f"{key} = {value:g}" for key, value in rules.items())
         + f" (validation macro F1 {selection['macro_f1']:.4f}; do-not-disturb {dnd_text}"

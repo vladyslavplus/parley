@@ -57,7 +57,9 @@ split:
   validation_selection_share: 0.50
   test_share: 0.20
 
-# T-learner: one XGBoost model per arm. Hyperparameters are fixed here, before any model output was looked at.
+# S-learner: one XGBoost model over the treatment flag (feature 0) and the 8 features. Selected over the T-learner by
+# configs/crm_uplift_learner_comparison.yaml on validation rows. Hyperparameters are fixed here, before any model output
+# was looked at.
 model:
   seed: 20261118
   xgboost:
@@ -108,7 +110,9 @@ artifact:
   results_md: "results/crm_uplift_demo.md"
   # Appended before the test split is read. A rerun with the same config needs --reproduce; a changed config is
   # refused, so the test split cannot be reused while the procedure is being tuned.
-  test_access: "artifacts/crm_uplift_demo_test_access.json"
+  # The learner (S-learner) was chosen on validation rows only. This is the first and only opening of the test split for
+  # the S-learner configuration; the earlier T-learner opening stays recorded in artifacts/crm_uplift_demo_test_access.json.
+  test_access: "artifacts/crm_uplift_demo_s_learner_test_access.json"
 
 # Effect function tau(x). Segments are checked in the order listed; the first match wins.
 # Feature names are the 8 fields of feature_schema_version 1 (recency_days, orders_365d, order_count, value_365d, ...).
