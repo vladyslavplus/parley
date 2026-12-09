@@ -158,7 +158,7 @@
       "previewTitle": "What this means",
       "receive": "Will receive the email",
       "holdout": "Kept as holdout",
-      "mde": "Rough guide: a difference of about {percent} percentage points in conversion could be detected.",
+      "mde": "Rough guide: a difference of about {percent, number} percentage points in conversion could be detected.",
       "mdeNote": "After the audience is frozen, the estimate uses the real group sizes; it still assumes a 20% baseline conversion.",
       "emptyAudience": "This audience has no contacts yet, so there is nothing to compare.",
       "loading": "Counting the audience..."
@@ -216,7 +216,7 @@
       "srmWarning": "The split between the groups looks uneven compared with what was planned. Check the audience before relying on the result.",
       "scoresUnavailable": "No scores are available yet for this targeting.",
       "changeTargeting": "Change targeting",
-      "mdeLine": "Detectable difference: about {percent} percentage points (assumes 20% baseline conversion).",
+      "mdeLine": "Detectable difference: about {percent, number} percentage points (assumes 20% baseline conversion).",
       "holdoutTargeted": "Holdout targeted",
       "resume": "Resume preparing",
       "resuming": "Resuming...",
