@@ -46,8 +46,7 @@
   },
   "userMenu": {
     "profile": "Profile",
-    "theme": "Theme",
-    "signOut": "Sign out"
+    "theme": "Theme"
   },
   "notifications": {
     "label": "Notifications",
@@ -60,11 +59,7 @@
     "deal": "New Deal",
     "task": "New Task"
   },
-  "emptyState": {
-    "noResults": "No results found."
-  },
   "commandPalette": {
-    "placeholder": "Search or jump to...",
     "lightTheme": "Light theme",
     "darkTheme": "Dark theme",
     "switchToLightTheme": "Switch to light theme",

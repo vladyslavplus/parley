@@ -322,7 +322,7 @@ one the API runs normally and `GET /telegram/status` reports `enabled: false`.
 1. In Telegram, open `@BotFather`, send `/newbot`, and follow the prompts. Keep the token it returns and the bot's
    username (without the `@`).
 2. Set the secrets from the environment, never in a committed file: `Telegram__BotToken` (the token) and
-   `Telegram__BotUsername` (the username). Also set `Notifications__PublicWebBaseUrl` to the web app address, because
+   `Telegram__BotUsername` (the username). Also set `Platform__PublicWebBaseUrl` to the web app address, because
    the messages link to it.
 3. Choose how updates arrive with `Telegram__Mode`:
    - `Polling` (default): the API asks Telegram for updates. It works on a local machine with no public address.
@@ -343,7 +343,7 @@ fake bot client. `/today` shows actions and links, never contact names.
 | `Telegram__BotUsername` | `Telegram:BotUsername` | Username for the deep link |
 | `Telegram__WebhookSecret` | `Telegram:WebhookSecret` | Secret of the webhook header |
 | `Telegram__Mode` | `Telegram:Mode` | `Polling` or `Webhook` |
-| `Notifications__PublicWebBaseUrl` | `Notifications:PublicWebBaseUrl` | Web app address for message links |
+| `Platform__PublicWebBaseUrl` | `Platform:PublicWebBaseUrl` | Web app address for message links (shared by sign-in emails, Telegram and unsubscribe pages) |
 
 ## Campaign sending
 
@@ -353,7 +353,6 @@ Campaign email needs these settings (`Campaigns:Send`); the API validates them a
 | --- | --- |
 | `Campaigns__Send__UnsubscribeTokenKey` | HMAC key of the unsubscribe links, at least 32 characters |
 | `Campaigns__Send__PublicApiBaseUrl` | Absolute API address for the one-click unsubscribe POST |
-| `Campaigns__Send__PublicWebBaseUrl` | Absolute web address for the unsubscribe page |
 | `Campaigns__Send__MessageIdDomain` | Domain of the deterministic `Message-ID` of each mail |
 
 ## Rate limits behind the web BFF

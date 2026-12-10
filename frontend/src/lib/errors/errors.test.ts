@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { ERROR_CODES } from "@/constants/error-codes";
+
 import {
   ApiError,
   apiErrorFromProblem,
@@ -78,7 +80,7 @@ describe("mapFieldErrors", () => {
 
   it("falls back to the detail when no field matches", () => {
     const error = apiErrorFromProblem(409, {
-      code: "identity.user.email_taken",
+      code: ERROR_CODES.userEmailTaken,
       detail: "Address taken",
     });
     expect(mapFieldErrors(error, fields)).toEqual({

@@ -10,6 +10,7 @@ import { backendJson, backendVoid } from "@/lib/api/bff-client";
 import type { Schemas } from "@/lib/api/schemas";
 import { describeError, toApiError } from "@/lib/errors";
 import { showErrorToast } from "@/lib/toasts";
+import { BACKEND_PATHS } from "@/constants/routes";
 
 export interface CreateDealInput {
   title: string;
@@ -75,7 +76,7 @@ export function useDealMutations() {
       customFields: (input.customFields as Record<string, never>) ?? null,
     };
 
-    const created = await backendJson<Deal>("/deals", {
+    const created = await backendJson<Deal>(BACKEND_PATHS.deals, {
       method: "POST",
       body,
       locale,
@@ -134,13 +135,13 @@ export function useDealMutations() {
 
     try {
       const updated = await backendJson<Deal>(
-        "/deals/{id}",
+        BACKEND_PATHS.dealById,
         {
           method: "PUT",
           body,
           locale,
         },
-        `/deals/${encodeURIComponent(currentDeal.id)}`,
+        { id: currentDeal.id },
       );
 
       queryClient.setQueryData(queryKeys.deal(currentDeal.id), updated);
@@ -177,13 +178,13 @@ export function useDealMutations() {
 
     try {
       const moved = await backendJson<Deal>(
-        "/deals/{id}/move",
+        BACKEND_PATHS.dealMove,
         {
           method: "POST",
           body,
           locale,
         },
-        `/deals/${encodeURIComponent(input.id)}/move`,
+        { id: input.id },
       );
 
       await Promise.all([
@@ -214,12 +215,12 @@ export function useDealMutations() {
 
   async function deleteDeal(id: string): Promise<void> {
     await backendVoid(
-      "/deals/{id}",
+      BACKEND_PATHS.dealById,
       {
         method: "DELETE",
         locale,
       },
-      `/deals/${encodeURIComponent(id)}`,
+      { id },
     );
 
     await Promise.all([
@@ -232,12 +233,12 @@ export function useDealMutations() {
 
   async function restoreDeal(id: string): Promise<Deal> {
     const restored = await backendJson<Deal>(
-      "/deals/{id}/restore",
+      BACKEND_PATHS.dealRestore,
       {
         method: "POST",
         locale,
       },
-      `/deals/${encodeURIComponent(id)}/restore`,
+      { id },
     );
 
     await Promise.all([

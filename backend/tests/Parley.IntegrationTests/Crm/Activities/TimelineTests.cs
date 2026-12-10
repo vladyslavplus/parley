@@ -1,12 +1,10 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
 using AwesomeAssertions;
 using Parley.Api.Controllers.Crm;
 using Parley.Crm.Contracts.Errors;
 using Parley.IntegrationTests.Crm.Support;
 using Parley.IntegrationTests.Identity.Support;
-using Parley.IntegrationTests.Infrastructure.Auth;
 using Parley.IntegrationTests.Infrastructure.Fixtures;
 using Parley.IntegrationTests.Infrastructure.Hosting;
 using Xunit;
@@ -104,7 +102,7 @@ public sealed class TimelineTests(PostgresFixture postgres, MailpitFixture mailp
         var owner = await IdentitySetup.CreateOwnerAsync(_factory, mailpit, token);
         using var admin = CrmApi.Client(_factory, owner.AccessToken);
         var contactId = CrmApi.IdOf(await CrmApi.CreateContactAsync(admin, ContactFaker.Create(), token));
-        var companyId = await CreateCompanyAsync(admin, token);
+        var companyId = CrmApi.IdOf(await CompanyApi.CreateAsync(admin, new { name = "Northwind Trading" }, token));
 
         var none = await admin.GetAsync($"{CrmRoutes.Activities}?limit=10", token);
         none.StatusCode.Should().Be(HttpStatusCode.BadRequest);
@@ -125,7 +123,7 @@ public sealed class TimelineTests(PostgresFixture postgres, MailpitFixture mailp
         var token = TestContext.Current.CancellationToken;
         var owner = await IdentitySetup.CreateOwnerAsync(_factory, mailpit, token);
         using var admin = CrmApi.Client(_factory, owner.AccessToken);
-        var companyId = await CreateCompanyAsync(admin, token);
+        var companyId = CrmApi.IdOf(await CompanyApi.CreateAsync(admin, new { name = "Northwind Trading" }, token));
         await NoteApi.CreateAsync(admin, "Board meeting", null, null, companyId, token);
 
         var entries = NoteApi.ItemsOf(await NoteApi.PageAsync(admin, CrmRoutes.Activities, $"companyId={companyId}", token)).ToList();
@@ -141,7 +139,7 @@ public sealed class TimelineTests(PostgresFixture postgres, MailpitFixture mailp
         var token = TestContext.Current.CancellationToken;
         var owner = await IdentitySetup.CreateOwnerAsync(_factory, mailpit, token);
         using var admin = CrmApi.Client(_factory, owner.AccessToken);
-        var companyId = await CreateCompanyAsync(admin, token);
+        var companyId = CrmApi.IdOf(await CompanyApi.CreateAsync(admin, new { name = "Northwind Trading" }, token));
         var contactId = CrmApi.IdOf(await CrmApi.CreateContactAsync(admin, ContactFaker.Create() with { CompanyId = companyId }, token));
 
         var entries = NoteApi.ItemsOf(await NoteApi.PageAsync(admin, CrmRoutes.Activities, $"companyId={companyId}", token)).ToList();
@@ -151,10 +149,4 @@ public sealed class TimelineTests(PostgresFixture postgres, MailpitFixture mailp
         entries[0].GetProperty("contactId").GetGuid().Should().Be(contactId);
     }
 
-    private static async Task<Guid> CreateCompanyAsync(HttpClient client, CancellationToken cancellationToken)
-    {
-        var response = await client.PostAsJsonAsync(CrmRoutes.Companies, new { name = "Northwind Trading" }, cancellationToken);
-        response.StatusCode.Should().Be(HttpStatusCode.Created);
-        return CrmApi.IdOf(await AuthTestClient.ReadJsonAsync(response, cancellationToken));
-    }
 }

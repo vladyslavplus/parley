@@ -9,6 +9,7 @@ import { backendJson, backendVoid } from "@/lib/api/bff-client";
 import type { Schemas } from "@/lib/api/schemas";
 import { describeError, toApiError } from "@/lib/errors";
 import { showErrorToast } from "@/lib/toasts";
+import { BACKEND_PATHS } from "@/constants/routes";
 
 export function useTaskMutations() {
   const queryClient = useQueryClient();
@@ -17,7 +18,7 @@ export function useTaskMutations() {
 
   async function createTask(body: Schemas["TaskRequest"]): Promise<Task> {
     try {
-      const created = await backendJson<Task>("/tasks", {
+      const created = await backendJson<Task>(BACKEND_PATHS.tasks, {
         method: "POST",
         body,
         locale,
@@ -49,13 +50,13 @@ export function useTaskMutations() {
   ): Promise<Task> {
     try {
       const updated = await backendJson<Task>(
-        "/tasks/{id}",
+        BACKEND_PATHS.taskById,
         {
           method: "PUT",
           body,
           locale,
         },
-        `/tasks/${encodeURIComponent(id)}`,
+        { id },
       );
 
       await Promise.all([
@@ -130,13 +131,13 @@ export function useTaskMutations() {
 
     try {
       const completed = await backendJson<Task>(
-        "/tasks/{id}/complete",
+        BACKEND_PATHS.taskComplete,
         {
           method: "POST",
           body: { version },
           locale,
         },
-        `/tasks/${encodeURIComponent(id)}/complete`,
+        { id },
       );
 
       queryClient.setQueryData(queryKeys.task(id), completed);
@@ -218,13 +219,13 @@ export function useTaskMutations() {
 
     try {
       const reopened = await backendJson<Task>(
-        "/tasks/{id}/reopen",
+        BACKEND_PATHS.taskReopen,
         {
           method: "POST",
           body: { version },
           locale,
         },
-        `/tasks/${encodeURIComponent(id)}/reopen`,
+        { id },
       );
 
       queryClient.setQueryData(queryKeys.task(id), reopened);
@@ -263,12 +264,12 @@ export function useTaskMutations() {
   async function deleteTask(id: string): Promise<void> {
     try {
       await backendVoid(
-        "/tasks/{id}",
+        BACKEND_PATHS.taskById,
         {
           method: "DELETE",
           locale,
         },
-        `/tasks/${encodeURIComponent(id)}`,
+        { id },
       );
 
       await Promise.all([

@@ -10,13 +10,14 @@ import { useLocale } from "next-intl";
 
 import { LIMITS } from "@/constants/limits";
 import { queryKeys } from "@/constants/query-keys";
-import { notificationsJson } from "@/features/notifications/lib/notification-api";
 import type {
   NotificationPage,
   NotificationPreferences,
   NotificationPreferencesUpdate,
   UnreadCount,
 } from "@/features/notifications/types";
+import { BACKEND_PATHS } from "@/constants/routes";
+import { backendJson } from "@/lib/api/bff-client";
 
 export interface NotificationPaging {
   after: string | null;
@@ -30,7 +31,9 @@ export function useUnreadCount() {
   return useQuery({
     queryKey: queryKeys.notificationsUnreadCount(),
     queryFn: () =>
-      notificationsJson<UnreadCount>("/notifications/unread-count", { locale }),
+      backendJson<UnreadCount>(BACKEND_PATHS.notificationsUnreadCount, {
+        locale,
+      }),
     refetchInterval: LIMITS.notificationsPollIntervalMs,
     refetchIntervalInBackground: false,
   });
@@ -51,7 +54,7 @@ export function useNotificationList(
   return useQuery({
     queryKey: queryKeys.notificationsList(query),
     queryFn: () =>
-      notificationsJson<NotificationPage>("/notifications", {
+      backendJson<NotificationPage>(BACKEND_PATHS.notifications, {
         locale,
         query,
       }),
@@ -64,9 +67,12 @@ export function useNotificationPreferences() {
   return useQuery({
     queryKey: queryKeys.notificationsPreferences(),
     queryFn: () =>
-      notificationsJson<NotificationPreferences>("/notifications/preferences", {
-        locale,
-      }),
+      backendJson<NotificationPreferences>(
+        BACKEND_PATHS.notificationsPreferences,
+        {
+          locale,
+        },
+      ),
   });
 }
 
@@ -85,12 +91,13 @@ export function useMarkNotificationRead() {
   const invalidate = useInvalidateNotifications();
   return useMutation({
     mutationFn: (id: string) =>
-      notificationsJson<unknown>(
-        `/notifications/${encodeURIComponent(id)}/read`,
+      backendJson<unknown>(
+        BACKEND_PATHS.notificationRead,
         {
           method: "POST",
           locale,
         },
+        { id },
       ),
     onSettled: () => invalidate(),
   });
@@ -101,7 +108,7 @@ export function useMarkAllNotificationsRead() {
   const invalidate = useInvalidateNotifications();
   return useMutation({
     mutationFn: () =>
-      notificationsJson<unknown>("/notifications/read-all", {
+      backendJson<unknown>(BACKEND_PATHS.notificationsReadAll, {
         method: "POST",
         locale,
       }),
@@ -116,11 +123,14 @@ export function useSaveNotificationPreferences() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: NotificationPreferencesUpdate) =>
-      notificationsJson<NotificationPreferences>("/notifications/preferences", {
-        method: "PUT",
-        body: input,
-        locale,
-      }),
+      backendJson<NotificationPreferences>(
+        BACKEND_PATHS.notificationsPreferences,
+        {
+          method: "PUT",
+          body: input,
+          locale,
+        },
+      ),
     onSuccess: (saved) => {
       queryClient.setQueryData(queryKeys.notificationsPreferences(), saved);
     },

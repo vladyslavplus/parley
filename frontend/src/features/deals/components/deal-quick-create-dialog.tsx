@@ -23,11 +23,20 @@ import { showSuccessToast } from "@/lib/toasts";
 
 const DEAL_FORM_ID = "deal-quick-create-form";
 
+// A record the new deal is linked to from the start, such as the contact
+// whose Deals tab opened the dialog.
+export interface DealLinkDefault {
+  id: string;
+  name: string | null;
+}
+
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onCreated?: (dealId: string) => void;
   defaultStageId?: string;
+  defaultCompany?: DealLinkDefault;
+  defaultContact?: DealLinkDefault;
 }
 
 export function DealQuickCreateDialog({
@@ -35,6 +44,8 @@ export function DealQuickCreateDialog({
   onOpenChange,
   onCreated,
   defaultStageId,
+  defaultCompany,
+  defaultContact,
 }: Props) {
   const t = useTranslations("crm.deals.quickCreate");
   const tValidation = useTranslations("validation");
@@ -44,8 +55,10 @@ export function DealQuickCreateDialog({
   const organizationCurrency =
     me?.organization?.currency ?? LIMITS.defaultCurrency;
 
-  const [selectedCompanyId, setSelectedCompanyId] = useState<string>("");
-  const [selectedContactId, setSelectedContactId] = useState<string>("");
+  const [selectedCompany, setSelectedCompany] =
+    useState<DealLinkDefault | null>(defaultCompany ?? null);
+  const [selectedContact, setSelectedContact] =
+    useState<DealLinkDefault | null>(defaultContact ?? null);
   const [selectedOwnerId, setSelectedOwnerId] = useState<string>("");
 
   const schema = createDealQuickSchema((k, v) => tValidation(k, v));
@@ -56,8 +69,8 @@ export function DealQuickCreateDialog({
       title: "",
       amount: "0",
       currency: organizationCurrency,
-      companyId: "",
-      contactId: "",
+      companyId: defaultCompany?.id ?? "",
+      contactId: defaultContact?.id ?? "",
       ownerUserId: me?.user.id ?? "",
       stageId: defaultStageId ?? "",
     },
@@ -74,16 +87,16 @@ export function DealQuickCreateDialog({
         title: values.title,
         amount: parseFloat(String(values.amount || "0")),
         currency: organizationCurrency,
-        companyId: selectedCompanyId || null,
-        contactId: selectedContactId || null,
+        companyId: selectedCompany?.id ?? null,
+        contactId: selectedContact?.id ?? null,
         ownerUserId: selectedOwnerId || me?.user.id || null,
         stageId: defaultStageId || null,
       });
 
       showSuccessToast(t("created"));
       form.reset();
-      setSelectedCompanyId("");
-      setSelectedContactId("");
+      setSelectedCompany(defaultCompany ?? null);
+      setSelectedContact(defaultContact ?? null);
       setSelectedOwnerId("");
       onOpenChange(false);
       onCreated?.(created.id);
@@ -155,9 +168,10 @@ export function DealQuickCreateDialog({
 
         <FormField label={t("company")}>
           <CompanyPicker
-            value={selectedCompanyId || null}
-            onChange={(id) => {
-              setSelectedCompanyId(id ?? "");
+            value={selectedCompany?.id ?? null}
+            valueName={selectedCompany?.name}
+            onChange={(id, name) => {
+              setSelectedCompany(id ? { id, name: name ?? null } : null);
               form.setValue("companyId", id ?? "", { shouldDirty: true });
             }}
             placeholder={t("selectCompany")}
@@ -166,10 +180,11 @@ export function DealQuickCreateDialog({
 
         <FormField label={t("contact")}>
           <ContactPicker
-            value={selectedContactId || null}
-            companyId={selectedCompanyId || null}
-            onChange={(id) => {
-              setSelectedContactId(id ?? "");
+            value={selectedContact?.id ?? null}
+            valueName={selectedContact?.name}
+            companyId={selectedCompany?.id ?? null}
+            onChange={(id, name) => {
+              setSelectedContact(id ? { id, name: name ?? null } : null);
               form.setValue("contactId", id ?? "", { shouldDirty: true });
             }}
             placeholder={t("selectContact")}

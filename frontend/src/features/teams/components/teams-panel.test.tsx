@@ -84,7 +84,7 @@ describe("TeamsPanel", () => {
       expect(mockBackendVoid).toHaveBeenCalledWith(
         "/teams/{id}",
         expect.objectContaining({ method: "DELETE" }),
-        "/teams/team-1",
+        { id: "team-1" },
       );
       expect(mockInvalidate).toHaveBeenCalledWith(["api", "teams"]);
       expect(mockInvalidate).toHaveBeenCalledWith(["api", "members"]);

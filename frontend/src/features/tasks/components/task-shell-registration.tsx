@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { LIMITS } from "@/constants/limits";
 import { PALETTE_GROUPS } from "@/constants/palette-groups";
 import { PERMISSIONS } from "@/constants/permissions";
-import { ROUTES } from "@/constants/routes";
+import { BACKEND_PATHS, ROUTES } from "@/constants/routes";
 import { TaskModal } from "@/features/tasks/components/task-modal";
 import type { TaskPage } from "@/features/tasks/types";
 import { useCan } from "@/features/session/components/can";
@@ -94,7 +94,7 @@ export function TaskShellRegistration() {
 
         try {
           const res = await backendJson<TaskPage>(
-            canReadTasks ? "/tasks" : "/tasks/mine",
+            canReadTasks ? BACKEND_PATHS.tasks : BACKEND_PATHS.tasksMine,
             {
               method: "GET",
               query: { q: trimmed, limit: 5 },

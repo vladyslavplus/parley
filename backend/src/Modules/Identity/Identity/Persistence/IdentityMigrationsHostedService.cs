@@ -2,19 +2,19 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
-using Parley.Identity.Options.Storage;
+using Parley.SharedKernel.Configuration;
 
 namespace Parley.Identity.Persistence;
 
 /// <summary>
 /// Applies pending identity migrations at host start when
-/// <see cref="IdentityStorageOptions.ApplyMigrationsOnStartup"/> is set and the host
+/// <see cref="PlatformOptions.ApplyMigrationsOnStartup"/> is set and the host
 /// runs in the Development environment. Any other environment migrates through an
 /// explicit deployment step, so a production start never changes the schema.
 /// </summary>
 public sealed class IdentityMigrationsHostedService(
     IServiceScopeFactory scopeFactory,
-    IOptions<IdentityStorageOptions> options,
+    IOptions<PlatformOptions> options,
     IHostEnvironment environment) : IHostedService
 {
     public async Task StartAsync(CancellationToken cancellationToken)

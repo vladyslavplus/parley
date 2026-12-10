@@ -38,10 +38,6 @@ public static class CrmSchemaNames
 
     public const string ContactExportExpiresIndex = "ix_contact_exports_expires_at";
 
-    public const string DeletedAtColumn = "deleted_at";
-
-    public const string EmailNormalizedColumn = "email_normalized";
-
     public const string SearchVectorColumn = "search_vector";
 
     /// <summary>Name of the shadow property that maps <see cref="SearchVectorColumn"/>.</summary>

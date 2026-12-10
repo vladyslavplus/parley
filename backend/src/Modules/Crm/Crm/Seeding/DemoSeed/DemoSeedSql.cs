@@ -130,16 +130,7 @@ public static class DemoSeedSql
         """;
 
     /// <summary>Sets the latest non-cancellation order on the customers of this import. Only changed rows are written.</summary>
-    public static readonly string UpdateLastOrderAt = $"""
-        UPDATE {Contacts} c
-        SET last_order_at = x.last_order_at
-        FROM (
-            SELECT o.contact_id, MAX(o.ordered_at) AS last_order_at
-            FROM {Orders} o
-            WHERE o.organization_id = @org AND o.source = @order_source AND NOT o.is_cancellation
-            GROUP BY o.contact_id) x
-        WHERE c.organization_id = @org AND c.id = x.contact_id AND c.last_order_at IS DISTINCT FROM x.last_order_at
-        """;
+    public static readonly string UpdateLastOrderAt = DemoLastOrderAtSql.Refresh("o.source = @order_source");
 
     /// <summary>
     /// Creates one open deal for each staged customer with a deal stage who ordered after @recent_since. The amount is the

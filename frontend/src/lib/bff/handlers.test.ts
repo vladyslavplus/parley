@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ERROR_CODES } from "@/constants/error-codes";
 import { HEADERS, SESSION_COOKIES } from "@/constants/session";
 
 import {
@@ -86,7 +87,7 @@ describe("session start handler", () => {
       Response.json(
         {
           status: 401,
-          code: "identity.auth.invalid_credentials",
+          code: ERROR_CODES.authInvalidCredentials,
           detail: "Wrong.",
         },
         { status: 401 },
@@ -144,7 +145,7 @@ describe("cross-site protection", () => {
   it("passes the backend Retry-After header through on 429", async () => {
     mockBackend(
       Response.json(
-        { status: 429, code: "identity.auth.rate_limited" },
+        { status: 429, code: ERROR_CODES.authRateLimited },
         { status: 429, headers: { [HEADERS.retryAfter]: "42" } },
       ),
     );

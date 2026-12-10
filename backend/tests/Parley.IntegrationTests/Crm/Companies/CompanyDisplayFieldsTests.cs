@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
 using AwesomeAssertions;
 using Parley.Api.Controllers.Crm;
@@ -45,7 +44,7 @@ public sealed class CompanyDisplayFieldsTests(PostgresFixture postgres, MailpitF
         await IdentitySetup.SetDisplayNameAsync(_factory, owner.UserId, OwnerName, token);
         using var admin = CrmApi.Client(_factory, owner.AccessToken);
 
-        var created = await CreateCompanyAsync(admin, owner.UserId, token);
+        var created = await CompanyApi.CreateAsync(admin, new { name = CompanyName, ownerUserId = owner.UserId }, token);
         var id = CrmApi.IdOf(created);
         AssertOwner(created, owner.Email);
 
@@ -72,10 +71,4 @@ public sealed class CompanyDisplayFieldsTests(PostgresFixture postgres, MailpitF
         return await AuthTestClient.ReadJsonAsync(response, cancellationToken);
     }
 
-    private static async Task<JsonElement> CreateCompanyAsync(HttpClient client, Guid ownerUserId, CancellationToken cancellationToken)
-    {
-        var response = await client.PostAsJsonAsync(CrmRoutes.Companies, new { name = CompanyName, ownerUserId }, cancellationToken);
-        response.StatusCode.Should().Be(HttpStatusCode.Created);
-        return await AuthTestClient.ReadJsonAsync(response, cancellationToken);
-    }
 }

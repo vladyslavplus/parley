@@ -23,6 +23,23 @@ export interface BffRequest {
 
 type BackendPath = keyof paths;
 
+// Values for the {name} placeholders of a backend path template.
+export type BackendPathParams = Record<string, string | number>;
+
+// Fills the {name} placeholders of an OpenAPI path template with encoded values.
+export function concreteBackendPath(
+  template: BackendPath,
+  params: BackendPathParams = {},
+): string {
+  return template.replace(/\{(\w+)\}/g, (_, name: string) => {
+    const value = params[name];
+    if (value === undefined) {
+      throw new Error(`Missing value for backend path parameter "${name}"`);
+    }
+    return encodeURIComponent(String(value));
+  });
+}
+
 function withQuery(url: string, query: BffRequest["query"]): string {
   if (!query) return url;
   const params = new URLSearchParams();
@@ -70,14 +87,15 @@ export async function bffFetch(
 }
 
 // Typed call to a data endpoint through the BFF proxy. `path` is checked
-// against the generated OpenAPI paths; `T` is the response model.
+// against the generated OpenAPI paths; `params` fills its {name} placeholders;
+// `T` is the response model.
 export async function backendJson<T>(
   path: BackendPath,
   request: BffRequest,
-  concretePath: string = path,
+  params?: BackendPathParams,
 ): Promise<T> {
   const response = await bffFetch(
-    `${API_ROUTES.backend}${concretePath}`,
+    `${API_ROUTES.backend}${concreteBackendPath(path, params)}`,
     request,
   );
   if (response.status === 204) return undefined as T;
@@ -87,9 +105,12 @@ export async function backendJson<T>(
 export async function backendVoid(
   path: BackendPath,
   request: BffRequest,
-  concretePath: string = path,
+  params?: BackendPathParams,
 ): Promise<void> {
-  await bffFetch(`${API_ROUTES.backend}${concretePath}`, request);
+  await bffFetch(
+    `${API_ROUTES.backend}${concreteBackendPath(path, params)}`,
+    request,
+  );
 }
 
 export type { ApiError };

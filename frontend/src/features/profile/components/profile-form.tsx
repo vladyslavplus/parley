@@ -23,6 +23,7 @@ import { useMe } from "@/lib/api/hooks/use-api";
 import type { Schemas } from "@/lib/api/schemas";
 import { timeZoneOptions } from "@/lib/time-zones";
 import { showSuccessToast } from "@/lib/toasts";
+import { BACKEND_PATHS } from "@/constants/routes";
 
 const THEMES = ["system", "light", "dark"] as const;
 
@@ -53,7 +54,11 @@ function ProfileFormBody({
     },
     fields: ["displayName", "locale", "timeZone", "theme"],
     submit: async (values) => {
-      await backendVoid("/me/profile", { method: "PUT", body: values, locale });
+      await backendVoid(BACKEND_PATHS.meProfile, {
+        method: "PUT",
+        body: values,
+        locale,
+      });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.me() }),
         queryClient.invalidateQueries({ queryKey: queryKeys.members() }),

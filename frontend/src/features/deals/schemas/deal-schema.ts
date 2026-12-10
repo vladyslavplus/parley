@@ -25,14 +25,3 @@ export const createDealQuickSchema = (t: ValidationT) =>
   });
 
 export type DealQuickValues = z.infer<ReturnType<typeof createDealQuickSchema>>;
-
-export const dealLostSchema = (t: ValidationT) =>
-  z.object({
-    lostReason: z
-      .string()
-      .trim()
-      .max(1000, t("tooLong", { max: 1000 }))
-      .optional(),
-  });
-
-export type DealLostValues = z.infer<ReturnType<typeof dealLostSchema>>;

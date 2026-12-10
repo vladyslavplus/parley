@@ -11,6 +11,7 @@ import { LIMITS } from "@/constants/limits";
 import { queryKeys } from "@/constants/query-keys";
 import { backendJson } from "@/lib/api/bff-client";
 import type { Schemas } from "@/lib/api/schemas";
+import { BACKEND_PATHS } from "@/constants/routes";
 
 export type CustomFieldsPageParams = {
   after?: string;
@@ -34,7 +35,7 @@ export function useCustomFields(
     queryFn: async () => {
       const page = await backendJson<
         Schemas["KeysetCursorPageOfCustomFieldDefinitionView"]
-      >("/custom-fields", {
+      >(BACKEND_PATHS.customFields, {
         locale,
         query: {
           entityType: entityType || undefined,
@@ -68,7 +69,7 @@ export function customFieldsListQueryOptions(
     queryKey: queryKeys.customFieldsList(normalized),
     queryFn: () =>
       backendJson<Schemas["KeysetCursorPageOfCustomFieldDefinitionView"]>(
-        "/custom-fields",
+        BACKEND_PATHS.customFields,
         {
           locale,
           query: normalized,

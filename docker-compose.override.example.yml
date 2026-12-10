@@ -14,9 +14,17 @@ services:
       - "127.0.0.1:${ASPIRE_OTLP_PORT:-4317}:18889"
       - "127.0.0.1:${ASPIRE_UI_PORT:-18888}:18888"
 
-  # Scoring service, profile `ml`. The API reaches it on the compose network; the port is published for direct checks.
+  # Scoring service, profile `ml`. The API reaches it on the internal compose network; the port is published for direct checks.
+  # A port cannot be published from an internal-only network, so the local override also joins `ml-host`, a regular network
+  # that gives the scoring service outbound access. The base file keeps it internal-only.
   # Set PARLEY_ML_KEY in the git-ignored .env to any long random value and give the API the same value as
   # Insights__Scoring__ApiKey. The base file has no fallback key.
   ml:
     ports:
       - "127.0.0.1:${ML_PORT:-8090}:8000"
+    networks:
+      - ml-internal
+      - ml-host
+
+networks:
+  ml-host: {}

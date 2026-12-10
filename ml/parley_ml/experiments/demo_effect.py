@@ -54,7 +54,6 @@ class Segment:
 @dataclass(frozen=True)
 class EffectConfig:
     seed: int
-    dataset_end: str
     segments: tuple[Segment, ...]
     default_tau: float
 
@@ -88,7 +87,6 @@ def load_effect_config(path: Path) -> EffectConfig:
         segments.append(Segment(name=name, tau=float(item["tau"]), conditions=_conditions(name, item["when"])))
     return EffectConfig(
         seed=int(raw["seed"]),
-        dataset_end=str(raw["dataset_end"]),
         segments=tuple(segments),
         default_tau=float(effect["default_tau"]),
     )

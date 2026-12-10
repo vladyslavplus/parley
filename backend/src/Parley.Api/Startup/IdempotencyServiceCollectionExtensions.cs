@@ -18,7 +18,7 @@ public static class IdempotencyServiceCollectionExtensions
             .Bind(configuration.GetSection(IdempotencyOptions.SectionName))
             .Validate(options => options.KeyLifetime > IdempotencyOptions.ZeroLifetime && options.KeyLifetime <= IdempotencyOptions.MaximumLifetime, "Idempotency key lifetime is out of range.")
             .Validate(options => options.MaxRequestBodyBytes is >= IdempotencyOptions.MinimumMaxBodyBytes and <= IdempotencyOptions.MaximumAllowedBodyBytes, "Idempotency body size limit is out of range.")
-            .Validate(options => options.InProgressPollInterval >= TimeSpan.FromMilliseconds(IdempotencyOptions.MinimumPollIntervalMs), "Idempotency poll interval is too small.")
+            .Validate(options => options.InProgressPollInterval >= TimeSpan.FromMilliseconds(IdempotencyOptions.MinimumPollIntervalMs) && options.InProgressPollInterval <= TimeSpan.FromMilliseconds(IdempotencyOptions.MaximumPollIntervalMs), "Idempotency poll interval is out of range.")
             .Validate(options => options.InProgressWaitTimeout >= TimeSpan.FromMilliseconds(IdempotencyOptions.MinimumWaitTimeoutMs) && options.InProgressWaitTimeout <= TimeSpan.FromMilliseconds(IdempotencyOptions.MaximumWaitTimeoutMs), "Idempotency wait timeout is out of range.")
             .ValidateOnStart();
         return services;

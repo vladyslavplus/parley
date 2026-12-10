@@ -37,14 +37,13 @@ public static class CampaignAttributionSql
             ("id", "organization_id", "created_at", "updated_at", "campaign_id", "treatment_assigned", "holdout_assigned",
              "treatment_targeted", "holdout_targeted", "treatment_converted", "holdout_converted", "treatment_revenue",
              "holdout_revenue", "rate_treatment", "rate_holdout", "lift", "lift_ci_low", "lift_ci_high", "p_value",
-             "srm_p_value", "minimum_detectable_effect", "incremental_revenue", "simulated", "window_ends_at",
-             "window_closed", "computed_at")
+             "srm_p_value", "minimum_detectable_effect", "incremental_revenue", "simulated", "window_ends_at", "computed_at")
         VALUES ({0}, {1}, {2}, {2}, {3}, CAST({4} AS bigint), CAST({5} AS bigint), CAST({6} AS bigint), CAST({7} AS bigint),
                 CAST({8} AS bigint), CAST({9} AS bigint), CAST({10} AS numeric), CAST({11} AS numeric),
                 CAST({12} AS double precision), CAST({13} AS double precision), CAST({14} AS double precision),
                 CAST({15} AS double precision), CAST({16} AS double precision), CAST({17} AS double precision),
                 CAST({18} AS double precision), CAST({19} AS double precision), CAST({20} AS double precision),
-                CAST({21} AS boolean), CAST({22} AS timestamptz), CAST({23} AS boolean), {2})
+                CAST({21} AS boolean), CAST({22} AS timestamptz), {2})
         ON CONFLICT ("campaign_id") DO UPDATE SET
             "treatment_assigned" = EXCLUDED."treatment_assigned",
             "holdout_assigned" = EXCLUDED."holdout_assigned",
@@ -65,7 +64,6 @@ public static class CampaignAttributionSql
             "incremental_revenue" = EXCLUDED."incremental_revenue",
             "simulated" = EXCLUDED."simulated",
             "window_ends_at" = EXCLUDED."window_ends_at",
-            "window_closed" = EXCLUDED."window_closed",
             "computed_at" = EXCLUDED."computed_at",
             "updated_at" = EXCLUDED."updated_at"
         """;

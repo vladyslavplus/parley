@@ -9,7 +9,7 @@ namespace Parley.Crm.Features.Deals.Create;
 
 /// <summary>
 /// Creates a deal on a stage of the default pipeline (the first open stage when none is given). The owner defaults to
-/// the caller and must lie inside the caller's scope. Emits <c>DealAssigned</c>, and <c>DealClosed</c> when the stage closes the deal.
+/// the caller and must lie inside the caller's scope. Emits <c>DealAssigned</c>.
 /// </summary>
 /// <param name="Title">Deal title.</param>
 /// <param name="Amount">Amount in <paramref name="Currency"/>.</param>

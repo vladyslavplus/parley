@@ -17,8 +17,6 @@ public static class DemoSeedConstants
 
     public const string PipelineStageKind = "pipeline-stage";
 
-    public const string TagKind = "tag";
-
     public const string ContactsStagingTable = "demo_seed_contacts";
 
     public const string OrdersStagingTable = "demo_seed_orders";

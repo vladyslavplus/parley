@@ -39,10 +39,10 @@ from typing import Any, Final
 import numpy as np
 import pandas as pd
 import yaml
-from scipy.stats import pearsonr, spearmanr
 from sklearn.metrics import roc_auc_score
 
 from parley_ml.datasets.checksums import sha256_file, write_json
+from parley_ml.evaluation.ranking import pearson_correlation, spearman_correlation
 from parley_ml.evaluation.uplift import auuc, bootstrap, qini_coefficient, rank_sample, summarize, uplift_at_k
 from parley_ml.features.crm import FEATURE_FIELDS
 from parley_ml.serving.artifacts import (
@@ -321,13 +321,6 @@ def _plain(value: Any) -> Any:
     return value
 
 
-def _correlation(left: np.ndarray, right: np.ndarray, kind: str) -> float:
-    if np.std(left) == 0.0 or np.std(right) == 0.0:
-        return float("nan")
-    value = spearmanr(left, right).statistic if kind == "spearman" else pearsonr(left, right).statistic
-    return float(value)
-
-
 def _auc(score: np.ndarray, positive: np.ndarray) -> float:
     if positive.all() or not positive.any():
         return float("nan")
@@ -354,8 +347,8 @@ def point_metrics(
         "tau_gain_top_share": gain,
         "share_of_perfect_gain": gain / perfect_gain if perfect_gain > 0.0 else float("nan"),
         "auc_persuadable": _auc(score, persuadable),
-        "spearman_effect": _correlation(score, effect, "spearman"),
-        "pearson_effect": _correlation(score, effect, "pearson"),
+        "spearman_effect": spearman_correlation(score, effect),
+        "pearson_effect": pearson_correlation(score, effect),
         "qini_coefficient": qini_coefficient(sample),
         "auuc": auuc(sample),
         "uplift_top_share": uplift_at_k(sample, top_share),
@@ -396,8 +389,8 @@ def evaluate_test_split(
     for _ in range(settings.bootstrap_replicates):
         index = rng.integers(0, score.shape[0], score.shape[0])
         resampled["auc_persuadable"].append(_auc(score[index], persuadable[index]))
-        resampled["spearman_effect"].append(_correlation(score[index], effect[index], "spearman"))
-        resampled["pearson_effect"].append(_correlation(score[index], effect[index], "pearson"))
+        resampled["spearman_effect"].append(spearman_correlation(score[index], effect[index]))
+        resampled["pearson_effect"].append(pearson_correlation(score[index], effect[index]))
     summary.update(summarize({name: np.asarray(values) for name, values in resampled.items()}, point))
     summary["share_of_perfect_gain"] = {
         "point": point["share_of_perfect_gain"],

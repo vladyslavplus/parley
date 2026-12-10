@@ -9,12 +9,21 @@ import math
 
 import numpy as np
 import pandas as pd
-from scipy.stats import spearmanr
+from scipy.stats import pearsonr, spearmanr
 
 
 def spearman_correlation(predicted: np.ndarray, actual: np.ndarray) -> float:
-    """Spearman rank correlation between predicted scores and realized value."""
+    """Spearman rank correlation between predicted scores and realized value. NaN when either side is constant."""
+    if np.std(predicted) == 0.0 or np.std(actual) == 0.0:
+        return float("nan")
     return float(spearmanr(predicted, actual).statistic)
+
+
+def pearson_correlation(predicted: np.ndarray, actual: np.ndarray) -> float:
+    """Pearson correlation between predicted scores and realized value. NaN when either side is constant."""
+    if np.std(predicted) == 0.0 or np.std(actual) == 0.0:
+        return float("nan")
+    return float(pearsonr(predicted, actual).statistic)
 
 
 def tie_averaged_values(predicted: np.ndarray, actual: np.ndarray) -> np.ndarray:

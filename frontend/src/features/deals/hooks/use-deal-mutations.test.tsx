@@ -152,7 +152,7 @@ describe("useDealMutations", () => {
           customFields: { priority: "high" },
         },
       },
-      "/deals/deal-1",
+      { id: "deal-1" },
     );
 
     expect(
@@ -201,7 +201,7 @@ describe("useDealMutations", () => {
         method: "DELETE",
         locale: "en",
       },
-      "/deals/deal-del",
+      { id: "deal-del" },
     );
     expect(queryClient.getQueryState(dealKey)?.isInvalidated).toBe(true);
   });
@@ -230,7 +230,7 @@ describe("useDealMutations", () => {
         method: "POST",
         locale: "en",
       },
-      "/deals/deal-restore/restore",
+      { id: "deal-restore" },
     );
     expect(res).toEqual(restoredDeal);
     expect(queryClient.getQueryState(dealKey)?.isInvalidated).toBe(true);

@@ -100,9 +100,6 @@ public static class CrmLimits
     /// <summary>Most stages one pipeline holds, open and closed stages together.</summary>
     public const int PipelineStageMaximumCount = 12;
 
-    /// <summary>Most open stages one pipeline holds: the maximum minus the won and lost stages.</summary>
-    public const int PipelineOpenStageMaximumCount = PipelineStageMaximumCount - 2;
-
     /// <summary>Length of a stage colour: the number sign and six hex digits.</summary>
     public const int StageColorMaximumLength = 7;
 

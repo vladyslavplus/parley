@@ -25,6 +25,7 @@ import { useMe } from "@/lib/api/hooks/use-api";
 import type { Schemas } from "@/lib/api/schemas";
 import { timeZoneOptions } from "@/lib/time-zones";
 import { showSuccessToast } from "@/lib/toasts";
+import { BACKEND_PATHS } from "@/constants/routes";
 
 function OrganizationFormBody({
   organization,
@@ -54,9 +55,9 @@ function OrganizationFormBody({
       fields: ["name", "timeZone", "defaultLocale", "currency"],
       submit: async (values) => {
         await backendVoid(
-          "/organizations/{id}",
+          BACKEND_PATHS.organizationById,
           { method: "PUT", body: values, locale },
-          `/organizations/${organization.id}`,
+          { id: organization.id },
         );
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: queryKeys.me() }),

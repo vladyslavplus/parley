@@ -28,6 +28,7 @@ import { backendVoid } from "@/lib/api/bff-client";
 import { useInvalidate, useTeamsPage } from "@/lib/api/hooks/use-api";
 import type { Schemas } from "@/lib/api/schemas";
 import { showSuccessToast } from "@/lib/toasts";
+import { BACKEND_PATHS } from "@/constants/routes";
 
 const TEAM_FORM_ID = "team-name-form";
 
@@ -144,7 +145,11 @@ export function TeamsPanel() {
   });
 
   async function handleCreateTeam(name: string) {
-    await backendVoid("/teams", { method: "POST", body: { name }, locale });
+    await backendVoid(BACKEND_PATHS.teams, {
+      method: "POST",
+      body: { name },
+      locale,
+    });
     await Promise.all([
       invalidate(queryKeys.teams()),
       invalidate(queryKeys.members()),
@@ -155,9 +160,9 @@ export function TeamsPanel() {
   async function handleRenameTeam(name: string) {
     if (!editingTeam) return;
     await backendVoid(
-      "/teams/{id}",
+      BACKEND_PATHS.teamById,
       { method: "PUT", body: { name }, locale },
-      `/teams/${editingTeam.id}`,
+      { id: editingTeam.id },
     );
     await Promise.all([
       invalidate(queryKeys.teams()),
@@ -170,9 +175,9 @@ export function TeamsPanel() {
   async function handleDeleteTeam() {
     if (!deletingTeam) return;
     await backendVoid(
-      "/teams/{id}",
+      BACKEND_PATHS.teamById,
       { method: "DELETE", locale },
-      `/teams/${deletingTeam.id}`,
+      { id: deletingTeam.id },
     );
     await Promise.all([
       invalidate(queryKeys.teams()),

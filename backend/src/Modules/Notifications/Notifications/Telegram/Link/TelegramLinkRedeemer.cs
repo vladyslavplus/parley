@@ -1,11 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Parley.Identity.Contracts.Authorization;
 using Parley.Notifications.Contracts.Errors;
-using Parley.Notifications.Contracts.Events;
 using Parley.Notifications.Domain.Telegram;
 using Parley.Notifications.Persistence;
 using Parley.Notifications.Telegram.Shared;
-using Parley.SharedKernel.Outbox.Publishing;
 using Parley.SharedKernel.Tenancy.Abstractions;
 
 namespace Parley.Notifications.Telegram.Link;
@@ -19,7 +17,6 @@ public sealed class TelegramLinkRedeemer(
     NotificationsDbContext dbContext,
     IMutableTenantContext tenantContext,
     IPermissionChecker permissionChecker,
-    IModuleOutbox<NotificationsDbContext> outbox,
     TimeProvider timeProvider)
 {
     public async Task<TelegramRedemption> RedeemAsync(long chatId, string? languageCode, string? code, CancellationToken cancellationToken)
@@ -77,7 +74,6 @@ public sealed class TelegramLinkRedeemer(
             Active = true,
             LinkedAt = now,
         });
-        outbox.Add(new TelegramLinked { OrganizationId = organizationId, UserId = userId });
         return new TelegramRedemption(TelegramTexts.Get(TelegramTextKeys.Linked, locale), organizationId);
     }
 

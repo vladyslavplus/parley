@@ -129,7 +129,6 @@ public sealed class CampaignAttributionRunner(
 
         // Final only when the window has closed: completion plus the window length (domain model 7.5).
         var windowEndsAt = completedAt.AddDays(windowDays);
-        var windowClosed = now >= windowEndsAt;
 
         await dbContext.Database.ExecuteSqlAsync(
             CampaignAttributionSql.UpsertResult(
@@ -155,8 +154,7 @@ public sealed class CampaignAttributionRunner(
                 result.MinimumDetectableEffect,
                 result.IncrementalRevenue,
                 simulated,
-                windowEndsAt,
-                windowClosed),
+                windowEndsAt),
             cancellationToken);
     }
 

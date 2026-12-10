@@ -215,10 +215,6 @@ namespace Parley.Campaigns.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("treatment_targeted");
 
-                    b.Property<bool>("WindowClosed")
-                        .HasColumnType("boolean")
-                        .HasColumnName("window_closed");
-
                     b.Property<DateTime>("WindowEndsAt")
                         .HasColumnType("timestamptz")
                         .HasColumnName("window_ends_at");

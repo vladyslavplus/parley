@@ -18,9 +18,6 @@
   <data name="common.concurrency.conflict" xml:space="preserve">
     <value>Запис змінено іншим користувачем. Оновіть і спробуйте знову.</value>
   </data>
-  <data name="common.request.not_found" xml:space="preserve">
-    <value>Запитуваний запис не знайдено.</value>
-  </data>
   <data name="common.internal.unexpected" xml:space="preserve">
     <value>Сталася неочікувана помилка.</value>
   </data>

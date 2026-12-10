@@ -36,7 +36,7 @@ export default async function AppIndexPage({
         user = (await res.json()) as Schemas["CurrentUserView"];
       }
     } catch {
-      // fallback to profile if /me is unreachable
+      // /me unreachable: user stays null, so the redirect below lands on the profile page.
     }
   }
 

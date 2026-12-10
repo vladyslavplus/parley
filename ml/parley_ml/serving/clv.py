@@ -39,7 +39,6 @@ REASON_FREQUENCY_NOT_INTEGER: Final = "frequency_not_integer"
 REASON_FREQUENCY_RANGE: Final = "frequency_out_of_range"
 REASON_RECENCY_RANGE: Final = "recency_out_of_range"
 REASON_TENURE_RANGE: Final = "tenure_out_of_range"
-REASON_NUMERIC_DOMAIN: Final = "numeric_domain"
 
 
 @dataclass(frozen=True)
@@ -207,19 +206,5 @@ def expected_spend(
         values = (1.0 - weight) * population_mean + weight * safe_m
     invalid = ~np.isfinite(x) | (x < 0) | (np.mod(np.where(np.isfinite(x), x, 0.0), 1.0) != 0.0) | ~np.isfinite(m)
     return np.where(invalid, np.nan, values)
-
-
-def expected_value_over_horizon(
-    transactions: BetaGeoParameters,
-    spend: GammaGammaParameters,
-    frequency: np.ndarray,
-    recency: np.ndarray,
-    tenure: np.ndarray,
-    mean_repeat_value: np.ndarray,
-    horizon: float,
-) -> np.ndarray:
-    """Expected undiscounted value over the horizon: expected purchases times expected spend."""
-    purchases = expected_purchases(transactions, frequency, recency, tenure, horizon)
-    return purchases * expected_spend(spend, frequency, mean_repeat_value)
 
 

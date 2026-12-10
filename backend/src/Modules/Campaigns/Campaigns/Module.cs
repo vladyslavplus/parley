@@ -40,7 +40,7 @@ namespace Parley.Campaigns;
 public static class Module
 {
     /// <summary>
-    /// Registers the campaigns module. Options bind from the <c>CampaignsStorage</c> section. The migrations hosted
+    /// Registers the campaigns module. The migrations hosted
     /// service is registered before the outbox dispatcher, which reads the campaigns schema as soon as it starts.
     /// </summary>
     public static IServiceCollection AddCampaigns(this IServiceCollection services, IConfiguration configuration)
@@ -48,8 +48,6 @@ public static class Module
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
 
-        services.AddOptions<CampaignsStorageOptions>()
-            .Bind(configuration.GetSection(CampaignsStorageOptions.SectionName));
         services.AddSingleton<TemplateSandbox>();
 
         services.AddDbContext<CampaignsDbContext>((provider, options) => options
@@ -107,11 +105,6 @@ public static class Module
             ? timeout
             : new CampaignsMailOptions().Timeout;
     }
-
-    private static bool IsAbsoluteWebAddress(string value) =>
-        ConfigurationPlaceholders.IsSet(value)
-        && Uri.TryCreate(value, UriKind.Absolute, out var uri)
-        && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
 
     private static void AddCampaignOptions(IServiceCollection services, IConfiguration configuration)
     {
@@ -188,11 +181,8 @@ public static class Module
                     && options.UnsubscribeTokenLifetime <= CampaignsSendOptions.MaximumUnsubscribeTokenLifetime,
                 "Campaigns:Send UnsubscribeTokenLifetime is out of range.")
             .Validate(
-                options => IsAbsoluteWebAddress(options.PublicApiBaseUrl),
+                options => WebAddresses.IsAbsoluteHttp(options.PublicApiBaseUrl),
                 "Campaigns:Send PublicApiBaseUrl must be an absolute http or https address. Set Campaigns__Send__PublicApiBaseUrl.")
-            .Validate(
-                options => IsAbsoluteWebAddress(options.PublicWebBaseUrl),
-                "Campaigns:Send PublicWebBaseUrl must be an absolute http or https address. Set Campaigns__Send__PublicWebBaseUrl.")
             .Validate(
                 options => options.RetryBackoff >= TimeSpan.Zero && options.RetryBackoff <= CampaignsSendOptions.MaximumRetryBackoff,
                 "Campaigns:Send RetryBackoff is out of range.")

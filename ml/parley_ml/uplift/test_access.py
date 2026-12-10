@@ -1,13 +1,15 @@
-"""Test-split access log for the demo pipeline.
+"""Test-split access log, shared by the CRM demo pipeline and the Criteo final evaluation.
 
-The same idea as the Criteo final evaluation (``parley_ml.uplift.final``): an attempt is appended before the test rows
-are read. A rerun is allowed only with the same config and an explicit ``reproduce`` request; a changed config is
-refused, so the test split cannot be reused while the procedure is being tuned.
+An attempt is appended before the test rows are read. The demo pipeline also checks the config: a rerun is allowed only
+with the same config and an explicit ``reproduce`` request; a changed config is refused, so the test split cannot be
+reused while the procedure is being tuned. The Criteo final evaluation records its own attempt fields through
+``append_attempt``.
 """
 
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, Final
 
@@ -52,26 +54,35 @@ def check_access(path: Path, config_sha256: str, reproduce: bool) -> None:
         )
 
 
-def record_attempt(path: Path, config_sha256: str, reproduce: bool) -> int:
+def append_attempt(path: Path, entry: Mapping[str, Any]) -> int:
     """Append one attempt before the test rows are read. Returns the attempt number."""
     data = read_access(path)
     number = len(data["attempts"]) + 1
-    data["attempts"].append(
-        {
-            "attempt": number,
-            "mode": MODE_REPRODUCE if reproduce else MODE_FIT,
-            "config_sha256": config_sha256,
-            "opened_test_split": True,
-        }
-    )
-    data["openings"] = sum(1 for attempt in data["attempts"] if attempt.get("opened_test_split"))
-    write_json(path, data)
+    data["attempts"].append({"attempt": number, **entry})
+    _write(path, data)
     return number
 
 
-def update_attempt(path: Path, number: int, fields: dict[str, Any]) -> None:
+def record_attempt(path: Path, config_sha256: str, reproduce: bool) -> int:
+    """Append one demo-pipeline attempt, tied to its config. Returns the attempt number."""
+    return append_attempt(
+        path,
+        {
+            "mode": MODE_REPRODUCE if reproduce else MODE_FIT,
+            "config_sha256": config_sha256,
+            "opened_test_split": True,
+        },
+    )
+
+
+def update_attempt(path: Path, number: int, fields: Mapping[str, Any]) -> None:
     data = read_access(path)
     for attempt in data["attempts"]:
         if attempt.get("attempt") == number:
             attempt.update(fields)
+    _write(path, data)
+
+
+def _write(path: Path, data: dict[str, Any]) -> None:
+    data["openings"] = sum(1 for attempt in data["attempts"] if attempt.get("opened_test_split"))
     write_json(path, data)

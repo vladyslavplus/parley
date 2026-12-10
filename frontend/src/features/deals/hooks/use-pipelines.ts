@@ -17,6 +17,7 @@ import type {
 } from "@/features/deals/types";
 import { backendJson } from "@/lib/api/bff-client";
 import type { Schemas } from "@/lib/api/schemas";
+import { BACKEND_PATHS } from "@/constants/routes";
 
 export function pipelinesListQueryOptions(locale: string) {
   return queryOptions({
@@ -24,7 +25,7 @@ export function pipelinesListQueryOptions(locale: string) {
     queryFn: async () => {
       const page = await backendJson<
         Schemas["KeysetCursorPageOfPipelineSummaryView"]
-      >("/pipelines", {
+      >(BACKEND_PATHS.pipelines, {
         locale,
         query: {
           sort: "name",
@@ -44,11 +45,11 @@ export function pipelineQueryOptions(id: string, locale: string) {
     queryKey: queryKeys.pipeline(id),
     queryFn: () =>
       backendJson<Pipeline>(
-        "/pipelines/{id}",
+        BACKEND_PATHS.pipelineById,
         {
           locale,
         },
-        `/pipelines/${encodeURIComponent(id)}`,
+        { id },
       ),
     staleTime: LIMITS.queryStaleTimeMs,
     placeholderData: keepPreviousData,
@@ -84,12 +85,12 @@ export function pipelineBoardQueryOptions(
     queryKey: pipelineBoardQueryKey(id, filters),
     queryFn: () =>
       backendJson<PipelineBoard>(
-        "/pipelines/{id}/board",
+        BACKEND_PATHS.pipelineBoard,
         {
           locale,
           query: normalizeBoardFilters(filters),
         },
-        `/pipelines/${encodeURIComponent(id)}/board`,
+        { id },
       ),
     staleTime: LIMITS.queryStaleTimeMs,
     placeholderData: keepPreviousData,

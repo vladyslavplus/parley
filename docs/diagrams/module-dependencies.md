@@ -77,6 +77,6 @@ Reading guide: the diagram is drawn from the project references, not from intent
 | Insights | `ScoringRunCompleted` | Notifications, Insights (priority rebuild) |
 | Insights | `MlSettingsChanged` | Insights (priority rebuild on ML on/off) |
 
-Events without a registered consumer in this codebase (`CampaignStarted`, `ContactCreated`, `ContactDeleted`, `ContactRestored`, `DealClosed`, `DealStageChanged`, `OrderRecorded`, `TelegramLinked`, `TelegramUnlinked`) are written to the outbox but currently have no subscriber; they are not shown as edges to avoid claiming a delivery that does not exist. The architecture tests keep the reference graph closed, so a forbidden module-to-module implementation reference fails the build.
+Every integration event declared in a `*.Contracts` project has a registered consumer, so each event written to the outbox has a subscriber. The architecture tests keep the reference graph closed, so a forbidden module-to-module implementation reference fails the build.
 
 Verified against: every `backend/src/Modules/*/*/*.csproj` and `backend/src/Modules/*/*.Contracts/*.csproj`, the `AddIntegrationEventConsumer` registrations in each `Module.cs`, and the event types under `backend/src/Modules/*/*.Contracts/Events/`.

@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Text.Json;
 using AwesomeAssertions;
 using Parley.Api.Controllers.Crm;
 using Parley.Identity.Authorization.Seed;
@@ -45,7 +44,7 @@ public sealed class CompanyTests(PostgresFixture postgres, MailpitFixture mailpi
         var token = TestContext.Current.CancellationToken;
         var owner = await IdentitySetup.CreateOwnerAsync(_factory, mailpit, token);
         using var admin = CrmApi.Client(_factory, owner.AccessToken);
-        var company = await CreateCompanyAsync(admin, new { name = CompanyName }, token);
+        var company = await CompanyApi.CreateAsync(admin, new { name = CompanyName }, token);
         var id = CrmApi.IdOf(company);
         var version = CrmApi.VersionOf(company);
 
@@ -73,8 +72,8 @@ public sealed class CompanyTests(PostgresFixture postgres, MailpitFixture mailpi
         var manager = await CrmApi.AddMemberAsync(_factory, owner.OrganizationId, SystemRoleSeed.SalesManagerRoleId, token);
         await CrmApi.CreateTeamAsync(_factory, admin, owner.OrganizationId, [repA.UserId, manager.UserId], token);
 
-        var ownedByA = CrmApi.IdOf(await CreateCompanyAsync(admin, new { name = CompanyName, ownerUserId = repA.UserId }, token));
-        _ = await CreateCompanyAsync(admin, new { name = CompanyName, ownerUserId = repB.UserId }, token);
+        var ownedByA = CrmApi.IdOf(await CompanyApi.CreateAsync(admin, new { name = CompanyName, ownerUserId = repA.UserId }, token));
+        _ = await CompanyApi.CreateAsync(admin, new { name = CompanyName, ownerUserId = repB.UserId }, token);
 
         using var repClient = CrmApi.Client(_factory, repA.AccessToken);
         using var managerClient = CrmApi.Client(_factory, manager.AccessToken);
@@ -88,7 +87,7 @@ public sealed class CompanyTests(PostgresFixture postgres, MailpitFixture mailpi
         var token = TestContext.Current.CancellationToken;
         var owner = await IdentitySetup.CreateOwnerAsync(_factory, mailpit, token);
         using var admin = CrmApi.Client(_factory, owner.AccessToken);
-        var created = await CreateCompanyAsync(admin, new { name = CompanyName }, token);
+        var created = await CompanyApi.CreateAsync(admin, new { name = CompanyName }, token);
         var route = CrmApi.CompanyRoute(CrmApi.IdOf(created));
         var readVersion = CrmApi.VersionOf(created);
 
@@ -100,12 +99,6 @@ public sealed class CompanyTests(PostgresFixture postgres, MailpitFixture mailpi
         (await CrmApi.ErrorCodeAsync(stale, token)).Should().Be(ErrorCodes.ConcurrencyConflict);
     }
 
-    private static async Task<JsonElement> CreateCompanyAsync(HttpClient client, object body, CancellationToken cancellationToken)
-    {
-        var response = await client.PostAsJsonAsync(CrmRoutes.Companies, body, cancellationToken);
-        response.StatusCode.Should().Be(HttpStatusCode.Created);
-        return await AuthTestClient.ReadJsonAsync(response, cancellationToken);
-    }
 
     private static async Task<List<Guid>> ListIdsAsync(HttpClient client, CancellationToken cancellationToken)
     {

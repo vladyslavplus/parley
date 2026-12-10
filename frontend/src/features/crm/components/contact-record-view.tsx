@@ -1,21 +1,9 @@
 "use client";
 
-import {
-  ArrowLeft,
-  Building2,
-  Calendar,
-  Mail,
-  MapPin,
-  Phone,
-  Plus,
-  RefreshCw,
-  Trash2,
-  User,
-} from "lucide-react";
-import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { Building2, Mail, MapPin, Phone, Plus } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { useState } from "react";
 
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { InlineEdit } from "@/components/ui/inline-edit";
 import { Input } from "@/components/ui/input";
@@ -26,32 +14,38 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
-import { APP_NAME } from "@/constants/app";
 import { LIMITS } from "@/constants/limits";
 import { PERMISSIONS } from "@/constants/permissions";
 import { ROUTES } from "@/constants/routes";
 import { CompanyPicker } from "@/features/crm/components/company-picker";
-import { CrmCustomFieldsRender } from "@/features/crm/components/crm-custom-fields-render";
-import { DealsPlaceholder } from "@/features/crm/components/crm-placeholders";
+import {
+  CrmRecordBackLink,
+  CrmRecordCreatedAt,
+  CrmRecordCustomFieldsPanel,
+  CrmRecordDeleteButton,
+  CrmRecordDeleteDialog,
+  CrmRecordInfoField,
+  CrmRecordLoadState,
+  CrmRecordOwnerField,
+} from "@/features/crm/components/crm-record-view";
+import { CrmTagBadge } from "@/features/crm/components/crm-tag-badge";
+import { RecordTabs } from "@/features/crm/components/record-tabs";
+import { useContact } from "@/features/crm/hooks/use-contact";
+import { useCrmDocumentTitle } from "@/features/crm/hooks/use-crm-document-title";
+import { useCrmMutations } from "@/features/crm/hooks/use-crm-mutations";
+import { useCrmRecordDelete } from "@/features/crm/hooks/use-crm-record-delete";
+import { useCustomFields } from "@/features/crm/hooks/use-custom-fields";
+import { useRecordTab } from "@/features/crm/hooks/use-record-tab";
+import { useTags } from "@/features/crm/hooks/use-tags";
+import { nextCustomFieldValues } from "@/features/crm/lib/next-custom-field-values";
 import { OrdersPanel } from "@/features/orders/components/orders-panel";
+import { useResetOrdersParams } from "@/features/orders/hooks/use-reset-orders-params";
+import { RecordDealsPanel } from "@/features/deals/components/record-deals-panel";
 import { TasksPanel } from "@/features/tasks/components/tasks-panel";
 import { ActivityTimeline } from "@/features/timeline/components/activity-timeline";
-import { CrmTagBadge } from "@/features/crm/components/crm-tag-badge";
-import { OwnerPicker } from "@/features/crm/components/owner-picker";
-import { RecordTabs } from "@/features/crm/components/record-tabs";
-import { useRecordTab } from "@/features/crm/hooks/use-record-tab";
-import { useResetOrdersParams } from "@/features/orders/hooks/use-reset-orders-params";
-import { useContact } from "@/features/crm/hooks/use-contact";
-import { useCrmMutations } from "@/features/crm/hooks/use-crm-mutations";
-import { useCustomFields } from "@/features/crm/hooks/use-custom-fields";
-import { useSoftDeleteWithUndo } from "@/features/crm/hooks/use-soft-delete-with-undo";
-import { useTags } from "@/features/crm/hooks/use-tags";
 import { Can, useCan } from "@/features/session/components/can";
 import { ContactScoresPanel } from "@/features/insights/components/contact-scores-panel";
-import { Link, useRouter } from "@/i18n/navigation";
 import { toApiError } from "@/lib/errors";
-import { formatDate } from "@/lib/formatters";
 import { showSuccessToast } from "@/lib/toasts";
 
 const TAB_KEYS = [
@@ -68,15 +62,12 @@ export function ContactRecordView({ id }: { id: string }) {
   const t = useTranslations("crm.contacts");
   const tCrm = useTranslations("crm");
   const tCommon = useTranslations("common");
-  const locale = useLocale();
-  const router = useRouter();
 
   const canWrite = useCan(PERMISSIONS.contactsWrite);
   const canReadOrders = useCan(PERMISSIONS.ordersRead);
 
   const [activeTab, setActiveTab] = useRecordTab(TAB_KEYS, "overview");
   const resetOrdersParams = useResetOrdersParams();
-  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [addTagOpen, setAddTagOpen] = useState(false);
   const [selectedTagId, setSelectedTagId] = useState("");
   const [newTagName, setNewTagName] = useState("");
@@ -84,18 +75,6 @@ export function ContactRecordView({ id }: { id: string }) {
   const contactQuery = useContact(id);
   const customFieldsQuery = useCustomFields("contact");
   const tagsQuery = useTags();
-
-  useEffect(() => {
-    const contactData = contactQuery.data;
-    if (contactData) {
-      const fullName = [contactData.firstName, contactData.lastName]
-        .filter(Boolean)
-        .join(" ");
-      if (fullName) {
-        document.title = `${fullName} · ${APP_NAME}`;
-      }
-    }
-  }, [contactQuery.data]);
 
   const {
     updateContact,
@@ -107,64 +86,28 @@ export function ContactRecordView({ id }: { id: string }) {
     bulkAssignContactOwner,
   } = useCrmMutations();
 
-  const { handleDelete } = useSoftDeleteWithUndo({
+  const contactFullName = contactQuery.data
+    ? [contactQuery.data.firstName, contactQuery.data.lastName]
+        .filter(Boolean)
+        .join(" ")
+    : "";
+  useCrmDocumentTitle(contactFullName);
+
+  const { confirmOpen, setConfirmOpen, handleDelete } = useCrmRecordDelete({
+    namespace: "crm.contacts",
     deleteEntity: () => deleteContact(id),
     restoreEntity: () => restoreContact(id),
-    deletedMessage: t("record.deleted"),
-    onDeleted: () => {
-      setDeleteConfirmOpen(false);
-      router.push(ROUTES.contacts);
-    },
-    onRestored: () => {
-      router.push(`${ROUTES.contacts}/${id}`);
-    },
+    listRoute: ROUTES.contacts,
+    recordRoute: `${ROUTES.contacts}/${id}`,
   });
 
-  if (contactQuery.isPending) {
+  if (contactQuery.isPending || contactQuery.isError || !contactQuery.data) {
     return (
-      <div className="space-y-6">
-        <Skeleton className="h-8 w-40" />
-        <div className="rounded-[var(--radius-card)] border border-border bg-card p-6 space-y-4">
-          <Skeleton className="h-7 w-64" />
-          <Skeleton className="h-4 w-48" />
-          <div className="grid grid-cols-2 gap-4 pt-4">
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-full" />
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (contactQuery.isError || !contactQuery.data) {
-    const apiError = contactQuery.error ? toApiError(contactQuery.error) : null;
-    const is404 = apiError?.status === 404;
-
-    return (
-      <div className="space-y-4">
-        <Link
-          href={ROUTES.contacts}
-          className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          <span>{t("record.back")}</span>
-        </Link>
-        <div className="rounded-[var(--radius-card)] border border-border bg-card p-8 text-center space-y-3">
-          <p className="text-sm text-muted-foreground">
-            {is404 ? tCrm("record.notFound") : tCrm("record.loadError")}
-          </p>
-          {!is404 && (
-            <Button
-              variant="secondary"
-              onClick={() => contactQuery.refetch()}
-              className="gap-1.5 text-xs px-3"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              <span>{tCrm("record.retry")}</span>
-            </Button>
-          )}
-        </div>
-      </div>
+      <CrmRecordLoadState
+        query={contactQuery}
+        backHref={ROUTES.contacts}
+        backLabel={t("record.back")}
+      />
     );
   }
 
@@ -211,15 +154,6 @@ export function ContactRecordView({ id }: { id: string }) {
   }
 
   async function handleCustomFieldSave(key: string, value: unknown) {
-    // Archived keys are rejected by the API, so submit active definitions only
-    const activeDefs = customFieldDefs.filter((d) => !d.archivedAt);
-    const current = (contact.customFields as Record<string, unknown>) ?? {};
-    const nextCustomFields: Record<string, unknown> = {};
-    for (const d of activeDefs) {
-      nextCustomFields[d.key] =
-        d.key === key ? value : (current[d.key] ?? null);
-    }
-
     try {
       await updateContact(contact.id, {
         version: contact.version,
@@ -231,7 +165,12 @@ export function ContactRecordView({ id }: { id: string }) {
         country: contact.country,
         city: contact.city,
         companyId: contact.companyId,
-        customFields: nextCustomFields,
+        customFields: nextCustomFieldValues(
+          customFieldDefs,
+          contact.customFields as Record<string, unknown>,
+          key,
+          value,
+        ),
       });
       showSuccessToast(tCrm("customFields.updated"));
     } catch (err) {
@@ -266,29 +205,18 @@ export function ContactRecordView({ id }: { id: string }) {
     showSuccessToast(tCrm("tags.detached"));
   }
 
-  const ownerLabel =
-    contact.ownerDisplayName ??
-    contact.ownerEmail ??
-    (contact.ownerUserId
-      ? t("record.fields.assigned")
-      : t("record.fields.unassigned"));
-
   const tabItems = [
     {
       key: "overview" as const,
       label: t("record.sections.overview"),
       content: (
-        <div className="space-y-4">
-          <h3 className="text-sm font-semibold text-foreground">
-            {t("record.sections.customFields")}
-          </h3>
-          <CrmCustomFieldsRender
-            definitions={customFieldDefs}
-            values={contact.customFields as Record<string, unknown>}
-            onSave={handleCustomFieldSave}
-            disabled={!canWrite}
-          />
-        </div>
+        <CrmRecordCustomFieldsPanel
+          namespace="crm.contacts"
+          definitions={customFieldDefs}
+          values={contact.customFields as Record<string, unknown>}
+          onSave={handleCustomFieldSave}
+          disabled={!canWrite}
+        />
       ),
     },
     {
@@ -315,7 +243,17 @@ export function ContactRecordView({ id }: { id: string }) {
     {
       key: "deals" as const,
       label: t("record.sections.deals"),
-      content: <DealsPlaceholder />,
+      content: (
+        <RecordDealsPanel
+          subject={{
+            kind: "contact",
+            id,
+            name:
+              [contact.firstName, contact.lastName].filter(Boolean).join(" ") ||
+              null,
+          }}
+        />
+      ),
     },
     ...(canReadOrders
       ? [
@@ -335,15 +273,8 @@ export function ContactRecordView({ id }: { id: string }) {
 
   return (
     <div className="space-y-6">
-      {/* Back button */}
       <div>
-        <Link
-          href={ROUTES.contacts}
-          className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          <span>{t("record.back")}</span>
-        </Link>
+        <CrmRecordBackLink href={ROUTES.contacts} label={t("record.back")} />
       </div>
 
       {/* Main Header Card */}
@@ -380,27 +311,16 @@ export function ContactRecordView({ id }: { id: string }) {
             </div>
           </div>
 
-          {/* Delete Action */}
-          <Can permission={PERMISSIONS.contactsDelete}>
-            <Button
-              variant="secondary"
-              onClick={() => setDeleteConfirmOpen(true)}
-              className="gap-1.5 text-xs px-3 text-destructive hover:bg-destructive/10 self-start sm:self-auto"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              <span>{t("record.delete")}</span>
-            </Button>
-          </Can>
+          <CrmRecordDeleteButton
+            permission={PERMISSIONS.contactsDelete}
+            label={t("record.delete")}
+            onClick={() => setConfirmOpen(true)}
+          />
         </div>
 
         {/* Key Info Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 pt-3 border-t border-border/60">
-          {/* Email */}
-          <div className="space-y-1">
-            <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-              <Mail className="h-3.5 w-3.5" />
-              <span>{t("record.fields.email")}</span>
-            </span>
+          <CrmRecordInfoField icon={Mail} label={t("record.fields.email")}>
             <InlineEdit
               disabled={!canWrite}
               value={contact.email ?? ""}
@@ -408,14 +328,9 @@ export function ContactRecordView({ id }: { id: string }) {
               placeholder={t("record.fields.email")}
               ariaLabel={t("record.fields.email")}
             />
-          </div>
+          </CrmRecordInfoField>
 
-          {/* Phone */}
-          <div className="space-y-1">
-            <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-              <Phone className="h-3.5 w-3.5" />
-              <span>{t("record.fields.phone")}</span>
-            </span>
+          <CrmRecordInfoField icon={Phone} label={t("record.fields.phone")}>
             <InlineEdit
               disabled={!canWrite}
               value={contact.phone ?? ""}
@@ -423,14 +338,12 @@ export function ContactRecordView({ id }: { id: string }) {
               placeholder={t("record.fields.phone")}
               ariaLabel={t("record.fields.phone")}
             />
-          </div>
+          </CrmRecordInfoField>
 
-          {/* Company */}
-          <div className="space-y-1">
-            <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-              <Building2 className="h-3.5 w-3.5" />
-              <span>{t("record.fields.company")}</span>
-            </span>
+          <CrmRecordInfoField
+            icon={Building2}
+            label={t("record.fields.company")}
+          >
             <div className="pt-0.5">
               <CompanyPicker
                 variant="inline"
@@ -443,31 +356,18 @@ export function ContactRecordView({ id }: { id: string }) {
                 }}
               />
             </div>
-          </div>
+          </CrmRecordInfoField>
 
-          {/* Owner */}
-          <div className="space-y-1">
-            <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-              <User className="h-3.5 w-3.5" />
-              <span>{t("record.fields.owner")}</span>
-            </span>
-            <div className="pt-0.5">
-              <OwnerPicker
-                variant="inline"
-                allowClear={false}
-                disabled={!canWrite}
-                value={contact.ownerUserId}
-                valueDisplayName={ownerLabel}
-                valueEmail={contact.ownerEmail}
-                placeholder={t("record.fields.unassigned")}
-                onChange={async (newOwnerId) => {
-                  if (!newOwnerId) return;
-                  await bulkAssignContactOwner([contact.id], newOwnerId);
-                  showSuccessToast(tCrm("customFields.updated"));
-                }}
-              />
-            </div>
-          </div>
+          <CrmRecordOwnerField
+            namespace="crm.contacts"
+            ownerUserId={contact.ownerUserId}
+            ownerDisplayName={contact.ownerDisplayName}
+            ownerEmail={contact.ownerEmail}
+            disabled={!canWrite}
+            onAssign={(ownerId) =>
+              bulkAssignContactOwner([contact.id], ownerId)
+            }
+          />
         </div>
 
         {/* Additional Info Row: City, Country, Created */}
@@ -493,14 +393,7 @@ export function ContactRecordView({ id }: { id: string }) {
             />
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <Calendar className="h-3.5 w-3.5" />
-            <span>
-              {tCrm("record.createdWithDate", {
-                date: formatDate(contact.createdAt, locale),
-              })}
-            </span>
-          </div>
+          <CrmRecordCreatedAt createdAt={contact.createdAt} />
         </div>
 
         {/* Tags Editor */}
@@ -620,15 +513,11 @@ export function ContactRecordView({ id }: { id: string }) {
         }}
       />
 
-      {/* Delete confirmation dialog */}
-      <ConfirmDialog
-        open={deleteConfirmOpen}
-        onOpenChange={setDeleteConfirmOpen}
-        title={t("record.deleteConfirm")}
-        description={t("record.deleteConfirmDescription")}
-        confirmLabel={t("record.delete")}
+      <CrmRecordDeleteDialog
+        namespace="crm.contacts"
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
         onConfirm={handleDelete}
-        destructive
       />
     </div>
   );

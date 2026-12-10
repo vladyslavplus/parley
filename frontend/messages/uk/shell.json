@@ -46,8 +46,7 @@
   },
   "userMenu": {
     "profile": "Профіль",
-    "theme": "Тема",
-    "signOut": "Вийти"
+    "theme": "Тема"
   },
   "notifications": {
     "label": "Сповіщення",
@@ -60,11 +59,7 @@
     "deal": "Нова угода",
     "task": "Нове завдання"
   },
-  "emptyState": {
-    "noResults": "Нічого не знайдено."
-  },
   "commandPalette": {
-    "placeholder": "Пошук або швидкий перехід...",
     "lightTheme": "Світла тема",
     "darkTheme": "Темна тема",
     "switchToLightTheme": "Увімкнути світлу тему",

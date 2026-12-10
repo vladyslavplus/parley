@@ -30,10 +30,10 @@ from typing import Any, Callable, Final
 
 import numpy as np
 
+from parley_ml.evaluation.intervals import interval
+
 DEFAULT_GRID_POINTS: Final = 1000
 SEPARATE_GRID_POINTS: Final = 100
-CI_LOW_PERCENT: Final = 2.5
-CI_HIGH_PERCENT: Final = 97.5
 
 
 @dataclass(frozen=True)
@@ -88,12 +88,6 @@ def _prefix_sums(sample: RankedSample, weights: np.ndarray | None) -> dict[str, 
         "yc": w * (1.0 - t) * y,
     }
     return {name: np.concatenate([[0.0], np.cumsum(values)]) for name, values in arrays.items()}
-
-
-def _threshold(values: np.ndarray) -> np.ndarray:
-    """Cumulative-weight threshold with a relative tolerance, so that i/n * n (rounded down by floating point) keeps
-    row i. Without it, integer prefixes can lose their last row."""
-    return values * (1.0 + 1e-12) + 1e-12
 
 
 def _cumulative_at(
@@ -271,14 +265,6 @@ def bootstrap(
         for name, value in values.items():
             draws.setdefault(name, []).append(float(value))
     return {name: np.asarray(values) for name, values in draws.items()}
-
-
-def interval(values: np.ndarray) -> tuple[float, float]:
-    """Percentile interval at 95 %, ignoring non-finite replicates."""
-    finite = values[np.isfinite(values)]
-    if finite.size == 0:
-        return float("nan"), float("nan")
-    return float(np.percentile(finite, CI_LOW_PERCENT)), float(np.percentile(finite, CI_HIGH_PERCENT))
 
 
 def summarize(draws: dict[str, np.ndarray], point: dict[str, float]) -> dict[str, dict[str, Any]]:

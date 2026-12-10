@@ -1,7 +1,6 @@
 using Mediator;
 using Parley.Crm.Contracts.Audit;
 using Parley.Crm.Contracts.Errors;
-using Parley.Crm.Contracts.Events;
 using Parley.Crm.Features.Contacts.Shared;
 using Parley.Crm.Persistence;
 using Parley.Identity.Contracts.Authorization;
@@ -31,7 +30,6 @@ public sealed class DeleteContactCommandHandler(
 
         var now = timeProvider.GetUtcNow();
         contact.DeletedAt = now.UtcDateTime;
-        outbox.Add(new ContactDeleted { ContactId = contact.Id, OwnerUserId = contact.OwnerUserId, OccurredAt = now });
         outbox.AddAuditRecorded(currentUser.RequireUserId(), tenantContext.OrganizationId, CrmAuditActions.ContactDeleted, timeProvider, CrmAuditTargetTypes.Contact, contact.Id);
         await dbContext.SaveChangesAsync(cancellationToken);
         return Result.Success();

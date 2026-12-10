@@ -10,10 +10,4 @@ public sealed class NotificationsOptions
 
     /// <summary>Largest page size a request may ask for.</summary>
     public int MaximumPageSize { get; set; }
-
-    /// <summary>
-    /// Absolute address of the web app. Telegram messages link to its pages as <c>{PublicWebBaseUrl}/{culture}/{route}</c>. It is
-    /// required only when the Telegram channel runs. Environment variable: <c>Notifications__PublicWebBaseUrl</c>.
-    /// </summary>
-    public string PublicWebBaseUrl { get; set; } = string.Empty;
 }

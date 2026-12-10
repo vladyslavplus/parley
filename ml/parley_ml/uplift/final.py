@@ -442,53 +442,10 @@ def _sample_size_curves(
     return curves
 
 
-def run_test_phase_from_freeze(
-    config: FinalConfig,
-    family_configs: dict[str, FamilyConfig],
-    fitted: dict[tuple[str, str, int], FittedWinner],
-    freeze: dict[str, Any],
-    test_bundle: DataBundle,
-) -> dict[str, Any]:
-    test = test_bundle["test"]
-    scores: dict[tuple[str, str, int], np.ndarray] = {}
-    for key, winner in fitted.items():
-        scores[key] = winner.learner.score(test.features)
-    return test_phase(config, family_configs, fitted, test_bundle, freeze, scores)
-
-
 def validation_scores_for(
     fitted: dict[tuple[str, str, int], FittedWinner], validation_features: np.ndarray
 ) -> dict[tuple[str, str, int], np.ndarray]:
     return {key: winner.learner.score(validation_features) for key, winner in fitted.items()}
-
-
-def read_access(final_root: Path) -> dict[str, Any]:
-    path = final_root / ACCESS_FILE
-    if not path.exists():
-        return {"schema_version": SCHEMA_VERSION, "attempts": []}
-    return json.loads(path.read_text(encoding="utf-8"))
-
-
-def _write_access(final_root: Path, data: dict[str, Any]) -> None:
-    data["openings"] = sum(1 for attempt in data["attempts"] if attempt.get("opened_test_split"))
-    write_json(final_root / ACCESS_FILE, data)
-
-
-def record_attempt(final_root: Path, entry: dict[str, Any]) -> int:
-    """Append one attempt to the access record. Call before the test split is read. Returns the attempt number."""
-    data = read_access(final_root)
-    number = len(data["attempts"]) + 1
-    data["attempts"].append({"attempt": number, **entry})
-    _write_access(final_root, data)
-    return number
-
-
-def update_attempt(final_root: Path, number: int, fields: dict[str, Any]) -> None:
-    data = read_access(final_root)
-    for attempt in data["attempts"]:
-        if attempt["attempt"] == number:
-            attempt.update(fields)
-    _write_access(final_root, data)
 
 
 def load_saved_winners(

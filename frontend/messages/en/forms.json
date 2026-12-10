@@ -1,10 +1,4 @@
 {
-  "dirtyGuard": {
-    "title": "Unsaved Changes",
-    "message": "You have unsaved changes. Are you sure you want to discard them?",
-    "confirm": "Discard changes",
-    "cancel": "Continue editing"
-  },
   "stepper": {
     "autosave": {
       "saving": "Saving draft...",

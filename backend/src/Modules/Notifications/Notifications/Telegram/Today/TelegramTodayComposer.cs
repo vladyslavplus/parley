@@ -8,6 +8,7 @@ using Parley.Notifications.Options;
 using Parley.Notifications.Persistence;
 using Parley.Notifications.Telegram.Link;
 using Parley.Notifications.Telegram.Shared;
+using Parley.SharedKernel.Configuration;
 using Parley.SharedKernel.Tenancy.Abstractions;
 
 namespace Parley.Notifications.Telegram.Today;
@@ -27,7 +28,7 @@ public sealed class TelegramTodayComposer(
     IPriorityReader priorityReader,
     TelegramLinkEnder linkEnder,
     IOptions<TelegramOptions> telegramOptions,
-    IOptions<NotificationsOptions> notificationsOptions)
+    IOptions<PlatformOptions> platformOptions)
 {
     private const string TodayCommand = "/today";
 
@@ -117,7 +118,7 @@ public sealed class TelegramTodayComposer(
 
     private string ListText(IReadOnlyList<PriorityEntry> entries, string locale)
     {
-        var baseUrl = notificationsOptions.Value.PublicWebBaseUrl;
+        var baseUrl = platformOptions.Value.PublicWebBaseUrl;
         var lines = new List<string> { TelegramTexts.Get(TelegramTextKeys.TodayHeader, locale) };
         for (var index = 0; index < entries.Count; index++)
         {

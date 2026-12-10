@@ -105,10 +105,6 @@ vi.mock("@/features/crm/hooks/use-tags", () => ({
   }),
 }));
 
-vi.mock("@/lib/api/hooks/use-api", () => ({
-  useMembers: () => ({ data: { pages: [{ items: [] }] } }),
-}));
-
 vi.mock("@/features/crm/hooks/use-companies", () => ({
   useCompanies: () => ({ data: { items: [] } }),
 }));

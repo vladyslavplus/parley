@@ -14,8 +14,6 @@ namespace Parley.Crm.Seeding.DemoSeed;
 /// </summary>
 public static class DemoGenerator
 {
-    private const int HoursInDay = 24;
-
     private const int OrderStartHour = 9;
 
     private const int OrderHourSpread = 10;

@@ -39,6 +39,7 @@ from parley_ml.clv.config import RUN_HASH_CHARS
 from parley_ml.clv.fit import CALIBRATION_FILE, FIT_FILE, TRANSACTIONS_FILE, _calibration_summary
 from parley_ml.clv.split import daily_purchase_days, holdout_outcomes, split_daily, utc_midnight
 from parley_ml.datasets.checksums import sha256_bytes, sha256_file, write_json
+from parley_ml.evaluation.intervals import interval
 from parley_ml.evaluation.ranking import (
     cumulative_gains_curve,
     cumulative_gains_gini,
@@ -57,8 +58,6 @@ from parley_ml.serving.clv import (
 _ML_ROOT = Path(__file__).resolve().parents[2]
 EVAL_PREFIX: Final = "clv_eval"
 CURVE_POINTS: Final = 101
-CI_LOW: Final = 2.5
-CI_HIGH: Final = 97.5
 RANK_METRICS: Final[tuple[str, ...]] = ("spearman", "top_decile_capture", "gini")
 COMPARATORS: Final[tuple[str, ...]] = ("model", "rfm_score", "last_period_spend")
 BASELINES: Final[tuple[str, ...]] = ("rfm_score", "last_period_spend")
@@ -354,16 +353,16 @@ def _evaluate(frame: pd.DataFrame, config: EvalConfig) -> dict[str, Any]:
         for metric in RANK_METRICS:
             for name in COMPARATORS:
                 key = f"{metric}_{name}"
-                intervals[population][key] = _interval(replicates[key].to_numpy())
+                intervals[population][key] = interval(replicates[key].to_numpy())
                 rows.append(_row(population, metric, name, full[key], replicates[key].to_numpy()))
             for baseline in BASELINES:
                 diff_key = f"{metric}_model"
                 differences = replicates[diff_key].to_numpy() - replicates[f"{metric}_{baseline}"].to_numpy()
                 point_difference = full[diff_key] - full[f"{metric}_{baseline}"]
-                intervals[population][f"{metric}_model_minus_{baseline}"] = _interval(differences)
+                intervals[population][f"{metric}_model_minus_{baseline}"] = interval(differences)
                 rows.append(_row(population, metric, f"model_minus_{baseline}", point_difference, differences))
         for key in ("total_purchase_error", "mae_purchases"):
-            intervals[population][key] = _interval(replicates[key].to_numpy())
+            intervals[population][key] = interval(replicates[key].to_numpy())
             rows.append(_row(population, "calibration", key, full[key], replicates[key].to_numpy()))
     table = pd.DataFrame(rows)
     calibration = {
@@ -377,7 +376,7 @@ def _evaluate(frame: pd.DataFrame, config: EvalConfig) -> dict[str, Any]:
 
 
 def _row(population: str, metric: str, comparison: str, point: float, replicates: np.ndarray) -> dict[str, Any]:
-    low, high = _interval(replicates)
+    low, high = interval(replicates)
     row: dict[str, Any] = {
         "population": population,
         "metric": metric,
@@ -391,13 +390,6 @@ def _row(population: str, metric: str, comparison: str, point: float, replicates
     if comparison.startswith("model_minus_"):
         row["share_replicates_positive"] = float(np.mean(replicates > 0))
     return row
-
-
-def _interval(values: np.ndarray) -> tuple[float, float]:
-    finite = values[np.isfinite(values)]
-    if finite.size == 0:
-        return float("nan"), float("nan")
-    return float(np.percentile(finite, CI_LOW)), float(np.percentile(finite, CI_HIGH))
 
 
 def _calibration_by_frequency(frame: pd.DataFrame, config: EvalConfig) -> pd.DataFrame:
@@ -424,8 +416,8 @@ def _calibration_by_frequency(frame: pd.DataFrame, config: EvalConfig) -> pd.Dat
     sums_actual = np.bincount(bins, weights=actual, minlength=len(labels))
     records = []
     for index, label in enumerate(labels):
-        p_low, p_high = _interval(replicate_predicted[:, index])
-        a_low, a_high = _interval(replicate_actual[:, index])
+        p_low, p_high = interval(replicate_predicted[:, index])
+        a_low, a_high = interval(replicate_actual[:, index])
         records.append(
             {
                 "frequency_bin": label,

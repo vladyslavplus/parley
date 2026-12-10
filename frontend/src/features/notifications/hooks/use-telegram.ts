@@ -5,10 +5,6 @@ import { useLocale } from "next-intl";
 
 import { queryKeys } from "@/constants/query-keys";
 import {
-  notificationsJson,
-  notificationsRequest,
-} from "@/features/notifications/lib/notification-api";
-import {
   linkPollInterval,
   shouldPollLink,
 } from "@/features/notifications/lib/telegram";
@@ -17,6 +13,8 @@ import type {
   TelegramLinkCode,
   TelegramStatus,
 } from "@/features/notifications/types";
+import { BACKEND_PATHS } from "@/constants/routes";
+import { backendJson, backendVoid } from "@/lib/api/bff-client";
 
 // Whether the server has Telegram set up. Nothing else about Telegram is shown
 // when this says disabled.
@@ -25,7 +23,7 @@ export function useTelegramStatus() {
   return useQuery({
     queryKey: queryKeys.telegramStatus(),
     queryFn: () =>
-      notificationsJson<TelegramStatus>("/telegram/status", { locale }),
+      backendJson<TelegramStatus>(BACKEND_PATHS.telegramStatus, { locale }),
   });
 }
 
@@ -36,7 +34,7 @@ export function useTelegramLink(enabled: boolean, pending: boolean) {
   return useQuery({
     queryKey: queryKeys.telegramLink(),
     queryFn: () =>
-      notificationsJson<TelegramLink>("/telegram/link", { locale }),
+      backendJson<TelegramLink>(BACKEND_PATHS.telegramLink, { locale }),
     enabled,
     refetchInterval: (query) =>
       linkPollInterval(shouldPollLink(pending, query.state.data?.linked)),
@@ -47,7 +45,7 @@ export function useCreateTelegramLinkCode() {
   const locale = useLocale();
   return useMutation({
     mutationFn: () =>
-      notificationsJson<TelegramLinkCode>("/telegram/link-code", {
+      backendJson<TelegramLinkCode>(BACKEND_PATHS.telegramLinkCode, {
         method: "POST",
         body: {},
         locale,
@@ -60,7 +58,7 @@ export function useUnlinkTelegram() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () =>
-      notificationsRequest("/telegram/link", { method: "DELETE", locale }),
+      backendVoid(BACKEND_PATHS.telegramLink, { method: "DELETE", locale }),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: queryKeys.telegramLink() }),
   });

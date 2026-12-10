@@ -7,6 +7,7 @@ import { LIMITS } from "@/constants/limits";
 import { queryKeys } from "@/constants/query-keys";
 import type { ActivityFilters, ActivityPage } from "@/features/timeline/types";
 import { backendJson } from "@/lib/api/bff-client";
+import { BACKEND_PATHS } from "@/constants/routes";
 
 export function useActivities(filters: ActivityFilters) {
   const locale = useLocale();
@@ -27,7 +28,7 @@ export function useActivities(filters: ActivityFilters) {
   const infiniteQuery = useInfiniteQuery({
     queryKey: queryKeys.activitiesList(filtersKey),
     queryFn: async ({ pageParam }) => {
-      return backendJson<ActivityPage>("/activities", {
+      return backendJson<ActivityPage>(BACKEND_PATHS.activities, {
         locale,
         query: {
           contactId: filters.contactId || undefined,

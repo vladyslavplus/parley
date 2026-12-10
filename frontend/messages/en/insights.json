@@ -62,7 +62,6 @@
       "title": "Start with your contacts",
       "description": "The priority list and the dashboard fill in as contacts, orders, deals and tasks arrive.",
       "addContact": "Add a contact",
-      "openContacts": "Open contacts",
       "openDeals": "Open deals"
     }
   },
@@ -257,7 +256,6 @@
       "columns": {
         "model": "Model",
         "version": "Version",
-        "kind": "Kind",
         "provenance": "Source",
         "trained": "Trained",
         "synced": "Synced",

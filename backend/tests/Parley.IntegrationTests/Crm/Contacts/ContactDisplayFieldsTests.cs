@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
 using AwesomeAssertions;
 using Parley.Api.Controllers.Crm;
@@ -54,7 +53,7 @@ public sealed class ContactDisplayFieldsTests(PostgresFixture postgres, MailpitF
         var (repId, repEmail) = await IdentitySetup.AddMemberAsync(_factory, owner.OrganizationId, SystemRoleSeed.SalesRepRoleId, token);
         await IdentitySetup.SetDisplayNameAsync(_factory, repId, RepName, token);
         using var admin = CrmApi.Client(_factory, owner.AccessToken);
-        var companyId = await CreateCompanyAsync(admin, owner.UserId, token);
+        var companyId = CrmApi.IdOf(await CompanyApi.CreateAsync(admin, new { name = CompanyName, ownerUserId = owner.UserId }, token));
 
         var created = await CrmApi.CreateContactAsync(
             admin,
@@ -84,7 +83,7 @@ public sealed class ContactDisplayFieldsTests(PostgresFixture postgres, MailpitF
         using var admin = CrmApi.Client(_factory, owner.AccessToken);
         var repA = await CrmApi.AddMemberAsync(_factory, owner.OrganizationId, SystemRoleSeed.SalesRepRoleId, token);
         var (repBId, _) = await IdentitySetup.AddMemberAsync(_factory, owner.OrganizationId, SystemRoleSeed.SalesRepRoleId, token);
-        var companyOfB = await CreateCompanyAsync(admin, repBId, token);
+        var companyOfB = CrmApi.IdOf(await CompanyApi.CreateAsync(admin, new { name = CompanyName, ownerUserId = repBId }, token));
         var contactId = CrmApi.IdOf(await CrmApi.CreateContactAsync(
             admin,
             ContactFaker.CreateOwnedBy(repA.UserId) with { CompanyId = companyOfB },
@@ -148,10 +147,4 @@ public sealed class ContactDisplayFieldsTests(PostgresFixture postgres, MailpitF
         return await AuthTestClient.ReadJsonAsync(response, cancellationToken);
     }
 
-    private static async Task<Guid> CreateCompanyAsync(HttpClient client, Guid ownerUserId, CancellationToken cancellationToken)
-    {
-        var response = await client.PostAsJsonAsync(CrmRoutes.Companies, new { name = CompanyName, ownerUserId }, cancellationToken);
-        response.StatusCode.Should().Be(HttpStatusCode.Created);
-        return CrmApi.IdOf(await AuthTestClient.ReadJsonAsync(response, cancellationToken));
-    }
 }

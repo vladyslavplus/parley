@@ -36,17 +36,8 @@ public sealed class CrmDemoSimulatedOrderWriter(NpgsqlDataSource dataSource, IHo
         ON CONFLICT (organization_id, source, external_ref) DO NOTHING
         """;
 
-    private static readonly string LastOrderStatement = $$"""
-        UPDATE "{{CrmSchemaNames.Schema}}"."{{CrmSchemaNames.ContactsTable}}" c
-        SET last_order_at = x.last_order_at
-        FROM (
-            SELECT o.contact_id, MAX(o.ordered_at) AS last_order_at
-            FROM "{{CrmSchemaNames.Schema}}"."{{CrmSchemaNames.OrdersTable}}" o
-            WHERE o.organization_id = @org AND NOT o.is_cancellation
-              AND o.contact_id IN (SELECT s.contact_id FROM jsonb_to_recordset(CAST(@orders AS jsonb)) AS s(contact_id uuid))
-            GROUP BY o.contact_id) x
-        WHERE c.organization_id = @org AND c.id = x.contact_id AND c.last_order_at IS DISTINCT FROM x.last_order_at
-        """;
+    private static readonly string LastOrderStatement = DemoLastOrderAtSql.Refresh(
+        "o.contact_id IN (SELECT s.contact_id FROM jsonb_to_recordset(CAST(@orders AS jsonb)) AS s(contact_id uuid))");
 
     public async Task<int> WriteAsync(Guid organizationId, IReadOnlyList<CrmSimulatedOrder> orders, CancellationToken cancellationToken)
     {

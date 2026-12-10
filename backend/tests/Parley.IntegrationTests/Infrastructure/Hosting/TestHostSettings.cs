@@ -55,7 +55,7 @@ public static class TestHostSettings
     {
         ["Telemetry:OtlpEndpoint"] = OtlpEndpoint,
         ["Auth:SigningKey"] = SigningKey,
-        ["Auth:PublicBaseUrl"] = PublicBaseUrl,
+        ["Platform:PublicWebBaseUrl"] = PublicBaseUrl,
         ["Email:Host"] = smtpHost,
         ["Email:Port"] = smtpPort.ToString(CultureInfo.InvariantCulture),
         ["Email:FromAddress"] = FromAddress,
@@ -73,7 +73,6 @@ public static class TestHostSettings
         ["Campaigns:Send:MessageIdDomain"] = MessageIdDomain,
         ["Campaigns:Send:UnsubscribeTokenKey"] = UnsubscribeTokenKey,
         ["Campaigns:Send:PublicApiBaseUrl"] = PublicApiBaseUrlForLinks,
-        ["Campaigns:Send:PublicWebBaseUrl"] = PublicBaseUrl,
         ["Campaigns:Send:RatePerSecond"] = TestRatePerSecond,
         ["Campaigns:Send:RetryBackoff"] = TestRetryBackoff,
     };

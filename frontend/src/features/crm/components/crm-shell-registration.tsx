@@ -7,6 +7,7 @@ import { LIMITS } from "@/constants/limits";
 import { PALETTE_GROUPS } from "@/constants/palette-groups";
 import { PERMISSIONS } from "@/constants/permissions";
 import {
+  BACKEND_PATHS,
   companyRecordRoute,
   contactRecordRoute,
   ROUTES,
@@ -149,12 +150,15 @@ export function CrmShellRegistration() {
           }, LIMITS.searchDebounceMs);
         });
 
-        const res = await backendJson<Schemas["SearchResponse"]>("/search", {
-          method: "GET",
-          query: { q: trimmed },
-          locale,
-          signal,
-        });
+        const res = await backendJson<Schemas["SearchResponse"]>(
+          BACKEND_PATHS.search,
+          {
+            method: "GET",
+            query: { q: trimmed },
+            locale,
+            signal,
+          },
+        );
 
         const items: CommandItem[] = [];
         for (const hit of res.items) {

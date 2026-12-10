@@ -225,12 +225,6 @@ def stack_training_rows(
     return pd.concat(parts, ignore_index=True)
 
 
-def build_training_panel(orders: pd.DataFrame, customer_refs: list[str], settings: FixtureSettings) -> pd.DataFrame:
-    """Primary fixture and its stacked training rows in one frame."""
-    primary = build_fixture(orders, customer_refs, settings)
-    return stack_training_rows(orders, customer_refs, settings, primary)
-
-
 def seeded_fixture(settings: FixtureSettings, index: int, stride: int) -> FixtureSettings:
     """The same fixture with outcome and split seeds shifted by ``index * stride``.
 

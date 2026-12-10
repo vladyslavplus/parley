@@ -1,38 +1,30 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
-import { Download, Layers, Plus, RefreshCw } from "lucide-react";
+import { Download, Layers } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
-import { useEffect, useState } from "react";
+import { parseAsString, useQueryState } from "nuqs";
+import { useState } from "react";
 
-import {
-  DataTable,
-  DataTableColumnsMenu,
-  DataTableDensityToggle,
-  DataTableSearchFilterBar,
-  useKeysetPaging,
-} from "@/components/data-table";
-import { useStaticFilter } from "@/components/filters/use-static-filter";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { useStaticFilter } from "@/components/filters/use-static-filter";
 import { ERROR_CODES } from "@/constants/error-codes";
-import { LIMITS } from "@/constants/limits";
 import { PERMISSIONS } from "@/constants/permissions";
 import { companyRecordRoute, contactRecordRoute } from "@/constants/routes";
 import { ContactExportDialog } from "@/features/crm/components/contact-export-dialog";
 import { ContactPreviewDrawer } from "@/features/crm/components/contact-preview-drawer";
 import { ContactQuickCreateDialog } from "@/features/crm/components/contact-quick-create-dialog";
-import { CrmBulkBar } from "@/features/crm/components/crm-bulk-bar";
+import { CrmRecordListView } from "@/features/crm/components/crm-record-list-view";
 import { CrmTagBadge } from "@/features/crm/components/crm-tag-badge";
-import { KeysetPagination } from "@/features/crm/components/keyset-pagination";
-import { useContacts } from "@/features/crm/hooks/use-contacts";
 import { useContactCreateParam } from "@/features/crm/hooks/use-contact-create-param";
+import { useContacts } from "@/features/crm/hooks/use-contacts";
+import { useCrmListState } from "@/features/crm/hooks/use-crm-list-state";
+import { useCrmMutations } from "@/features/crm/hooks/use-crm-mutations";
 import {
   useOwnerDimension,
   useTagDimension,
 } from "@/features/crm/filters/use-filter-dimensions";
-import { useCrmMutations } from "@/features/crm/hooks/use-crm-mutations";
 import { useTags } from "@/features/crm/hooks/use-tags";
 import { RfmSegmentBadge } from "@/features/insights/components/segment-badge";
 import { SEGMENT_CODES, segmentLabelKey } from "@/features/insights/lib/codes";
@@ -41,33 +33,15 @@ import { Can } from "@/features/session/components/can";
 import { Link } from "@/i18n/navigation";
 import { formatDate } from "@/lib/formatters";
 import { toApiError } from "@/lib/errors";
-import { showSuccessToast, useUndoToast } from "@/lib/toasts";
 
 export function ContactsListView() {
   const t = useTranslations("crm.contacts");
   const tCrm = useTranslations("crm");
-  const tFilters = useTranslations("crm.filters");
   const tInsights = useTranslations("insights");
   const tTable = useTranslations("table");
   const locale = useLocale();
-  const undoToast = useUndoToast();
 
-  const [q, setQ] = useQueryState("q", parseAsString.withDefault(""));
-  const [searchInput, setSearchInput] = useState(q);
-  const [prevQ, setPrevQ] = useState(q);
-  if (prevQ !== q) {
-    setPrevQ(q);
-    setSearchInput(q);
-  }
-
-  const [sort, setSort] = useQueryState(
-    "sort",
-    parseAsString.withDefault("name"),
-  );
-  const [order, setOrder] = useQueryState(
-    "order",
-    parseAsStringLiteral(["asc", "desc"] as const).withDefault("asc"),
-  );
+  const list = useCrmListState();
   const [tagId, setTagId] = useQueryState(
     "tagId",
     parseAsString.withDefault(""),
@@ -81,46 +55,18 @@ export function ContactsListView() {
     parseAsString.withDefault(""),
   );
 
-  const {
-    after,
-    setAfter,
-    pageSize,
-    setPageSize,
-    hasPreviousPage,
-    handleNextPage,
-    handlePreviousPage,
-    resetPaging,
-  } = useKeysetPaging();
-
-  const [selectedContact, setSelectedContact] = useState<Contact | null>(null);
-  const [previewOpen, setPreviewOpen] = useState(false);
   const [quickCreateOpen, setQuickCreateOpen] = useContactCreateParam();
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
 
-  // Debounce search input writes to URL
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      const trimmed = searchInput.trim();
-      const nextQ =
-        trimmed.length >= LIMITS.searchMinQueryLength ? trimmed : "";
-      if (nextQ !== q) {
-        void setQ(nextQ);
-        void setAfter("");
-      }
-    }, LIMITS.searchDebounceMs);
-
-    return () => clearTimeout(timer);
-  }, [searchInput, q, setQ, setAfter]);
-
   const contactsQuery = useContacts({
-    q: q || undefined,
-    sort: sort || undefined,
-    order: order || undefined,
+    q: list.q || undefined,
+    sort: list.sort || undefined,
+    order: list.order || undefined,
     tagId: tagId || undefined,
     ownerUserId: ownerUserId || undefined,
     segment: segment || undefined,
-    after: after || undefined,
-    limit: pageSize,
+    after: list.paging.after || undefined,
+    limit: list.paging.pageSize,
   });
 
   // A segment the server refuses comes back as a 400: too large to filter
@@ -149,26 +95,18 @@ export function ContactsListView() {
   const tags = tagsQuery.data?.items ?? [];
   const tagMap = new Map(tags.map((tg) => [tg.id, tg]));
 
-  const contacts = contactsQuery.data?.items ?? [];
-  const nextCursor = contactsQuery.data?.nextCursor ?? null;
-
-  function handleRowClick(row: Contact) {
-    setSelectedContact(row);
-    setPreviewOpen(true);
-  }
-
   const tagDimension = useTagDimension({
     value: tagId,
     onChange: (value) => {
       void setTagId(value);
-      resetPaging();
+      list.paging.resetPaging();
     },
   });
   const ownerDimension = useOwnerDimension({
     value: ownerUserId,
     onChange: (value) => {
       void setOwnerUserId(value);
-      resetPaging();
+      list.paging.resetPaging();
     },
   });
 
@@ -179,7 +117,7 @@ export function ContactsListView() {
     value: segment,
     onChange: (value) => {
       void setSegment(value);
-      resetPaging();
+      list.paging.resetPaging();
     },
     options: SEGMENT_CODES.map((code) => ({
       id: code,
@@ -192,15 +130,6 @@ export function ContactsListView() {
   function segmentText(code: string): string | null {
     const key = segmentLabelKey(code);
     return key ? tInsights(key) : null;
-  }
-
-  function handleFilterReset() {
-    setSearchInput("");
-    void setQ("");
-    void setTagId("");
-    void setOwnerUserId("");
-    void setSegment("");
-    resetPaging();
   }
 
   const columns: ColumnDef<Contact, unknown>[] = [
@@ -395,208 +324,73 @@ export function ContactsListView() {
   ];
 
   return (
-    <div className="space-y-4">
-      {/* Header with Title and Quick Create */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-foreground">
-            {t("title")}
-          </h1>
-          <p className="text-xs text-muted-foreground">{t("subtitle")}</p>
-        </div>
-
-        <Can permission={PERMISSIONS.contactsWrite}>
+    <CrmRecordListView<Contact>
+      namespace="crm.contacts"
+      list={list}
+      query={contactsQuery}
+      columns={columns}
+      filters={[tagDimension, ownerDimension, segmentFilter]}
+      filtersActive={Boolean(tagId || ownerUserId || segment)}
+      onResetFilters={() => {
+        void setTagId("");
+        void setOwnerUserId("");
+        void setSegment("");
+      }}
+      createPermission={PERMISSIONS.contactsWrite}
+      onCreate={() => setQuickCreateOpen(true)}
+      toolbarActions={
+        <Can permission={PERMISSIONS.contactsExport}>
           <Button
-            variant="primary"
-            onClick={() => setQuickCreateOpen(true)}
-            className="gap-1.5 self-start px-3 text-xs sm:self-auto"
+            variant="secondary"
+            onClick={() => setExportDialogOpen(true)}
+            className="gap-1.5 px-2.5 text-xs"
           >
-            <Plus className="h-4 w-4" />
-            <span>{t("create")}</span>
+            <Download className="h-3.5 w-3.5 text-muted-foreground" />
+            <span>{tCrm("export.button")}</span>
           </Button>
         </Can>
-      </div>
-
-      {segmentRejection ? (
-        <Alert tone="warning">{t(segmentRejection)}</Alert>
-      ) : null}
-      <p className="text-xs text-muted-foreground">
-        {tInsights("filters.help")}
-      </p>
-
-      {/* Main Data Table */}
-      <DataTable
-        data={contacts}
-        columns={columns}
-        getRowId={(row) => row.id}
-        loading={contactsQuery.isPending && !contactsQuery.data}
-        isFetching={contactsQuery.isFetching}
-        manualPagination
-        manualSorting
-        onRowClick={handleRowClick}
-        toolbar={
-          <DataTableSearchFilterBar
-            searchInput={searchInput}
-            onSearchInputChange={setSearchInput}
-            onClearSearch={() => {
-              setSearchInput("");
-              void setQ("");
-              resetPaging();
-            }}
-            searchPlaceholder={t("searchPlaceholder")}
-            filters={[tagDimension, ownerDimension, segmentFilter]}
-            hasActiveFilters={Boolean(
-              q || tagId || ownerUserId || segment || after,
-            )}
-            onResetFilters={handleFilterReset}
-            actions={
-              <>
-                <Can permission={PERMISSIONS.contactsExport}>
-                  <Button
-                    variant="secondary"
-                    onClick={() => setExportDialogOpen(true)}
-                    className="gap-1.5 px-2.5 text-xs"
-                  >
-                    <Download className="h-3.5 w-3.5 text-muted-foreground" />
-                    <span>{tCrm("export.button")}</span>
-                  </Button>
-                </Can>
-                <DataTableDensityToggle />
-                <DataTableColumnsMenu />
-              </>
-            }
+      }
+      notice={
+        <>
+          {segmentRejection ? (
+            <Alert tone="warning">{t(segmentRejection)}</Alert>
+          ) : null}
+          <p className="text-xs text-muted-foreground">
+            {tInsights("filters.help")}
+          </p>
+        </>
+      }
+      bulk={{
+        writePermission: PERMISSIONS.contactsWrite,
+        deletePermission: PERMISSIONS.contactsDelete,
+        assignOwner: bulkAssignContactOwner,
+        deleteRecords: bulkDeleteContacts,
+        restoreRecord: restoreContact,
+      }}
+      renderPreview={({ record, open, onOpenChange }) => (
+        <ContactPreviewDrawer
+          contact={record}
+          open={open}
+          onOpenChange={onOpenChange}
+        />
+      )}
+      dialogs={
+        <>
+          <ContactQuickCreateDialog
+            open={quickCreateOpen}
+            onOpenChange={setQuickCreateOpen}
           />
-        }
-        sorting={
-          sort
-            ? [{ id: sort, desc: order === "desc" }]
-            : [{ id: "name", desc: false }]
-        }
-        onSortingChange={(updater) => {
-          const next =
-            typeof updater === "function"
-              ? updater(
-                  sort
-                    ? [{ id: sort, desc: order === "desc" }]
-                    : [{ id: "name", desc: false }],
-                )
-              : updater;
-          if (next.length > 0) {
-            void setSort(next[0].id === "created" ? "created" : "name");
-            void setOrder(next[0].desc ? "desc" : "asc");
-          } else {
-            void setSort("name");
-            void setOrder("asc");
-          }
-          resetPaging();
-        }}
-        emptyTitle={contactsQuery.isError ? t("loadError") : t("empty.title")}
-        emptyDescription={
-          contactsQuery.isError ? undefined : t("empty.description")
-        }
-        emptyAction={
-          contactsQuery.isError ? (
-            <div className="flex items-center justify-center gap-2">
-              <Button
-                variant="secondary"
-                onClick={() => void contactsQuery.refetch()}
-                className="gap-1.5 px-3 text-xs"
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-                <span>{t("retry")}</span>
-              </Button>
-              {after && (
-                <Button
-                  variant="secondary"
-                  onClick={resetPaging}
-                  className="gap-1.5 px-3 text-xs"
-                >
-                  <span>{t("resetPaging")}</span>
-                </Button>
-              )}
-            </div>
-          ) : q || tagId || ownerUserId || after ? (
-            <Button
-              variant="secondary"
-              onClick={handleFilterReset}
-              className="px-3 text-xs"
-            >
-              {tFilters("reset")}
-            </Button>
-          ) : (
-            <Can permission={PERMISSIONS.contactsWrite}>
-              <Button
-                variant="primary"
-                onClick={() => setQuickCreateOpen(true)}
-                className="gap-1.5 px-3 text-xs"
-              >
-                <Plus className="h-4 w-4" />
-                <span>{t("create")}</span>
-              </Button>
-            </Can>
-          )
-        }
-        paginationSlot={
-          <KeysetPagination
-            hasPreviousPage={hasPreviousPage}
-            hasNextPage={Boolean(nextCursor)}
-            onPreviousPage={handlePreviousPage}
-            onNextPage={() => handleNextPage(nextCursor)}
-            pageSize={pageSize}
-            onPageSizeChange={setPageSize}
-            itemCount={contacts.length}
-          />
-        }
-        bulkActions={(selectedRows, clearSelection) => (
-          <CrmBulkBar
-            selectedCount={selectedRows.length}
-            writePermission={PERMISSIONS.contactsWrite}
-            deletePermission={PERMISSIONS.contactsDelete}
-            onAssignOwner={async (ownerId) => {
-              const ids = selectedRows.map((r) => r.id);
-              await bulkAssignContactOwner(ids, ownerId);
-              showSuccessToast(tCrm("bulk.assigned", { count: ids.length }));
+          <ContactExportDialog
+            open={exportDialogOpen}
+            onOpenChange={setExportDialogOpen}
+            filters={{
+              q: list.q || undefined,
+              tagId: tagId || undefined,
+              ownerUserId: ownerUserId || undefined,
             }}
-            onDelete={async () => {
-              const ids = selectedRows.map((r) => r.id);
-              await bulkDeleteContacts(ids);
-              undoToast({
-                message: tCrm("bulk.deleted", { count: ids.length }),
-                onUndo: async () => {
-                  for (const id of ids) {
-                    await restoreContact(id);
-                  }
-                },
-              });
-            }}
-            clearSelection={clearSelection}
           />
-        )}
-      />
-
-      {/* Row Preview Drawer */}
-      <ContactPreviewDrawer
-        contact={selectedContact}
-        open={previewOpen}
-        onOpenChange={setPreviewOpen}
-      />
-
-      {/* Quick Create Dialog */}
-      <ContactQuickCreateDialog
-        open={quickCreateOpen}
-        onOpenChange={setQuickCreateOpen}
-      />
-
-      {/* Contact Export Dialog */}
-      <ContactExportDialog
-        open={exportDialogOpen}
-        onOpenChange={setExportDialogOpen}
-        filters={{
-          q: q || undefined,
-          tagId: tagId || undefined,
-          ownerUserId: ownerUserId || undefined,
-        }}
-      />
-    </div>
+        </>
+      }
+    />
   );
 }

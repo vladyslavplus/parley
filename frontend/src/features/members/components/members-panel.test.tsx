@@ -37,13 +37,6 @@ vi.mock("@/lib/api/bff-client", () => ({
 const invalidateMock = vi.fn().mockResolvedValue(undefined);
 let teamsItems: Array<{ id: string; name: string }> = [];
 
-const paged = (items: unknown[]) => ({
-  isPending: false,
-  isError: false,
-  data: { pages: [{ items, nextCursor: null }] },
-  hasNextPage: false,
-});
-
 vi.mock("@/lib/api/hooks/use-api", () => ({
   useMe: () => ({ data: { user: { id: "me" } } }),
   useMembersPage: () => ({
@@ -102,9 +95,6 @@ vi.mock("@/lib/api/hooks/use-api", () => ({
       nextCursor: null,
     },
   }),
-  useMembers: () => paged([]),
-  useInvitations: () => paged([]),
-  useTeams: () => ({ data: undefined }),
   useInvalidate: () => invalidateMock,
   useAction: () => ({ error: null, pending: false, run: vi.fn() }),
 }));

@@ -10,7 +10,6 @@ import { useLocale } from "next-intl";
 
 import { LIMITS } from "@/constants/limits";
 import { queryKeys } from "@/constants/query-keys";
-import { insightsJson } from "@/features/insights/lib/insights-api";
 import {
   priorityQuery,
   type PriorityFilterValues,
@@ -22,6 +21,8 @@ import type {
   PriorityPage,
   PrioritySegmentCounts,
 } from "@/features/insights/types";
+import { BACKEND_PATHS } from "@/constants/routes";
+import { backendJson } from "@/lib/api/bff-client";
 
 // One keyset page of the priority list. The previous page stays on screen while
 // the segment or the page changes.
@@ -35,7 +36,10 @@ export function usePriority(
   return useQuery({
     queryKey: queryKeys.insightsPriority(query),
     queryFn: () =>
-      insightsJson<PriorityPage>("/insights/priority", { locale, query }),
+      backendJson<PriorityPage>(BACKEND_PATHS.insightsPriority, {
+        locale,
+        query,
+      }),
     enabled,
     placeholderData: keepPreviousData,
   });
@@ -49,9 +53,12 @@ export function usePrioritySegments(enabled: boolean) {
   return useQuery({
     queryKey: queryKeys.insightsPrioritySegments(),
     queryFn: () =>
-      insightsJson<PrioritySegmentCounts>("/insights/priority/segments", {
-        locale,
-      }),
+      backendJson<PrioritySegmentCounts>(
+        BACKEND_PATHS.insightsPrioritySegments,
+        {
+          locale,
+        },
+      ),
     enabled,
     staleTime: LIMITS.queryStaleTimeMs,
   });
@@ -64,7 +71,9 @@ export function useDashboardOverview(enabled: boolean) {
   return useQuery({
     queryKey: queryKeys.dashboardOverview(),
     queryFn: () =>
-      insightsJson<DashboardOverview>("/dashboards/overview", { locale }),
+      backendJson<DashboardOverview>(BACKEND_PATHS.dashboardsOverview, {
+        locale,
+      }),
     enabled,
     staleTime: LIMITS.queryStaleTimeMs,
   });
@@ -75,7 +84,7 @@ export function useMlSettings(enabled: boolean) {
   return useQuery({
     queryKey: queryKeys.insightsMlSettings(),
     queryFn: () =>
-      insightsJson<MlSettings>("/insights/ml-settings", { locale }),
+      backendJson<MlSettings>(BACKEND_PATHS.insightsMlSettings, { locale }),
     enabled,
   });
 }
@@ -92,7 +101,7 @@ export function useSaveMlSettings() {
       // Omitted keeps the stored choice; null selects the newest model.
       activeUpliftVersion?: string | null;
     }) =>
-      insightsJson<MlSettings>("/insights/ml-settings", {
+      backendJson<MlSettings>(BACKEND_PATHS.insightsMlSettings, {
         method: "PUT",
         body: input,
         locale,
