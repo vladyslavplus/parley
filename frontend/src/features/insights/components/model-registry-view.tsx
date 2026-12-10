@@ -1,11 +1,14 @@
 "use client";
 
+import { BadgeCheck } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { InfoHint } from "@/components/ui/info-hint";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PERMISSIONS } from "@/constants/permissions";
+import { LearnerLabel } from "@/features/insights/components/learner-label";
 import { ProvenanceBadge } from "@/features/insights/components/provenance-badge";
 import { ScoringRunPanel } from "@/features/insights/components/scoring-run-panel";
 import {
@@ -30,6 +33,7 @@ export function ModelRegistryView() {
   const canManage = useCan(PERMISSIONS.insightsMlManage);
   const sync = useSyncScoringModels();
   const tScoring = useTranslations("insights.scoring");
+  const tLearners = useTranslations("insights.scoring.learners");
   const tHints = useTranslations("hints");
 
   // Re-reads the registry from the scoring service; a service that cannot be
@@ -98,6 +102,9 @@ export function ModelRegistryView() {
                   {t("columns.model")}
                 </th>
                 <th scope="col" className="px-4 py-2.5 font-medium">
+                  {tLearners("column")}
+                </th>
+                <th scope="col" className="px-4 py-2.5 font-medium">
                   <span className="inline-flex items-center gap-1">
                     {t("columns.provenance")}
                     <InfoHint>{tHints("provenance")}</InfoHint>
@@ -142,6 +149,21 @@ export function ModelRegistryView() {
                           ),
                         })}
                       </p>
+                      {model.isDefault ? (
+                        <div className="mt-1.5">
+                          <Badge
+                            tone="info"
+                            variant="outline"
+                            shape="pill"
+                            icon={BadgeCheck}
+                          >
+                            {tScoring("serviceDefault")}
+                          </Badge>
+                        </div>
+                      ) : null}
+                    </td>
+                    <td className="px-4 py-3">
+                      <LearnerLabel learner={model.learner} />
                     </td>
                     <td className="px-4 py-3">
                       <ProvenanceBadge provenance={model.provenance} />

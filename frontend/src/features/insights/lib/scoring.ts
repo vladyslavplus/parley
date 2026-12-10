@@ -14,6 +14,15 @@ export const PROVENANCE_KEYS = {
 
 export type ProvenanceCode = keyof typeof PROVENANCE_KEYS;
 
+// The uplift learners the scoring service reports, mapped to the message key of
+// their label and hint (`insights.scoring.learners`). Other kinds have none.
+export const LEARNER_KEYS = {
+  s_learner: "sLearner",
+  t_learner: "tLearner",
+} as const;
+
+export type LearnerKey = (typeof LEARNER_KEYS)[keyof typeof LEARNER_KEYS];
+
 export const SCORING_RUN_STATUSES = [
   "queued",
   "running",
@@ -54,6 +63,12 @@ function own<T extends object>(map: T, code: string): T[keyof T] | null {
 
 export function provenanceOf(code: string | null | undefined) {
   return code ? own(PROVENANCE_KEYS, code) : null;
+}
+
+export function learnerKeyOf(
+  learner: string | null | undefined,
+): LearnerKey | null {
+  return learner ? own(LEARNER_KEYS, learner) : null;
 }
 
 export function mlStatusKey(status: string) {

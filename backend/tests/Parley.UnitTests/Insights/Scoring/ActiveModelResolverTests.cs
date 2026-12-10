@@ -38,6 +38,16 @@ public sealed class ActiveModelResolverTests
     }
 
     [Fact]
+    public void Select_EqualDates_PrefersTheServiceDefault_OverALargerVersion()
+    {
+        var serviceDefault = Model("crm_uplift-a", ScoringProvenances.SemiSynthetic);
+        serviceDefault.IsServiceDefault = true;
+        var larger = Model("crm_uplift-b", ScoringProvenances.SemiSynthetic);
+
+        ActiveModelResolver.Select([larger, serviceDefault], configuredVersion: null)!.Version.Should().Be(serviceDefault.Version);
+    }
+
+    [Fact]
     public void Select_NoAvailableModel_ReturnsNull()
     {
         ActiveModelResolver.Select([], configuredVersion: null).Should().BeNull();

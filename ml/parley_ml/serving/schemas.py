@@ -70,6 +70,16 @@ class ModelEntry(_Strict):
             "unavailable model."
         )
     )
+    learner: str | None = Field(
+        description=(
+            "Uplift learner named by the manifest: s_learner or t_learner. Null for clv and for an unreadable manifest."
+        )
+    )
+    is_default: bool = Field(
+        description=(
+            "True for exactly one model per kind: the one the service scores with when model_version is omitted."
+        )
+    )
     status: Literal["available", "unavailable"]
     error_code: str | None = Field(description="Model status code (ml.model.*) when unavailable, else null.")
 

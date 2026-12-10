@@ -1,9 +1,10 @@
-# S-learner against T-learner on the semi-synthetic crm_uplift fixture. Read by
-# parley_ml.uplift.compare_crm_demo. Validation rows only: the test split is never read here.
-# The decision rule below was written before any comparison output existed.
+# Uplift learners of the semi-synthetic crm_uplift fixture. Read by parley_ml.uplift.compare_crm_demo.
+# Validation rows only: the test split is never read here.
+# The decision rule below was fixed on 2026-12-10, after earlier S-learner and T-learner outcomes on this fixture were
+# known. Redo the selection when the fixture generator is replaced.
 
-# Fixture, booster settings and seed table come from the demo training config, so both learners see exactly the rows,
-# hyperparameters and seeds of the served model.
+# The learners compared are model.learners of this demo config. The fixture, booster settings and seed table come from it,
+# so every learner sees exactly the rows, hyperparameters and seeds of the served model.
 demo_config: "configs/crm_uplift_demo.yaml"
 
 # Rows that score the learners. validation_model stops the boosters, so the comparison uses validation_selection,
@@ -11,16 +12,13 @@ demo_config: "configs/crm_uplift_demo.yaml"
 evaluation_split: "validation_selection"
 
 # Primary metric of the decision: share of the perfect tau gain among the top_share rows (top_share from the demo
-# config). Secondary metrics are reported but do not decide.
+# config). The learner with the highest mean over the seed table is chosen. Secondary metrics are reported only.
 primary_metric: "share_of_perfect_gain"
 secondary_metrics: ["auc_persuadable", "spearman_effect", "qini_coefficient"]
 
 decision:
-  # Paired difference S minus T over the seed table (seed 0 is the primary fixture). Two-sided t interval.
+  # Paired differences (other learner minus chosen) over the seed table, with a two-sided t interval.
   confidence: 0.95
-  # The S-learner is chosen when the upper bound of the interval of the mean difference is at least this value, that
-  # is, when the S-learner is not shown to be worse. Otherwise the T-learner is kept.
-  choose_s_when_upper_bound_at_least: 0.0
 
 output:
   results_md: "results/crm_uplift_learner_comparison.md"

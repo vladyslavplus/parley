@@ -1,15 +1,21 @@
-"""Train the demo ``crm_uplift`` model on the semi-synthetic fixture and write its served artifact and report.
+"""Train the demo ``crm_uplift`` model on the semi-synthetic fixture: one served-format artifact and report per learner.
 
-Pipeline validation on semi-synthetic data, not an effect estimate. Steps, in order:
+Pipeline validation on semi-synthetic data, not an effect estimate. Steps, in order, for every learner in
+``model.learners`` (the S-learner and the T-learner are both trained on identical rows):
 1. Build the snapshot panel (real covariates and baseline outcomes, injected effect from the config). The primary
    snapshot carries the split and the only test rows; earlier snapshots are stacked as training rows for train
    customers.
-2. Fit the S-learner (one XGBoost model over the treatment flag and the 8 features) on the stacked training rows, early-stopped on ``validation_model``.
+2. Fit the learner (S-learner: one XGBoost model over the treatment flag and the 8 features; T-learner: one model per
+   arm) on the stacked training rows, early-stopped on ``validation_model``.
 3. Choose the segment thresholds on ``validation_selection`` only, with a precision floor for do-not-disturb. When no
    threshold reaches the floor the label is switched off and the model never emits it.
-4. Open the primary test split once (recorded in the access log), score it with the frozen thresholds, and compute
-   tau-based metrics, reference rows (perfect score and 300 random scores) and the seed table.
-5. Write ``<artifact root>/crm_uplift-<date>-<hash>/`` (one booster, provenance ``semi_synthetic``) and the report.
+4. Open the primary test split once per learner (recorded in that learner's access log), score it with the frozen
+   thresholds, and compute tau-based metrics, reference rows (perfect score and random scores) and the seed table.
+5. Write ``<artifact root>/crm_uplift-<date>-<hash>/`` (the learner's boosters, provenance ``semi_synthetic``) and the
+   learner's report.
+
+Which learner the service uses by default is not decided here: the learner comparison decides it on validation rows
+and ``configs/serving.yaml`` names it.
 
 The report leads with true-effect metrics and never claims accuracy: the effect of one message on one person is never
 observed, so an uplift model has no accuracy, only a ranking.
@@ -39,8 +45,17 @@ from sklearn.metrics import roc_auc_score
 from parley_ml.datasets.checksums import sha256_file, write_json
 from parley_ml.evaluation.uplift import auuc, bootstrap, qini_coefficient, rank_sample, summarize, uplift_at_k
 from parley_ml.features.crm import FEATURE_FIELDS
-from parley_ml.serving.artifacts import MANIFEST_FILE, MANIFEST_SCHEMA_VERSION, UPLIFT_LEARNER, UPLIFT_MODEL_FILE
-from parley_ml.serving.scoring import s_layout
+from parley_ml.serving.artifacts import (
+    MANIFEST_FILE,
+    MANIFEST_SCHEMA_VERSION,
+    UPLIFT_CONTROL_FILE,
+    UPLIFT_LEARNER_FILES,
+    UPLIFT_LEARNER_S,
+    UPLIFT_LEARNER_T,
+    UPLIFT_LEARNERS,
+    UPLIFT_MODEL_FILE,
+    UPLIFT_TREATED_FILE,
+)
 from parley_ml.serving.scoring import segment_of as served_segment
 from parley_ml.serving.settings import ML_ROOT
 from parley_ml.serving.stub import refuse_stub_in_artifact_root
@@ -61,7 +76,7 @@ from parley_ml.uplift.crm_demo_fixture import (
     stack_training_rows,
 )
 from parley_ml.uplift.data import SplitArrays
-from parley_ml.uplift.learners import BoosterSettings, FittedBooster, SLearner
+from parley_ml.uplift.learners import BoosterSettings, SLearner, TLearner, make_uplift_learner
 from parley_ml.uplift.test_access import check_access, record_attempt, update_attempt
 
 MODEL_NAME: Final = "crm_uplift"
@@ -99,16 +114,30 @@ METRIC_LABELS: Final[dict[str, str]] = {
     "auuc": "AUUC",
     "uplift_top_share": "Uplift in the top {share} (observed outcomes)",
 }
+LEARNER_DESCRIPTIONS: Final[dict[str, str]] = {
+    UPLIFT_LEARNER_S: "S-learner, one XGBoost booster over the treatment flag and the 8 features",
+    UPLIFT_LEARNER_T: "T-learner, one XGBoost booster per arm over the 8 features",
+}
+# Booster key in the learner (``models``) to the artifact file that holds it. Each learner's files are checked
+# against UPLIFT_LEARNER_FILES before the manifest is written.
+BOOSTER_FILES: Final[dict[str, str]] = {
+    "s": UPLIFT_MODEL_FILE,
+    "treated": UPLIFT_TREATED_FILE,
+    "control": UPLIFT_CONTROL_FILE,
+}
+LEARNER_PLACEHOLDER: Final = "{learner}"
 SERVED_DEFAULT_NOTE: Final = (
-    "- Served default: the newest trained `crm_uplift` artifact in the registry (by trained date, then version). "
-    "The service default is a stub only when nothing trained exists; the API never selects a stub automatically, "
-    "an admin must activate it."
+    "- Served default: `default_learners` in `configs/serving.yaml` names the learner the API uses when a request omits "
+    "the version. This report does not choose it. The learner comparison chooses it on validation rows "
+    "(`results/crm_uplift_learner_comparison.md`)."
 )
 
 
 @dataclass(frozen=True)
 class TrainSettings:
+    root: Path
     fixture: FixtureSettings
+    learners: tuple[str, ...]
     booster_params: dict[str, Any]
     seed: int
     early_stopping_rounds: int
@@ -126,9 +155,40 @@ class TrainSettings:
     success_auc_floor: float
     trained_at: date
     artifact_root: Path
-    results_md: Path
-    test_access: Path
+    results_md_template: str
+    test_access_template: str
     config_sha256: str
+
+    def results_md_path(self, learner: str) -> Path:
+        return self.root / self.results_md_template.format(learner=learner)
+
+    def test_access_path(self, learner: str) -> Path:
+        return self.root / self.test_access_template.format(learner=learner)
+
+
+@dataclass(frozen=True)
+class FittedLearner:
+    name: str
+    learner: SLearner | TLearner
+    rounds: dict[str, int]  # boosting rounds kept per booster key
+    rules: dict[str, float]  # segment thresholds chosen on validation_selection
+    selection: dict[str, Any]  # diagnostics of that choice
+
+
+def _learner_template(raw: Any, key: str) -> str:
+    template = str(raw)
+    if LEARNER_PLACEHOLDER not in template:
+        raise ValueError(f"artifact.{key} must contain {LEARNER_PLACEHOLDER} so that each learner gets its own file")
+    return template
+
+
+def _learners(raw: Any) -> tuple[str, ...]:
+    if not isinstance(raw, list) or not raw:
+        raise ValueError("model.learners must list at least one learner")
+    names = tuple(str(name) for name in raw)
+    if len(set(names)) != len(names) or any(name not in UPLIFT_LEARNERS for name in names):
+        raise ValueError(f"model.learners must be distinct names from {list(UPLIFT_LEARNERS)}")
+    return names
 
 
 def load_train_settings(config_path: Path, root: Path = ML_ROOT) -> TrainSettings:
@@ -142,7 +202,9 @@ def load_train_settings(config_path: Path, root: Path = ML_ROOT) -> TrainSetting
     xgboost["seed"] = int(model["seed"])
     success = evaluation["success"]
     return TrainSettings(
+        root=root,
         fixture=load_fixture_settings(config_path, root),
+        learners=_learners(model["learners"]),
         booster_params=xgboost,
         seed=int(model["seed"]),
         early_stopping_rounds=int(model["early_stopping_rounds"]),
@@ -160,9 +222,17 @@ def load_train_settings(config_path: Path, root: Path = ML_ROOT) -> TrainSetting
         success_auc_floor=float(success["auc_persuadable_at_least"]),
         trained_at=date.fromisoformat(str(artifact["trained_at"])),
         artifact_root=root / str(artifact["root"]),
-        results_md=root / str(artifact["results_md"]),
-        test_access=root / str(artifact["test_access"]),
+        results_md_template=_learner_template(artifact["results_md"], "results_md"),
+        test_access_template=_learner_template(artifact["test_access"], "test_access"),
         config_sha256=hashlib.sha256(raw_bytes).hexdigest(),
+    )
+
+
+def _booster_settings(settings: TrainSettings) -> BoosterSettings:
+    return BoosterSettings(
+        params=settings.booster_params,
+        early_stopping_rounds=settings.early_stopping_rounds,
+        max_rounds=settings.max_rounds,
     )
 
 
@@ -385,16 +455,9 @@ def segment_precision(true_labels: np.ndarray, predicted: np.ndarray, label: str
     }
 
 
-def _arm_probabilities(model: FittedBooster, features: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Response probability of the one S-learner booster with the treatment flag at 1 and at 0."""
-    rows = features.shape[0]
-    treated = model.predict(s_layout(np.ones(rows, dtype=np.int8), features)).astype(float)
-    control = model.predict(s_layout(np.zeros(rows, dtype=np.int8), features)).astype(float)
-    return treated, control
-
-
 def seed_table(
     settings: TrainSettings,
+    learner_name: str,
     orders: pd.DataFrame,
     customer_refs: list[str],
     primary_metrics: dict[str, float],
@@ -405,16 +468,12 @@ def seed_table(
         fixture = seeded_fixture(settings.fixture, index, settings.seed_stride)
         primary = build_fixture(orders, customer_refs, fixture)
         panel = stack_training_rows(orders, customer_refs, fixture, primary)
-        learner = SLearner()
+        learner = make_uplift_learner(learner_name)
         learner.fit(
             split_arrays(panel, SPLIT_TRAIN),
             split_arrays(primary, SPLIT_VALIDATION_MODEL),
             "conversion",
-            BoosterSettings(
-                params=settings.booster_params,
-                early_stopping_rounds=settings.early_stopping_rounds,
-                max_rounds=settings.max_rounds,
-            ),
+            _booster_settings(settings),
         )
         test_rows = primary.loc[primary["split"] == "test"]
         score = learner.score(feature_matrix(test_rows)).astype(float)
@@ -427,7 +486,10 @@ def seed_table(
             settings.top_share,
         )
         rows.append({"seed": index, **metrics})
-        print(f"{CHECK_PREFIX} seed {index} share_of_perfect={metrics['share_of_perfect_gain']:.4f}", flush=True)
+        print(
+            f"{CHECK_PREFIX} {learner_name} seed {index} share_of_perfect={metrics['share_of_perfect_gain']:.4f}",
+            flush=True,
+        )
     return rows
 
 
@@ -457,7 +519,128 @@ def success_summary(rows: list[dict[str, Any]], settings: TrainSettings) -> dict
     }
 
 
-def run(config_path: Path, root: Path = ML_ROOT, reproduce: bool = False) -> dict[str, Any]:
+def _fit_and_select(
+    settings: TrainSettings,
+    name: str,
+    panel: pd.DataFrame,
+    primary: pd.DataFrame,
+) -> FittedLearner:
+    """Fit one learner on training rows, then choose its thresholds on validation_selection. No test rows are read."""
+    learner = make_uplift_learner(name)
+    rounds = learner.fit(
+        split_arrays(panel, SPLIT_TRAIN),
+        split_arrays(primary, SPLIT_VALIDATION_MODEL),
+        "conversion",
+        _booster_settings(settings),
+    )
+    selection_rows = primary.loc[primary["split"] == SPLIT_VALIDATION_SELECTION]
+    selection_treated, selection_control = learner.predict_arms(feature_matrix(selection_rows))
+    selection_p_treated = np.asarray(selection_treated, dtype=float)
+    selection_p_control = np.asarray(selection_control, dtype=float)
+    rules, selection = choose_segment_rules(
+        selection_p_treated - selection_p_control,
+        selection_p_control,
+        selection_rows["segment"].to_numpy(),
+        settings.grids,
+        settings.dnd_precision_floor,
+    )
+    print(f"{CHECK_PREFIX} {name} validation thresholds={rules} diagnostics={selection}", flush=True)
+    return FittedLearner(name=name, learner=learner, rounds=rounds, rules=rules, selection=selection)
+
+
+def _evaluate(
+    settings: TrainSettings,
+    fitted: FittedLearner,
+    primary: pd.DataFrame,
+    orders: pd.DataFrame,
+    customer_refs: list[str],
+    training_rows: int,
+    summary: dict[str, object],
+    effects: dict[str, dict[str, float]],
+    reproduce: bool,
+) -> dict[str, Any]:
+    name = fitted.name
+    # The test split is opened only here, after every choice is frozen, and the attempt is recorded first.
+    attempt = record_attempt(settings.test_access_path(name), settings.config_sha256, reproduce)
+
+    test_rows = primary.loc[primary["split"] == "test"]
+    test_treated, test_control = fitted.learner.predict_arms(feature_matrix(test_rows))
+    test_p_treated = np.asarray(test_treated, dtype=float)
+    test_p_control = np.asarray(test_control, dtype=float)
+    test_uplift = test_p_treated - test_p_control
+    true_test = test_rows["segment"].to_numpy()
+    served_test = predicted_segments(test_uplift, test_p_control, fitted.rules)
+    test_effect = test_rows["effect"].to_numpy(dtype=float)
+    test_treatment = test_rows["arm"].to_numpy(dtype=int)
+    test_outcome = test_rows["outcome"].to_numpy(dtype=int)
+    test_persuadable = (test_rows["segment"] == "persuadable").to_numpy()
+
+    metrics = evaluate_test_split(test_uplift, test_effect, test_treatment, test_outcome, test_persuadable, settings)
+    references = reference_metrics(test_effect, test_treatment, test_outcome, test_persuadable, settings)
+    point = {metric: metrics[metric]["point"] for metric in metrics}
+    table = confusion(true_test, served_test)
+    dnd = segment_precision(true_test, served_test, "do_not_disturb")
+    per_segment_effect = {
+        label: float(test_rows.loc[served_test == label, "effect"].mean()) if np.any(served_test == label) else None
+        for label in SEGMENT_LABELS
+    }
+    macro_f1_served = macro_f1(true_test, served_test, SEGMENT_LABELS)
+    macro_f1_known = macro_f1(true_test, served_test, TRUE_LABELS)
+
+    seed_rows = seed_table(settings, name, orders, customer_refs, point)
+    success = success_summary(seed_rows, settings)
+
+    version, artifact_dir = _write_artifact(
+        settings,
+        fitted,
+        metrics,
+        references,
+        seed_rows,
+        success,
+        summary,
+        effects,
+        training_rows,
+    )
+    report = _render_report(
+        settings,
+        fitted,
+        summary,
+        effects,
+        training_rows,
+        metrics,
+        references,
+        table,
+        dnd,
+        per_segment_effect,
+        macro_f1_served,
+        macro_f1_known,
+        seed_rows,
+        success,
+        version,
+    )
+    results_md = settings.results_md_path(name)
+    results_md.parent.mkdir(parents=True, exist_ok=True)
+    results_md.write_text(report, encoding="utf-8", newline="\n")
+    update_attempt(
+        settings.test_access_path(name),
+        attempt,
+        {"version": version, "outcome": "completed", "success": _plain(success)},
+    )
+    print(f"{CHECK_PREFIX} {name} artifact {artifact_dir.name}", flush=True)
+    return {
+        "learner": name,
+        "version": version,
+        "artifact": artifact_dir,
+        "rules": fitted.rules,
+        "metrics": metrics,
+        "references": references,
+        "seeds": seed_rows,
+        "success": success,
+    }
+
+
+def run(config_path: Path, root: Path = ML_ROOT, reproduce: bool = False) -> dict[str, dict[str, Any]]:
+    """Train every learner of the config. Returns one result per learner name."""
     settings = load_train_settings(config_path, root)
     refuse_stub_in_artifact_root(settings.artifact_root)
     fixture = settings.fixture
@@ -473,114 +656,30 @@ def run(config_path: Path, root: Path = ML_ROOT, reproduce: bool = False) -> dic
         flush=True,
     )
 
-    learner = SLearner()
-    rounds = learner.fit(
-        split_arrays(panel, SPLIT_TRAIN),
-        split_arrays(primary, SPLIT_VALIDATION_MODEL),
-        "conversion",
-        BoosterSettings(
-            params=settings.booster_params,
-            early_stopping_rounds=settings.early_stopping_rounds,
-            max_rounds=settings.max_rounds,
-        ),
-    )
-    model = learner.models["s"]
-
-    selection_rows = primary.loc[primary["split"] == SPLIT_VALIDATION_SELECTION]
-    selection_x = feature_matrix(selection_rows)
-    selection_p_treated, selection_p_control = _arm_probabilities(model, selection_x)
-    selection_uplift = selection_p_treated - selection_p_control
-    rules, selection = choose_segment_rules(
-        selection_uplift,
-        selection_p_control,
-        selection_rows["segment"].to_numpy(),
-        settings.grids,
-        settings.dnd_precision_floor,
-    )
-    print(f"{CHECK_PREFIX} validation thresholds={rules} diagnostics={selection}", flush=True)
-
-    # The test split is opened only here, after every choice is frozen, and the attempt is recorded first.
-    check_access(settings.test_access, settings.config_sha256, reproduce)
-    attempt = record_attempt(settings.test_access, settings.config_sha256, reproduce)
-
-    test_rows = primary.loc[primary["split"] == "test"]
-    test_x = feature_matrix(test_rows)
-    test_p_treated, test_p_control = _arm_probabilities(model, test_x)
-    test_uplift = test_p_treated - test_p_control
-    true_test = test_rows["segment"].to_numpy()
-    served_test = predicted_segments(test_uplift, test_p_control, rules)
-    test_effect = test_rows["effect"].to_numpy(dtype=float)
-    test_treatment = test_rows["arm"].to_numpy(dtype=int)
-    test_outcome = test_rows["outcome"].to_numpy(dtype=int)
-    test_persuadable = (test_rows["segment"] == "persuadable").to_numpy()
-
-    metrics = evaluate_test_split(test_uplift, test_effect, test_treatment, test_outcome, test_persuadable, settings)
-    references = reference_metrics(test_effect, test_treatment, test_outcome, test_persuadable, settings)
-    point = {name: metrics[name]["point"] for name in metrics}
-    table = confusion(true_test, served_test)
-    dnd = segment_precision(true_test, served_test, "do_not_disturb")
-    per_segment_effect = {
-        label: float(test_rows.loc[served_test == label, "effect"].mean()) if np.any(served_test == label) else None
-        for label in SEGMENT_LABELS
-    }
-    macro_f1_served = macro_f1(true_test, served_test, SEGMENT_LABELS)
-    macro_f1_known = macro_f1(true_test, served_test, TRUE_LABELS)
-
-    seed_rows = seed_table(settings, orders, customer_refs, point)
-    success = success_summary(seed_rows, settings)
-
-    version, artifact_dir = _write_artifact(
-        settings,
-        rules,
-        rounds,
-        model,
-        metrics,
-        references,
-        seed_rows,
-        success,
-        summary,
-        effects,
-        len(panel),
-    )
-    report = _render_report(
-        settings,
-        summary,
-        effects,
-        len(panel),
-        rules,
-        selection,
-        metrics,
-        references,
-        table,
-        dnd,
-        per_segment_effect,
-        macro_f1_served,
-        macro_f1_known,
-        seed_rows,
-        success,
-        version,
-        rounds,
-    )
-    settings.results_md.parent.mkdir(parents=True, exist_ok=True)
-    settings.results_md.write_text(report, encoding="utf-8", newline="\n")
-    update_attempt(settings.test_access, attempt, {"version": version, "outcome": "completed", "success": _plain(success)})
-    print(f"{CHECK_PREFIX} artifact {artifact_dir.name}", flush=True)
+    # Every learner is fit and its thresholds frozen before any test split is opened. Every access log is checked
+    # before the first opening, so a refused log cannot leave one learner opened and another not.
+    fitted = [_fit_and_select(settings, name, panel, primary) for name in settings.learners]
+    for item in fitted:
+        check_access(settings.test_access_path(item.name), settings.config_sha256, reproduce)
     return {
-        "version": version,
-        "artifact": artifact_dir,
-        "rules": rules,
-        "metrics": metrics,
-        "references": references,
-        "seeds": seed_rows,
-        "success": success,
+        item.name: _evaluate(
+            settings,
+            item,
+            primary,
+            orders,
+            customer_refs,
+            len(panel),
+            summary,
+            effects,
+            reproduce,
+        )
+        for item in fitted
     }
 
 
 def _write_artifact(
     settings: TrainSettings,
-    rules: dict[str, float],
-    rounds: dict[str, int],
-    model: FittedBooster,
+    fitted: FittedLearner,
     metrics: dict[str, Any],
     references: dict[str, Any],
     seed_rows: list[dict[str, Any]],
@@ -593,16 +692,23 @@ def _write_artifact(
     identity = {
         "config_sha256": settings.config_sha256,
         "demo_export_manifest_sha256": demo_manifest_sha,
-        "rounds": rounds,
-        "segment_rules": rules,
+        "learner": fitted.name,
+        "rounds": fitted.rounds,
+        "segment_rules": fitted.rules,
     }
     config_hash = hashlib.sha256(json.dumps(identity, sort_keys=True).encode("utf-8")).hexdigest()[:HASH_CHARS]
     version = f"{MODEL_NAME}-{settings.trained_at:%Y%m%d}-{config_hash}"
     directory = settings.artifact_root / version
     directory.mkdir(parents=True, exist_ok=True)
-    model_path = directory / UPLIFT_MODEL_FILE
-    # Early stopping keeps the best iteration; slicing drops the rounds after it so the service scores the same model.
-    model.booster[: model.rounds].save_model(model_path)
+    files: dict[str, str] = {}
+    for key, booster in fitted.learner.models.items():
+        model_path = directory / BOOSTER_FILES[key]
+        # Early stopping keeps the best iteration; slicing drops the rounds after it so the service scores the same model.
+        booster.booster[: booster.rounds].save_model(model_path)
+        files[BOOSTER_FILES[key]] = sha256_file(model_path)
+    if sorted(files) != sorted(UPLIFT_LEARNER_FILES[fitted.name]):
+        expected = sorted(UPLIFT_LEARNER_FILES[fitted.name])
+        raise RuntimeError(f"learner {fitted.name} wrote {sorted(files)}, expected {expected}")
 
     manifest = {
         "schema_version": MANIFEST_SCHEMA_VERSION,
@@ -613,9 +719,9 @@ def _write_artifact(
         "provenance": PROVENANCE,
         "trained_at": settings.trained_at.isoformat(),
         "label": LABEL,
-        "learner": UPLIFT_LEARNER,
+        "learner": fitted.name,
         "feature_order": list(FEATURE_FIELDS),
-        "segment_rules": rules,
+        "segment_rules": fitted.rules,
         "metrics": {
             "label": LABEL,
             "evaluation_split": "test",
@@ -624,7 +730,7 @@ def _write_artifact(
             "seed_table": _plain(seed_rows),
             "success_criterion": _plain(success),
         },
-        "files": {UPLIFT_MODEL_FILE: sha256_file(model_path)},
+        "files": files,
         "training_data": {
             "source": "Online Retail II demo export (cleaned orders)",
             "demo_export_manifest_sha256": demo_manifest_sha,
@@ -647,7 +753,7 @@ def _write_artifact(
             "training_rows": training_rows,
             "config_sha256": settings.config_sha256,
         },
-        "rounds": rounds,
+        "rounds": fitted.rounds,
         "seed": settings.seed,
     }
     write_json(directory / MANIFEST_FILE, manifest)
@@ -674,11 +780,10 @@ def _row(name: str, metrics: dict[str, dict[str, Any]], references: dict[str, di
 
 def _render_report(
     settings: TrainSettings,
+    fitted: FittedLearner,
     summary: dict[str, object],
     effects: dict[str, dict[str, float]],
     training_rows: int,
-    rules: dict[str, float],
-    selection: dict[str, Any],
     metrics: dict[str, dict[str, Any]],
     references: dict[str, dict[str, float]],
     table: dict[str, dict[str, int]],
@@ -689,15 +794,17 @@ def _render_report(
     seed_rows: list[dict[str, Any]],
     success: dict[str, Any],
     version: str,
-    rounds: dict[str, int],
 ) -> str:
+    name = fitted.name
+    rules = fitted.rules
+    selection = fitted.selection
     share = f"{settings.top_share:.0%}"
     splits = summary["splits"]
     snapshot_days = " → ".join(str(snapshot.t0.date()) for snapshot in settings.fixture.snapshots)
     try:
-        access_path = settings.test_access.relative_to(ML_ROOT).as_posix()
+        access_path = settings.test_access_path(name).relative_to(ML_ROOT).as_posix()
     except ValueError:
-        access_path = settings.test_access.name
+        access_path = settings.test_access_path(name).name
     dnd_text = (
         f"enabled at {rules['do_not_disturb_uplift_below']:g}"
         if selection["do_not_disturb_enabled"]
@@ -706,7 +813,7 @@ def _render_report(
     )
     validation_precision = selection.get("do_not_disturb_precision")
     lines = [
-        "# CRM uplift demo: pipeline validation on semi-synthetic data, not an effect estimate",
+        f"# CRM uplift demo ({name}): pipeline validation on semi-synthetic data, not an effect estimate",
         "",
         f"> {LABEL}. Covariates and baseline outcomes are real Online Retail II data; the treated outcome is simulated "
         "from an effect function written in `configs/crm_uplift_demo.yaml`. The numbers show that the pipeline recovers "
@@ -715,8 +822,8 @@ def _render_report(
         "",
         "## Setup",
         "",
-        f"- Artifact: `{version}` (provenance `{PROVENANCE}`), served as `crm_uplift`. The artifact root is generated "
-        "and git-ignored.",
+        f"- Artifact: `{version}` (provenance `{PROVENANCE}`, learner `{name}`). It is a candidate for the served "
+        "`crm_uplift` model; the artifact root is generated and git-ignored.",
         SERVED_DEFAULT_NOTE,
         f"- Snapshots: {snapshot_days}. Only the last snapshot (the primary one) provides test rows; earlier snapshots "
         "add training rows for customers whose primary split is train.",
@@ -726,7 +833,8 @@ def _render_report(
         "`validation_selection` chooses the segment thresholds. The two parts never share rows.",
         f"- Arms: {summary['arms']} (1 treated, 0 control), shared holdout algorithm, "
         f"{settings.fixture.holdout_share_bps} bps holdout. Observed rates: {summary['rates']}.",
-        f"- Model: S-learner, one XGBoost booster over the treatment flag and the 8 features, rounds kept {rounds}, early stopping on `validation_model` logloss.",
+        f"- Learner `{name}`: {LEARNER_DESCRIPTIONS[name]}; rounds kept {fitted.rounds}, early stopping on "
+        "`validation_model` logloss.",
         "- Thresholds chosen on `validation_selection` only: "
         + ", ".join(f"{key} = {value:g}" for key, value in rules.items())
         + f" (validation macro F1 {selection['macro_f1']:.4f}; do-not-disturb {dnd_text}"
@@ -743,11 +851,11 @@ def _render_report(
         "| True segment | Rows | Mean tau | Mean true effect |",
         "|---|---|---|---|",
     ]
-    for name in TRUE_LABELS:
-        item = effects.get(name)
+    for truth in TRUE_LABELS:
+        item = effects.get(truth)
         if item is None:
             continue
-        lines.append(f"| {name} | {item['rows']} | {item['mean_tau']:.4f} | {item['mean_effect']:.4f} |")
+        lines.append(f"| {truth} | {item['rows']} | {item['mean_tau']:.4f} | {item['mean_effect']:.4f} |")
     lines += [
         "",
         f"## Test split (opened once per run, after the thresholds were frozen; top share {share})",
@@ -755,8 +863,8 @@ def _render_report(
         "| Metric | Model point [95 % interval] | Perfect score | Random mean | Random 97.5th pct | Share of perfect |",
         "|---|---|---|---|---|---|",
     ]
-    for name in METRIC_ROWS:
-        lines.append(_row(name, metrics, references, share))
+    for metric in METRIC_ROWS:
+        lines.append(_row(metric, metrics, references, share))
     lines += [
         "",
         f"- The perfect score ranks by the true effect. Random scores are drawn on the same test rows: mean and 97.5th "
@@ -814,7 +922,7 @@ def _render_report(
         "",
         f"- Macro F1 over the four served labels: {macro_f1_served:.4f}. Macro F1 over all five known classes, with "
         f"`other` counted as a class the served rule never emits: {macro_f1_known:.4f}.",
-        f"- Do-not-disturb precision on test: "
+        "- Do-not-disturb precision on test: "
         + (
             f"{dnd['precision']:.2f} on {dnd['rows']} served rows."
             if dnd["precision"] is not None
@@ -858,7 +966,7 @@ def _render_report(
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description="Train the semi-synthetic crm_uplift demo model.")
+    parser = argparse.ArgumentParser(description="Train the semi-synthetic crm_uplift demo model, one artifact per learner.")
     parser.add_argument("--config", required=True, type=Path, help="Path to crm_uplift_demo.yaml")
     parser.add_argument(
         "--reproduce",
@@ -867,8 +975,9 @@ def main(argv: list[str] | None = None) -> None:
     )
     args = parser.parse_args(argv)
     config = args.config if args.config.is_absolute() else ML_ROOT / args.config
-    result = run(config, reproduce=args.reproduce)
-    print(f"{CHECK_PREFIX} done version={result['version']}", flush=True)
+    results = run(config, reproduce=args.reproduce)
+    for name, result in results.items():
+        print(f"{CHECK_PREFIX} done learner={name} version={result['version']}", flush=True)
 
 
 if __name__ == "__main__":

@@ -6,13 +6,15 @@ Each artifact is a directory ``<root>/<version>/`` holding ``manifest.json`` and
 match its checksum before the model is loaded. A model that fails a check is reported as unavailable with a stable
 code and is never loaded; the other models keep working.
 
-An uplift artifact is one S-learner booster (``model.ubj``). Its manifest says ``learner: "s_learner"``: the booster's
-feature 0 is the treatment flag and features 1..8 are ``feature_order``, so the flag is not part of ``feature_order``.
+An uplift artifact names its learner in the manifest (``learner``). The S-learner is one booster (``model.ubj``) whose
+feature 0 is the treatment flag, then ``feature_order``. The T-learner is two boosters (``treated.ubj``, ``control.ubj``)
+over ``feature_order``. The flag is never part of ``feature_order``.
 """
 
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final
@@ -42,8 +44,16 @@ REQUIRED_MANIFEST_KEYS: Final[tuple[str, ...]] = (
     "trained_at",
     "files",
 )
-UPLIFT_MODEL_FILE: Final = "model.ubj"
-UPLIFT_LEARNER: Final = "s_learner"
+UPLIFT_LEARNER_S: Final = "s_learner"
+UPLIFT_LEARNER_T: Final = "t_learner"
+UPLIFT_LEARNERS: Final[tuple[str, ...]] = (UPLIFT_LEARNER_S, UPLIFT_LEARNER_T)
+UPLIFT_MODEL_FILE: Final = "model.ubj"  # S-learner: one booster over the treatment flag and the features
+UPLIFT_TREATED_FILE: Final = "treated.ubj"  # T-learner: response booster of the treated arm
+UPLIFT_CONTROL_FILE: Final = "control.ubj"  # T-learner: response booster of the control arm
+UPLIFT_LEARNER_FILES: Final[dict[str, tuple[str, ...]]] = {
+    UPLIFT_LEARNER_S: (UPLIFT_MODEL_FILE,),
+    UPLIFT_LEARNER_T: (UPLIFT_TREATED_FILE, UPLIFT_CONTROL_FILE),
+}
 CLV_FILES: Final[tuple[str, ...]] = ("parameters.json",)
 # Segment thresholds, in the manifest. Mapping (first match): uplift below the do-not-disturb threshold ->
 # do_not_disturb; uplift at or above the persuadable threshold -> persuadable; control rate at or above the sure-thing
@@ -70,7 +80,8 @@ class ArtifactError(Exception):
 
 @dataclass(frozen=True)
 class UpliftPayload:
-    booster: xgb.Booster  # S-learner: feature 0 is the treatment flag, then the features in feature_order
+    learner: str  # one of UPLIFT_LEARNERS
+    boosters: dict[str, xgb.Booster]  # keyed by the learner's file name (UPLIFT_LEARNER_FILES)
     rules: dict[str, float]
 
 
@@ -92,6 +103,7 @@ class ModelInfo:
     status: str  # "available" or "unavailable"
     error_code: str | None
     segment_rules: dict[str, float] | None = None  # uplift only; None when the kind has no segment rules
+    learner: str | None = None  # uplift only; the manifest's learner when it names a known one
     payload: UpliftPayload | ClvPayload | None = field(default=None, repr=False)
 
     @property
@@ -102,6 +114,8 @@ class ModelInfo:
 @dataclass(frozen=True)
 class Registry:
     models: tuple[ModelInfo, ...]
+    # Learner served per model name when a request omits the version, from configs/serving.yaml.
+    default_learners: Mapping[str, str] = field(default_factory=dict)
 
     def available(self, kind: str) -> list[ModelInfo]:
         return [m for m in self.models if m.kind == kind and m.available]
@@ -110,13 +124,21 @@ class Registry:
         return next((m for m in self.models if m.version == version), None)
 
     def default(self, kind: str) -> ModelInfo | None:
-        """Newest trained model of the kind (by trained_at, then version); a stub only when nothing trained exists."""
+        """The model used when a request omits the version.
+
+        Trained models come first; a stub is considered only when nothing trained exists. Among the trained ones, those
+        whose learner is the configured default learner of their model name win. The newest (by trained_at, then
+        version) of the remaining pool is returned.
+        """
         candidates = self.available(kind)
         if not candidates:
             return None
         trained = [m for m in candidates if m.provenance != PROVENANCE_STUB]
         pool = trained or candidates
-        return max(pool, key=lambda m: (m.trained_at, m.version))
+        preferred = [
+            m for m in pool if m.learner is not None and self.default_learners.get(m.model_name) == m.learner
+        ]
+        return max(preferred or pool, key=lambda m: (m.trained_at, m.version))
 
     def loaded_count(self) -> int:
         return sum(1 for m in self.models if m.available)
@@ -178,10 +200,20 @@ def _load_clv(directory: Path, manifest: dict[str, Any]) -> ClvPayload:
         raise ArtifactError(CODE_LOAD_FAILED, f"parameters unusable: {type(error).__name__}") from error
 
 
+def _declared_learner(manifest: dict[str, Any]) -> str | None:
+    """The uplift learner the manifest names, or None when it names none this service knows."""
+    learner = manifest.get("learner")
+    if manifest.get("kind") == KIND_UPLIFT and isinstance(learner, str) and learner in UPLIFT_LEARNER_FILES:
+        return learner
+    return None
+
+
 def _load_uplift(directory: Path, manifest: dict[str, Any]) -> UpliftPayload:
-    files = _listed_files(manifest, (UPLIFT_MODEL_FILE,))
-    if manifest.get("learner") != UPLIFT_LEARNER:
-        raise ArtifactError(CODE_MANIFEST_INVALID, f"learner must be {UPLIFT_LEARNER!r}")
+    learner = _declared_learner(manifest)
+    if learner is None:
+        raise ArtifactError(CODE_MANIFEST_INVALID, f"learner must be one of {list(UPLIFT_LEARNERS)}")
+    names = UPLIFT_LEARNER_FILES[learner]
+    files = _listed_files(manifest, names)
     feature_order = manifest.get("feature_order")
     if not isinstance(feature_order, list) or [str(name) for name in feature_order] != list(UPLIFT_FEATURE_ORDER):
         raise ArtifactError(
@@ -191,14 +223,17 @@ def _load_uplift(directory: Path, manifest: dict[str, Any]) -> UpliftPayload:
     rules = manifest.get("segment_rules")
     if not isinstance(rules, dict) or any(key not in rules for key in UPLIFT_RULE_KEYS):
         raise ArtifactError(CODE_MANIFEST_INVALID, f"segment_rules must define {list(UPLIFT_RULE_KEYS)}")
-    path = _verified_path(directory, UPLIFT_MODEL_FILE, files[UPLIFT_MODEL_FILE])
+    paths = {name: _verified_path(directory, name, files[name]) for name in names}
+    boosters: dict[str, xgb.Booster] = {}
     try:
-        booster = xgb.Booster()
-        booster.load_model(str(path))
-        booster.set_param({"device": "cpu"})
+        for name, path in paths.items():
+            booster = xgb.Booster()
+            booster.load_model(str(path))
+            booster.set_param({"device": "cpu"})
+            boosters[name] = booster
     except (xgb.core.XGBoostError, OSError, ValueError) as error:
         raise ArtifactError(CODE_LOAD_FAILED, "booster file could not be loaded") from error
-    return UpliftPayload(booster=booster, rules={k: float(rules[k]) for k in UPLIFT_RULE_KEYS})
+    return UpliftPayload(learner=learner, boosters=boosters, rules={k: float(rules[k]) for k in UPLIFT_RULE_KEYS})
 
 
 def load_model_directory(directory: Path) -> ModelInfo:
@@ -220,6 +255,7 @@ def load_model_directory(directory: Path) -> ModelInfo:
         status="available",
         error_code=None,
         segment_rules=payload.rules if isinstance(payload, UpliftPayload) else None,
+        learner=payload.learner if isinstance(payload, UpliftPayload) else None,
         payload=payload,
     )
 
@@ -237,6 +273,7 @@ def _unavailable(directory: Path, error: ArtifactError) -> ModelInfo:
             metrics={},
             status="unavailable",
             error_code=error.code,
+            learner=_declared_learner(manifest),
         )
     except (OSError, ValueError, TypeError, AttributeError):
         return ModelInfo(
@@ -258,7 +295,7 @@ def _refuse_criteo_path(path: Path) -> None:
         raise ValueError("the scoring service never reads Criteo paths")
 
 
-def load_registry(root: Path) -> Registry:
+def load_registry(root: Path, default_learners: Mapping[str, str] | None = None) -> Registry:
     """Load every ``<root>/<version>/`` directory. A directory that fails is listed as unavailable, never skipped."""
     _refuse_criteo_path(root)
     models: list[ModelInfo] = []
@@ -274,4 +311,4 @@ def load_registry(root: Path) -> Registry:
                 # A manifest that is readable but malformed. Listed as unavailable; the other models still load.
                 unexpected = ArtifactError(CODE_MANIFEST_INVALID, f"manifest unusable: {type(error).__name__}")
                 models.append(_unavailable(directory, unexpected))
-    return Registry(models=tuple(models))
+    return Registry(models=tuple(models), default_learners=dict(default_learners or {}))

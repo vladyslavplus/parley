@@ -91,11 +91,22 @@ namespace Parley.Insights.Migrations
                         .HasDefaultValue(true)
                         .HasColumnName("is_available");
 
+                    b.Property<bool>("IsServiceDefault")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_service_default");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
                         .HasColumnName("kind");
+
+                    b.Property<string>("Learner")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("learner");
 
                     b.Property<string>("Metrics")
                         .IsRequired()

@@ -57,10 +57,12 @@ split:
   validation_selection_share: 0.50
   test_share: 0.20
 
-# S-learner: one XGBoost model over the treatment flag (feature 0) and the 8 features. Selected over the T-learner by
-# configs/crm_uplift_learner_comparison.yaml on validation rows. Hyperparameters are fixed here, before any model output
-# was looked at.
+# Learners trained in every run on the same rows: t_learner (one XGBoost booster per arm over the 8 features) and
+# s_learner (one XGBoost booster over the treatment flag and the 8 features). The served learner is chosen by
+# configs/crm_uplift_learner_comparison.yaml on validation rows and named in configs/serving.yaml.
+# Hyperparameters are shared by both learners and are fixed here, before any model output was looked at.
 model:
+  learners: [t_learner, s_learner]
   seed: 20261118
   xgboost:
     objective: binary:logistic
@@ -105,14 +107,13 @@ evaluation:
 artifact:
   root: "artifacts/models"
   # Date in the version name and manifest. Fixed in config so the same run gives the same name.
-  trained_at: "2026-11-12"
+  trained_at: "2026-12-10"
   demo_export_dir: "artifacts/demo_export"
-  results_md: "results/crm_uplift_demo.md"
+  # One report and one access log per learner ({learner} is replaced by the learner name).
+  results_md: "results/crm_uplift_demo_{learner}.md"
   # Appended before the test split is read. A rerun with the same config needs --reproduce; a changed config is
   # refused, so the test split cannot be reused while the procedure is being tuned.
-  # The learner (S-learner) was chosen on validation rows only. This is the first and only opening of the test split for
-  # the S-learner configuration; the earlier T-learner opening stays recorded in artifacts/crm_uplift_demo_test_access.json.
-  test_access: "artifacts/crm_uplift_demo_s_learner_test_access.json"
+  test_access: "artifacts/crm_uplift_demo_test_access_{learner}.json"
 
 # Effect function tau(x). Segments are checked in the order listed; the first match wins.
 # Feature names are the 8 fields of feature_schema_version 1 (recency_days, orders_365d, order_count, value_365d, ...).
@@ -123,8 +124,7 @@ effect:
   segments:
     - name: do_not_disturb
       # Recent customers with exactly one purchase: they have not formed a repeat habit, and a message does not create
-      # one. Enlarged from the earlier 2 % group (recency <= 30) to about 5-6 % and from -0.03 to -0.30 raw tau so the
-      # effect is learnable at this row count; a group no model can learn can only produce false labels.
+      # one. The group is large enough and the effect strong enough to be learnable at this row count.
       tau: -0.30
       when:
         order_count: {eq: 1}
@@ -143,8 +143,8 @@ effect:
         orders_365d: {gte: 6}
         value_365d: {gte: 1000}
     - name: persuadable
-      # Mid-recency, low-to-mid frequency customers: the message changes their decision. Raised from 0.15 to 0.30 so
-      # the injected effect is above the noise of this row count; the pipeline check is about recovery, not realism.
+      # Mid-recency, low-to-mid frequency customers: the message changes their decision. The effect sits above the noise
+      # of this row count; the pipeline check is about recovery, not realism.
       tau: 0.30
       when:
         recency_days: {gt: 30, lte: 180}

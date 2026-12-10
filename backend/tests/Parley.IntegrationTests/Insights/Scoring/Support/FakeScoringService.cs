@@ -22,6 +22,9 @@ public sealed class FakeScoringService : HttpMessageHandler
 
     public const decimal Uplift = 0.2m;
 
+    /// <summary>The learner the registry reports for the uplift model.</summary>
+    public const string Learner = "t_learner";
+
     private const string ExpectedKey = "test-key";
 
     private const string ProvenanceTrained = "semi_synthetic";
@@ -167,6 +170,8 @@ public sealed class FakeScoringService : HttpMessageHandler
                         ["persuadable_uplift_at_least"] = 0.1m,
                         ["sure_thing_control_rate_at_least"] = 0.35m,
                     },
+                ["learner"] = Learner,
+                ["is_default"] = true,
                 ["status"] = "available",
                 ["error_code"] = null,
             },

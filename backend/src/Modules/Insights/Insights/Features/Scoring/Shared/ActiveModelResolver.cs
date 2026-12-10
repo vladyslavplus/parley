@@ -7,9 +7,10 @@ namespace Parley.Insights.Features.Scoring.Shared;
 
 /// <summary>
 /// The model a score kind is scored with. The configured active version wins when the organization set one; otherwise the
-/// newest available version of the kind is used. A version the last successful sync did not report as available is never
-/// returned, and the automatic choice skips a stub: a stub only boots the service, so it must not rank real contacts unless
-/// an administrator activates it by hand. Ties on the training instant break on the version, so the answer is stable.
+/// version the scoring service flags as its default is used, and when none is flagged the newest available version of the
+/// kind. A version the last successful sync did not report as available is never returned, and the automatic choice skips
+/// a stub: a stub only boots the service, so it must not rank real contacts unless an administrator activates it by hand.
+/// Ties on the training instant break on the version, so the answer is stable.
 /// </summary>
 public static class ActiveModelResolver
 {
@@ -32,19 +33,28 @@ public static class ActiveModelResolver
     }
 
     /// <summary>
-    /// The choice among the available versions of one kind: the configured version when it is among them, otherwise the
-    /// newest non-stub one, ties broken by the version. Pure, so the rule is tested without a database.
+    /// The choice among the available versions of one kind. The configured version when it is among them. Otherwise the
+    /// non-stub version the service flags as its default, if one is flagged. Otherwise the newest non-stub version, ties
+    /// broken by the version. Pure, so the rule is tested without a database.
     /// </summary>
     public static ModelVersion? Select(IReadOnlyList<ModelVersion> available, string? configuredVersion)
     {
         ArgumentNullException.ThrowIfNull(available);
-        var candidates = string.IsNullOrWhiteSpace(configuredVersion)
-            ? available.Where(model => model.Provenance != ScoringProvenances.Stub)
-            : available.Where(model => model.Version == configuredVersion);
-        return candidates
-            .OrderByDescending(model => model.TrainedAt)
-            .ThenByDescending(model => model.Version, StringComparer.Ordinal)
-            .FirstOrDefault();
+        if (!string.IsNullOrWhiteSpace(configuredVersion))
+        {
+            return available
+                .Where(model => model.Version == configuredVersion)
+                .OrderByDescending(model => model.TrainedAt)
+                .ThenByDescending(model => model.Version, StringComparer.Ordinal)
+                .FirstOrDefault();
+        }
+
+        var automatic = available.Where(model => model.Provenance != ScoringProvenances.Stub).ToList();
+        return automatic.FirstOrDefault(model => model.IsServiceDefault)
+            ?? automatic
+                .OrderByDescending(model => model.TrainedAt)
+                .ThenByDescending(model => model.Version, StringComparer.Ordinal)
+                .FirstOrDefault();
     }
 
     /// <summary>

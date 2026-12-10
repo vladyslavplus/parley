@@ -20,7 +20,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from pydantic import ValidationError
 
-from parley_ml.serving.artifacts import ClvPayload, ModelInfo, Registry, UpliftPayload, load_registry
+from parley_ml.serving.artifacts import KINDS, ClvPayload, ModelInfo, Registry, UpliftPayload, load_registry
 from parley_ml.serving.clv import validate_items
 from parley_ml.serving.scoring import clv_values, feature_matrix, predict_uplift, segment_of
 from parley_ml.serving.schemas import (
@@ -130,7 +130,7 @@ def _resolve_model(
     return model
 
 
-def _model_entry(model: ModelInfo) -> ModelEntry:
+def _model_entry(model: ModelInfo, is_default: bool) -> ModelEntry:
     return ModelEntry(
         model_name=model.model_name,
         version=model.version,
@@ -142,6 +142,8 @@ def _model_entry(model: ModelInfo) -> ModelEntry:
         segment_rules=(
             UpliftSegmentRules.model_validate(model.segment_rules) if model.segment_rules is not None else None
         ),
+        learner=model.learner,
+        is_default=is_default,
         status="available" if model.available else "unavailable",
         error_code=model.error_code,
     )
@@ -272,7 +274,7 @@ def _score_clv(model: ModelInfo, raw_items: list[Any], horizon_days: int) -> tup
 @asynccontextmanager
 async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings: ServiceSettings = app.state.settings
-    app.state.registry = load_registry(settings.artifacts_dir)
+    app.state.registry = load_registry(settings.artifacts_dir, settings.config.default_learners)
     registry: Registry = app.state.registry
     LOGGER.info("models loaded=%d listed=%d", registry.loaded_count(), len(registry.models))
     yield
@@ -334,7 +336,11 @@ def create_app(settings: ServiceSettings) -> FastAPI:
 
     @app.get("/models", response_model=ModelsResponse)
     def models(request: Request) -> ModelsResponse:
-        return ModelsResponse(models=[_model_entry(m) for m in _registry(request).models])
+        registry = _registry(request)
+        defaults = {kind: registry.default(kind) for kind in KINDS}
+        return ModelsResponse(
+            models=[_model_entry(m, is_default=m is defaults.get(m.kind)) for m in registry.models]
+        )
 
     @app.post("/score/uplift", response_model=UpliftScoreResponse)
     def score_uplift(body: UpliftScoreRequest, request: Request) -> UpliftScoreResponse:

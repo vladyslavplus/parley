@@ -10,6 +10,8 @@ const rows = vi.hoisted(() => [
     modelName: "crm_uplift",
     version: "uplift-available",
     kind: "uplift",
+    learner: "t_learner",
+    isDefault: true,
     featureSchemaVersion: 1,
     provenance: "semi_synthetic",
     trainedAt: "2026-11-10T00:00:00Z",
@@ -22,6 +24,8 @@ const rows = vi.hoisted(() => [
     modelName: "crm_uplift",
     version: "uplift-unavailable",
     kind: "uplift",
+    learner: "s_learner",
+    isDefault: false,
     featureSchemaVersion: 1,
     provenance: "semi_synthetic",
     trainedAt: "2026-11-09T00:00:00Z",
@@ -29,6 +33,20 @@ const rows = vi.hoisted(() => [
     metrics: {},
     isAvailable: false,
     isActive: false,
+  },
+  {
+    modelName: "clv_bgnbd_gg",
+    version: "clv-available",
+    kind: "clv",
+    learner: null,
+    isDefault: true,
+    featureSchemaVersion: 1,
+    provenance: "public_dataset",
+    trainedAt: "2026-11-10T00:00:00Z",
+    syncedAt: "2026-11-11T00:00:00Z",
+    metrics: {},
+    isAvailable: true,
+    isActive: true,
   },
 ]);
 
@@ -60,6 +78,42 @@ function rowOf(version: string) {
   if (!row) throw new Error(`No row for ${version}`);
   return row;
 }
+
+describe("model registry learners and default", () => {
+  afterEach(cleanup);
+
+  it("names the learner of an uplift model and marks the service default", () => {
+    renderRegistry();
+
+    const defaultRow = within(rowOf("uplift-available"));
+    expect(
+      defaultRow.getByText(insightsEn.scoring.learners.tLearner.label),
+    ).toBeInTheDocument();
+    expect(
+      defaultRow.getByText(insightsEn.scoring.serviceDefault),
+    ).toBeInTheDocument();
+
+    const otherRow = within(rowOf("uplift-unavailable"));
+    expect(
+      otherRow.getByText(insightsEn.scoring.learners.sLearner.label),
+    ).toBeInTheDocument();
+    expect(
+      otherRow.queryByText(insightsEn.scoring.serviceDefault),
+    ).not.toBeInTheDocument();
+  });
+
+  it("leaves the learner empty for a CLV model", () => {
+    renderRegistry();
+
+    const clvRow = within(rowOf("clv-available"));
+    expect(
+      clvRow.queryByText(insightsEn.scoring.learners.sLearner.label),
+    ).not.toBeInTheDocument();
+    expect(
+      clvRow.queryByText(insightsEn.scoring.learners.tLearner.label),
+    ).not.toBeInTheDocument();
+  });
+});
 
 describe("model registry availability", () => {
   afterEach(cleanup);

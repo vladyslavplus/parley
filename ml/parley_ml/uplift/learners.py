@@ -14,6 +14,7 @@ from typing import Any, Final
 import numpy as np
 import xgboost as xgb
 
+from parley_ml.serving.artifacts import UPLIFT_LEARNER_S, UPLIFT_LEARNER_T
 from parley_ml.serving.scoring import s_layout
 from parley_ml.uplift.data import SplitArrays
 
@@ -116,10 +117,15 @@ class SLearner:
         )
         return {"s": self.models["s"].rounds}
 
-    def score(self, features: np.ndarray) -> np.ndarray:
+    def predict_arms(self, features: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Response probability with the treatment flag at 1 and at 0, from the one booster."""
         model = self.models["s"]
         treated = model.predict(s_layout(np.ones(features.shape[0], dtype=np.int8), features))
         control = model.predict(s_layout(np.zeros(features.shape[0], dtype=np.int8), features))
+        return treated, control
+
+    def score(self, features: np.ndarray) -> np.ndarray:
+        treated, control = self.predict_arms(features)
         return treated - control
 
 
@@ -146,11 +152,24 @@ class TLearner:
             rounds[name] = self.models[name].rounds
         return rounds
 
+    def predict_arms(self, features: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Response probability from the treated-arm booster and from the control-arm booster."""
+        return self.models["treated"].predict(features), self.models["control"].predict(features)
+
     def score(self, features: np.ndarray) -> np.ndarray:
-        return self.models["treated"].predict(features) - self.models["control"].predict(features)
+        treated, control = self.predict_arms(features)
+        return treated - control
 
 
 LEARNERS: Final = {FAMILY_RESPONSE: ResponseLearner, FAMILY_S: SLearner, FAMILY_T: TLearner}
+# Served uplift learner names (manifest ``learner``) to the family that implements them. Classes come from LEARNERS.
+UPLIFT_LEARNER_FAMILIES: Final = {UPLIFT_LEARNER_S: FAMILY_S, UPLIFT_LEARNER_T: FAMILY_T}
+
+
+def make_uplift_learner(name: str) -> SLearner | TLearner:
+    """A fresh, unfitted learner for a served uplift learner name (``s_learner`` or ``t_learner``)."""
+    learner: SLearner | TLearner = LEARNERS[UPLIFT_LEARNER_FAMILIES[name]]()
+    return learner
 
 
 def causalml_reference(

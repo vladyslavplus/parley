@@ -1,6 +1,6 @@
-"""crm_uplift demo: effect from the config, fixture invariants, a fast training run on a tiny export, served predictions
-that match the artifact, the test-access guard, report honesty and byte-identical reruns. The tiny export is generated
-in the test's temp folder."""
+"""crm_uplift demo: effect from the config, fixture invariants, a fast training run per learner on a tiny export, served
+predictions that match each artifact, the test-access guard, report honesty and byte-identical reruns. The tiny export is
+generated in the test's temp folder."""
 
 from __future__ import annotations
 
@@ -20,7 +20,16 @@ from fastapi.testclient import TestClient
 from parley_ml.experiments.demo_effect import ContactFeatures, load_effect_config, tau
 from parley_ml.experiments.holdout import assign_arm
 from parley_ml.features.crm import FEATURE_FIELDS
-from parley_ml.serving.artifacts import MANIFEST_FILE, UPLIFT_MODEL_FILE, load_registry
+from parley_ml.serving.artifacts import (
+    MANIFEST_FILE,
+    UPLIFT_CONTROL_FILE,
+    UPLIFT_LEARNER_FILES,
+    UPLIFT_LEARNER_S,
+    UPLIFT_LEARNER_T,
+    UPLIFT_MODEL_FILE,
+    UPLIFT_TREATED_FILE,
+    load_registry,
+)
 from parley_ml.serving.service import create_app
 from parley_ml.serving.settings import ML_ROOT, ServiceSettings, ServingConfig
 from parley_ml.serving.stub import write_stub_uplift
@@ -92,8 +101,8 @@ def _tiny_config(root: Path, export: Path) -> Path:
     raw: dict[str, Any] = yaml.safe_load(REAL_CONFIG.read_text(encoding="utf-8"))
     raw["artifact"]["root"] = str(root / "models")
     raw["artifact"]["demo_export_dir"] = str(export)
-    raw["artifact"]["results_md"] = str(root / "report.md")
-    raw["artifact"]["test_access"] = str(root / "test_access.json")
+    raw["artifact"]["results_md"] = str(root / "report_{learner}.md")
+    raw["artifact"]["test_access"] = str(root / "test_access_{learner}.json")
     raw["model"]["max_rounds"] = 40
     raw["model"]["early_stopping_rounds"] = 5
     raw["evaluation"]["bootstrap_replicates"] = 20
@@ -104,13 +113,20 @@ def _tiny_config(root: Path, export: Path) -> Path:
     return path
 
 
+LEARNERS = (UPLIFT_LEARNER_S, UPLIFT_LEARNER_T)
+
+
 @pytest.fixture(scope="module")
 def trained(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
     root = tmp_path_factory.mktemp("crm_demo")
     export = _tiny_export(root)
     config = _tiny_config(root, export)
-    result = run(config, root=root)
-    return {"root": root, "config": config, "export": export, "result": result}
+    results = run(config, root=root)
+    return {"root": root, "config": config, "export": export, "results": results}
+
+
+def _artifact_dir(result: dict[str, Any]) -> Path:
+    return result["artifact"]
 
 
 def test_the_injected_effect_comes_from_the_config(tmp_path: Path) -> None:
@@ -171,46 +187,68 @@ def test_snapshots_stack_training_rows_only_for_train_customers(trained: dict[st
     assert set(primary.loc[primary["split"] == SPLIT_TEST, "customer_ref"]).isdisjoint(panel["customer_ref"])
 
 
-def test_training_writes_a_schema_two_artifact_labeled_semi_synthetic(trained: dict[str, Any]) -> None:
-    result = trained["result"]
-    directory = result["artifact"]
-    manifest = json.loads((directory / MANIFEST_FILE).read_text(encoding="utf-8"))
+def test_training_writes_one_schema_two_artifact_per_learner_labeled_semi_synthetic(trained: dict[str, Any]) -> None:
+    versions = {}
+    for learner in LEARNERS:
+        result = trained["results"][learner]
+        directory = _artifact_dir(result)
+        manifest = json.loads((directory / MANIFEST_FILE).read_text(encoding="utf-8"))
+        versions[learner] = result["version"]
 
-    assert directory.name == result["version"]
-    assert result["version"].startswith("crm_uplift-20261112-")
-    assert manifest["schema_version"] == 2
-    assert manifest["provenance"] == "semi_synthetic"
-    assert "not an effect estimate" in manifest["label"]
-    assert manifest["feature_order"] == list(FEATURE_FIELDS)
-    assert set(manifest["segment_rules"]) == {
-        "do_not_disturb_uplift_below",
-        "persuadable_uplift_at_least",
-        "sure_thing_control_rate_at_least",
-    }
-    assert {"test", "references", "seed_table", "success_criterion"} <= set(manifest["metrics"])
-    assert len(manifest["training_data"]["snapshots"]) == 4
-    assert manifest["training_data"]["test_snapshot"] == "2011-06-10T00:00:00+00:00"
-    assert len(manifest["metrics"]["seed_table"]) == 2
-    assert manifest["learner"] == "s_learner"
-    assert list(manifest["files"]) == [UPLIFT_MODEL_FILE]
-    booster = xgb.Booster(model_file=str(directory / UPLIFT_MODEL_FILE))
-    assert booster.num_boosted_rounds() == manifest["rounds"]["s"]
+        assert directory.name == result["version"]
+        assert result["version"].startswith("crm_uplift-20261210-")
+        assert manifest["schema_version"] == 2
+        assert manifest["provenance"] == "semi_synthetic"
+        assert manifest["learner"] == learner
+        assert "not an effect estimate" in manifest["label"]
+        assert manifest["feature_order"] == list(FEATURE_FIELDS)
+        assert set(manifest["segment_rules"]) == {
+            "do_not_disturb_uplift_below",
+            "persuadable_uplift_at_least",
+            "sure_thing_control_rate_at_least",
+        }
+        assert {"test", "references", "seed_table", "success_criterion"} <= set(manifest["metrics"])
+        assert len(manifest["training_data"]["snapshots"]) == 4
+        assert manifest["training_data"]["test_snapshot"] == "2011-06-10T00:00:00+00:00"
+        assert len(manifest["metrics"]["seed_table"]) == 2
+        assert set(manifest["files"]) == set(UPLIFT_LEARNER_FILES[learner])
+        assert set(manifest["files"]) == {path.name for path in directory.iterdir()} - {MANIFEST_FILE}
 
-
-def test_the_report_leads_with_true_effect_metrics_and_names_the_references(trained: dict[str, Any]) -> None:
-    report = (trained["root"] / "report.md").read_text(encoding="utf-8")
-
-    assert "Mean true effect, top 20% minus all" in report
-    assert report.index("Mean true effect") < report.index("Qini coefficient")
-    assert "Perfect score" in report and "Random mean" in report and "Random 97.5th pct" in report
-    assert "Share of perfect" in report
-    assert "cover test-row sampling only" in report
-    assert "No accuracy is claimed anywhere" in report
-    assert "Seed table" in report
-    assert "Success criterion" in report
+    assert versions[UPLIFT_LEARNER_S] != versions[UPLIFT_LEARNER_T]
 
 
-def test_the_service_serves_the_new_artifact_with_its_provenance(trained: dict[str, Any]) -> None:
+def test_each_learner_booster_keeps_the_rounds_its_manifest_records(trained: dict[str, Any]) -> None:
+    s_dir = _artifact_dir(trained["results"][UPLIFT_LEARNER_S])
+    s_manifest = json.loads((s_dir / MANIFEST_FILE).read_text(encoding="utf-8"))
+    s_booster = xgb.Booster(model_file=str(s_dir / UPLIFT_MODEL_FILE))
+    assert s_booster.num_boosted_rounds() == s_manifest["rounds"]["s"]
+
+    t_dir = _artifact_dir(trained["results"][UPLIFT_LEARNER_T])
+    t_manifest = json.loads((t_dir / MANIFEST_FILE).read_text(encoding="utf-8"))
+    for file_name, key in ((UPLIFT_TREATED_FILE, "treated"), (UPLIFT_CONTROL_FILE, "control")):
+        booster = xgb.Booster(model_file=str(t_dir / file_name))
+        assert booster.num_boosted_rounds() == t_manifest["rounds"][key]
+
+
+def test_each_report_names_its_learner_and_states_true_effect_metrics(trained: dict[str, Any]) -> None:
+    for learner in LEARNERS:
+        report = (trained["root"] / f"report_{learner}.md").read_text(encoding="utf-8")
+
+        assert report.startswith(f"# CRM uplift demo ({learner}): pipeline validation")
+        assert f"learner `{learner}`" in report
+        assert "selected" not in report.lower()
+        assert "Mean true effect, top 20% minus all" in report
+        assert report.index("Mean true effect") < report.index("Qini coefficient")
+        assert "Perfect score" in report and "Random mean" in report and "Random 97.5th pct" in report
+        assert "Share of perfect" in report
+        assert "cover test-row sampling only" in report
+        assert "No accuracy is claimed anywhere" in report
+        assert "Seed table" in report
+        assert "Success criterion" in report
+
+
+@pytest.mark.parametrize("learner", LEARNERS)
+def test_the_service_serves_each_new_artifact_with_its_provenance(trained: dict[str, Any], learner: str) -> None:
     settings = load_fixture_settings(trained["config"], trained["root"])
     frame = build_fixture(load_demo_orders(trained["export"]), load_customer_refs(trained["export"]), settings)
     rows = frame.loc[frame["split"] == "test"].head(3)
@@ -218,6 +256,7 @@ def test_the_service_serves_the_new_artifact_with_its_provenance(trained: dict[s
         {"subject_id": row["contact_id"], "features": {name: float(row[name]) for name in FEATURE_FIELDS}}
         for _, row in rows.iterrows()
     ]
+    result = trained["results"][learner]
     service_settings = ServiceSettings(
         key=KEY, artifacts_dir=trained["root"] / "models", config=ServingConfig(max_batch_size=50)
     )
@@ -225,45 +264,55 @@ def test_the_service_serves_the_new_artifact_with_its_provenance(trained: dict[s
     with TestClient(create_app(service_settings), raise_server_exceptions=False) as client:
         response = client.post(
             "/score/uplift",
-            json={"feature_schema_version": 1, "items": items},
+            json={"model_version": result["version"], "feature_schema_version": 1, "items": items},
             headers={"X-Parley-Ml-Key": KEY},
         )
 
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["provenance"] == "semi_synthetic"
-    assert body["model_version"] == trained["result"]["version"]
+    assert body["model_version"] == result["version"]
     assert len(body["scores"]) == 3
     assert {score["segment"] for score in body["scores"]} <= {"persuadable", "sure_thing", "lost_cause", "do_not_disturb"}
 
-    model = load_registry(trained["root"] / "models").find(trained["result"]["version"])
-    assert model is not None and model.available
+    model = load_registry(trained["root"] / "models").find(result["version"])
+    assert model is not None and model.available and model.learner == learner
     matrix = np.asarray([[float(item["features"][name]) for name in FEATURE_FIELDS] for item in items], dtype=np.float32)
-    saved = xgb.Booster(model_file=str(trained["result"]["artifact"] / UPLIFT_MODEL_FILE))
-    flag = np.ones((len(items), 1), dtype=np.float32)
-    expected_treated = saved.inplace_predict(np.hstack([flag, matrix]))
-    expected_control = saved.inplace_predict(np.hstack([0 * flag, matrix]))
+    directory = _artifact_dir(result)
+    if learner == UPLIFT_LEARNER_S:
+        saved = xgb.Booster(model_file=str(directory / UPLIFT_MODEL_FILE))
+        flag = np.ones((len(items), 1), dtype=np.float32)
+        expected_treated = saved.inplace_predict(np.hstack([flag, matrix]))
+        expected_control = saved.inplace_predict(np.hstack([0 * flag, matrix]))
+    else:
+        treated = xgb.Booster(model_file=str(directory / UPLIFT_TREATED_FILE))
+        control = xgb.Booster(model_file=str(directory / UPLIFT_CONTROL_FILE))
+        expected_treated = treated.inplace_predict(matrix)
+        expected_control = control.inplace_predict(matrix)
     for score, p_treated, p_control in zip(body["scores"], expected_treated, expected_control, strict=True):
         assert score["p_treated"] == pytest.approx(float(p_treated), abs=1e-6)
         assert score["p_control"] == pytest.approx(float(p_control), abs=1e-6)
 
 
 def test_a_rerun_of_the_same_config_gives_the_same_artifact_bytes(trained: dict[str, Any]) -> None:
-    directory = trained["result"]["artifact"]
-    names = (UPLIFT_MODEL_FILE, MANIFEST_FILE)
-    before = {name: hashlib.sha256((directory / name).read_bytes()).hexdigest() for name in names}
-
     again = run(trained["config"], root=trained["root"], reproduce=True)
 
-    assert again["version"] == trained["result"]["version"]
-    after = {name: hashlib.sha256((again["artifact"] / name).read_bytes()).hexdigest() for name in names}
-    assert after == before
-    assert again["seeds"] == trained["result"]["seeds"]
+    for learner in LEARNERS:
+        first = trained["results"][learner]
+        directory = _artifact_dir(first)
+        names = (*UPLIFT_LEARNER_FILES[learner], MANIFEST_FILE)
+        before = {name: hashlib.sha256((directory / name).read_bytes()).hexdigest() for name in names}
+
+        assert again[learner]["version"] == first["version"]
+        after = {name: hashlib.sha256((again[learner]["artifact"] / name).read_bytes()).hexdigest() for name in names}
+        assert after == before
+        assert again[learner]["seeds"] == first["seeds"]
 
 
-def test_a_second_opening_of_the_test_split_needs_reproduce(trained: dict[str, Any]) -> None:
-    with pytest.raises(AccessLogError, match="--reproduce"):
-        check_access(trained["root"] / "test_access.json", _config_sha(trained["config"]), reproduce=False)
+def test_a_second_opening_of_each_learner_test_split_needs_reproduce(trained: dict[str, Any]) -> None:
+    for learner in LEARNERS:
+        with pytest.raises(AccessLogError, match="--reproduce"):
+            check_access(trained["root"] / f"test_access_{learner}.json", _config_sha(trained["config"]), reproduce=False)
 
 
 def _config_sha(config: Path) -> str:
@@ -279,11 +328,12 @@ def test_training_refuses_a_stub_in_the_artifact_root(tmp_path: Path) -> None:
         run(config, root=tmp_path)
 
 
-def test_the_committed_report_states_the_served_default() -> None:
-    report = (ML_ROOT / "results" / "crm_uplift_demo.md").read_text(encoding="utf-8")
+@pytest.mark.parametrize("learner", LEARNERS)
+def test_the_committed_reports_state_the_served_default(learner: str) -> None:
+    report = (ML_ROOT / "results" / f"crm_uplift_demo_{learner}.md").read_text(encoding="utf-8")
 
     assert SERVED_DEFAULT_NOTE in report
-    assert report.startswith("# CRM uplift demo: pipeline validation on semi-synthetic data, not an effect estimate")
+    assert report.startswith(f"# CRM uplift demo ({learner}): pipeline validation on semi-synthetic data")
 
 
 def _selection_grids() -> dict[str, tuple[float, ...]]:

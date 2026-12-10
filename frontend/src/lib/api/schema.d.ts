@@ -10786,8 +10786,9 @@ export interface components {
         };
         /**
          * @description One registry entry. The metrics are the evaluation numbers of the model's manifest, as the service reports them.
-         *     `SegmentRules` are the uplift segment thresholds of the manifest; null for a model without them. `IsAvailable`
-         *     is false for a row the last successful sync no longer saw: it stays as history and can never be used.
+         *     `SegmentRules` are the uplift segment thresholds of the manifest; null for a model without them. `Learner` is the
+         *     uplift learner (null for other kinds). `IsDefault` is true for the version the scoring service uses by default.
+         *     `IsAvailable` is false for a row the last successful sync no longer saw: it stays as history and can never be used.
          */
         ScoringModelView: {
             modelName: string;
@@ -10802,6 +10803,8 @@ export interface components {
             syncedAt: string;
             metrics: components["schemas"]["JsonElement"];
             segmentRules: null | components["schemas"]["JsonElement"];
+            learner: null | string;
+            isDefault: boolean;
             isAvailable: boolean;
             isActive: boolean;
         };

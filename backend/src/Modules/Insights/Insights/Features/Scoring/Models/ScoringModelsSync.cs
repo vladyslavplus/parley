@@ -25,9 +25,12 @@ public sealed class ScoringModelsSync(ScoringServiceClient client, InsightsDbCon
         var available = response.Models.Where(entry => entry.Status == ScoringModelStatuses.Available).ToList();
 
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        // The bulk updates bypass the tracker. Every row is reset first, so a version the service no longer reports as its
+        // default loses the flag, and a row it no longer reports loses availability.
         await dbContext.ModelVersions
             .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.IsAvailable, false), cancellationToken);
-        // The bulk update bypasses the tracker: a previously loaded row must not write its old availability back.
+        await dbContext.ModelVersions
+            .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.IsServiceDefault, false), cancellationToken);
         dbContext.ChangeTracker.Clear();
 
         foreach (var entry in available)
@@ -41,6 +44,8 @@ public sealed class ScoringModelsSync(ScoringServiceClient client, InsightsDbCon
             target.TrainedAt = ParseInstant(entry.TrainedAt, syncedAt);
             target.Metrics = JsonSerializer.Serialize(entry.Metrics);
             target.SegmentRules = SerializeRules(entry.SegmentRules);
+            target.Learner = entry.Learner;
+            target.IsServiceDefault = entry.IsDefault;
             target.SyncedAt = syncedAt;
             target.IsAvailable = true;
             if (existing is null)

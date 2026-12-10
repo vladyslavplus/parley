@@ -146,15 +146,15 @@
     "loadFailed": "The setting could not be loaded.",
     "model": {
       "label": "Active uplift model",
-      "help": "The model that scores contacts for uplift. Newest is picked automatically when you do not choose one.",
-      "newest": "Use newest automatically",
+      "help": "The model that scores contacts for uplift. When you do not choose one, the service default is used; if the service names none, the newest model is used.",
+      "followServiceDefault": "Follow the service default",
       "inUse": "in use",
       "unavailable": "Unavailable",
       "effective": "In use now: {version}",
       "none": "No uplift model is available yet. Sync the models from the registry."
     },
     "errors": {
-      "modelUnknown": "That model is not available. Pick another model or use the newest one."
+      "modelUnknown": "That model is not available. Pick another model or follow the service default."
     }
   },
   "reasons": {
@@ -239,6 +239,18 @@
       "numbersHidden": "Numbers are visible to managers and marketers.",
       "honestNote": "An estimate of a demo model on semi-synthetic data. It shows that the pipeline works and is not proof of a real effect; an individual treatment effect is never observed."
     },
+    "learners": {
+      "column": "Learner",
+      "sLearner": {
+        "label": "S-learner",
+        "hint": "One model. The email flag is one of its features."
+      },
+      "tLearner": {
+        "label": "T-learner",
+        "hint": "Two models: one trained with the email flag, one without. Uplift is the difference between them."
+      }
+    },
+    "serviceDefault": "Service default",
     "registry": {
       "title": "Model registry",
       "subtitle": "Scoring models the service can run, and the one in use.",

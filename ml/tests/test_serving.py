@@ -12,9 +12,12 @@ from pathlib import Path
 from typing import Any
 
 import jsonschema
+import numpy as np
 import pytest
+import xgboost as xgb
 from fastapi.testclient import TestClient
 
+from parley_ml.datasets.checksums import sha256_file
 from parley_ml.serving.artifacts import (
     CODE_CHECKSUM_MISMATCH,
     CODE_FEATURE_ORDER_MISMATCH,
@@ -23,7 +26,11 @@ from parley_ml.serving.artifacts import (
     CODE_PROVENANCE_NOT_SERVED,
     CODE_SCHEMA_UNSUPPORTED,
     MANIFEST_FILE,
+    UPLIFT_CONTROL_FILE,
+    UPLIFT_LEARNER_S,
+    UPLIFT_LEARNER_T,
     UPLIFT_MODEL_FILE,
+    UPLIFT_TREATED_FILE,
     load_registry,
 )
 from parley_ml.serving.contracts import CONTRACTS_DIR, MODEL_CONTRACTS, SAMPLES_DIR, generated_files, render_schema
@@ -32,10 +39,12 @@ from parley_ml.serving.schemas import (
     ErrorBody,
     HealthResponse,
     ModelsResponse,
+    UpliftFeatures,
     UpliftScoreResponse,
 )
+from parley_ml.serving.scoring import UPLIFT_FEATURE_ORDER, feature_matrix
 from parley_ml.serving.service import create_app
-from parley_ml.serving.settings import ServiceSettings, ServingConfig, load_settings
+from parley_ml.serving.settings import ServiceSettings, ServingConfig, load_serving_config, load_settings
 from parley_ml.serving.stub import STUB_RULES, stub_version, write_clv_fixture, write_stub_into, write_stub_uplift
 
 KEY = "test-key-not-a-secret"
@@ -153,6 +162,10 @@ def test_models_lists_the_stub_with_provenance(client: TestClient, stub_root: Pa
     assert models["uplift"]["status"] == "available"
     assert models["uplift"]["error_code"] is None
     assert models["uplift"]["feature_schema_version"] == 1
+    assert models["uplift"]["learner"] == UPLIFT_LEARNER_S
+    assert models["uplift"]["is_default"] is True
+    assert models["clv"]["learner"] is None
+    assert models["clv"]["is_default"] is True
     ModelsResponse.model_validate(response.json())
 
 
@@ -632,3 +645,134 @@ def test_an_uplift_artifact_with_a_reordered_feature_order_is_refused(stub_root:
     assert entry.available is False
     assert entry.error_code == CODE_FEATURE_ORDER_MISMATCH
     assert load_registry(root).default("uplift") is None
+
+
+# Learners and defaults -------------------------------------------------------------------------------------------------
+
+
+def _write_t_learner_artifact(root: Path, stub_root: Path, trained_at: str = "2029-06-01") -> str:
+    """A trained-looking T-learner artifact: one booster per arm over the feature order, checksums and schema 2 correct."""
+    rng = np.random.default_rng(11)
+    matrix = (rng.random((300, len(UPLIFT_FEATURE_ORDER))) * 5).astype(np.float32)
+    arm = rng.integers(0, 2, 300)
+    outcome = (rng.random(300) < 0.3).astype(np.int8)
+    params = {"objective": "binary:logistic", "tree_method": "hist", "device": "cpu", "max_depth": 2, "eta": 0.3, "seed": 11}
+    version = f"crm_uplift-{trained_at.replace('-', '')}-1234567"
+    directory = root / version
+    directory.mkdir(parents=True)
+    files: dict[str, str] = {}
+    for arm_value, file_name in ((1, UPLIFT_TREATED_FILE), (0, UPLIFT_CONTROL_FILE)):
+        rows = arm == arm_value
+        booster = xgb.train(params, xgb.DMatrix(matrix[rows], label=outcome[rows]), num_boost_round=5)
+        booster.save_model(directory / file_name)
+        files[file_name] = sha256_file(directory / file_name)
+    stub_dir = next(p for p in stub_root.iterdir() if p.name.startswith("crm_uplift-"))
+    base = json.loads((stub_dir / MANIFEST_FILE).read_text(encoding="utf-8"))
+    base.pop("note", None)
+    manifest = {
+        **base,
+        "version": version,
+        "trained_at": trained_at,
+        "provenance": "semi_synthetic",
+        "learner": UPLIFT_LEARNER_T,
+        "files": files,
+        "rounds": {"treated": 5, "control": 5},
+        "metrics": {"status": "test fixture"},
+    }
+    (directory / MANIFEST_FILE).write_text(json.dumps(manifest), encoding="utf-8")
+    return version
+
+
+def _two_learner_root(stub_root: Path, tmp_path: Path) -> tuple[Path, str, str]:
+    """Stub S, a trained T (older) and a trained S (newer), plus the CLV fixture: returns root, T version, S version."""
+    root = _copy_stub(stub_root, tmp_path / "models")
+    t_version = _write_t_learner_artifact(root, stub_root, trained_at="2029-06-01")
+    s_version = _copy_as_trained(stub_root, root, "2030-01-01")
+    return root, t_version, s_version
+
+
+def test_a_t_learner_artifact_scores_from_its_two_boosters(stub_root: Path, tmp_path: Path) -> None:
+    root = _copy_stub(stub_root, tmp_path / "models")
+    version = _write_t_learner_artifact(root, stub_root)
+    entry = next(model for model in load_registry(root).models if model.version == version)
+    assert entry.available and entry.learner == UPLIFT_LEARNER_T
+    items = [_item(), _item("0192f5a1-0000-7000-8000-000000000002", recency_days=300)]
+
+    with _client(root) as test_client:
+        response = test_client.post("/score/uplift", json=_uplift_body(items, version=version), headers=KEY_HEADER)
+
+    assert response.status_code == 200
+    treated = xgb.Booster(model_file=str(root / version / UPLIFT_TREATED_FILE))
+    control = xgb.Booster(model_file=str(root / version / UPLIFT_CONTROL_FILE))
+    matrix = feature_matrix(
+        [UpliftFeatures(**FEATURES), UpliftFeatures(**{**FEATURES, "recency_days": 300})]
+    )
+    expected_treated = treated.inplace_predict(matrix)
+    expected_control = control.inplace_predict(matrix)
+    for score, p_treated, p_control in zip(response.json()["scores"], expected_treated, expected_control, strict=True):
+        assert score["p_treated"] == pytest.approx(float(p_treated), abs=1e-6)
+        assert score["p_control"] == pytest.approx(float(p_control), abs=1e-6)
+
+
+def test_the_default_follows_the_configured_learner_before_the_newest(stub_root: Path, tmp_path: Path) -> None:
+    root, t_version, s_version = _two_learner_root(stub_root, tmp_path)
+
+    assert load_registry(root).default("uplift").version == s_version
+    assert load_registry(root, {"crm_uplift": UPLIFT_LEARNER_T}).default("uplift").version == t_version
+    assert load_registry(root, {"crm_uplift": UPLIFT_LEARNER_S}).default("uplift").version == s_version
+
+
+def test_models_marks_exactly_one_default_per_kind_with_its_learner(stub_root: Path, tmp_path: Path) -> None:
+    root, t_version, _ = _two_learner_root(stub_root, tmp_path)
+    settings = ServiceSettings(
+        key=KEY,
+        artifacts_dir=root,
+        config=ServingConfig(max_batch_size=1000, default_learners={"crm_uplift": UPLIFT_LEARNER_T}),
+    )
+
+    with TestClient(create_app(settings), raise_server_exceptions=False) as test_client:
+        response = test_client.get("/models", headers=KEY_HEADER)
+
+    assert response.status_code == 200
+    jsonschema.validate(response.json(), _committed_schema("models_response"))
+    models = response.json()["models"]
+    uplift_defaults = [m for m in models if m["kind"] == "uplift" and m["is_default"]]
+    clv_defaults = [m for m in models if m["kind"] == "clv" and m["is_default"]]
+    assert [m["version"] for m in uplift_defaults] == [t_version]
+    assert uplift_defaults[0]["learner"] == UPLIFT_LEARNER_T
+    assert len(clv_defaults) == 1 and clv_defaults[0]["learner"] is None
+    stub = next(m for m in models if m["kind"] == "uplift" and m["provenance"] == "stub")
+    assert stub["learner"] == UPLIFT_LEARNER_S and stub["is_default"] is False
+
+
+@pytest.mark.parametrize("learner_value", ["unknown_learner", None])
+def test_an_uplift_manifest_without_a_known_learner_is_refused(stub_root: Path, tmp_path: Path, learner_value: Any) -> None:
+    root = _copy_stub(stub_root, tmp_path / "models")
+    uplift_dir = next(path for path in root.iterdir() if path.name.startswith("crm_uplift-"))
+    manifest = json.loads((uplift_dir / MANIFEST_FILE).read_text(encoding="utf-8"))
+    if learner_value is None:
+        manifest.pop("learner")
+    else:
+        manifest["learner"] = learner_value
+    (uplift_dir / MANIFEST_FILE).write_text(json.dumps(manifest), encoding="utf-8")
+
+    entry = next(model for model in load_registry(root).models if model.kind == "uplift")
+
+    assert entry.available is False
+    assert entry.error_code == CODE_MANIFEST_INVALID
+    assert entry.learner is None
+    assert load_registry(root).default("uplift") is None
+
+
+def test_the_serving_config_names_only_known_learners(tmp_path: Path) -> None:
+    path = tmp_path / "serving.yaml"
+    path.write_text("max_batch_size: 10\ndefault_learners:\n  crm_uplift: unknown_learner\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="default_learners"):
+        load_serving_config(path)
+
+    path.write_text("max_batch_size: 10\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="default_learners"):
+        load_serving_config(path)
+
+    path.write_text("max_batch_size: 10\ndefault_learners:\n  crm_uplift: t_learner\n", encoding="utf-8")
+    assert load_serving_config(path).default_learners == {"crm_uplift": UPLIFT_LEARNER_T}

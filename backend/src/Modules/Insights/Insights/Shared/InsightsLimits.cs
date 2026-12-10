@@ -12,6 +12,9 @@ public static class InsightsLimits
     /// <summary>Model names and versions.</summary>
     public const int VersionMaximumLength = 64;
 
+    /// <summary>Uplift learner names, such as s_learner or t_learner.</summary>
+    public const int LearnerMaximumLength = 16;
+
     /// <summary>Rows per statement when the RFM snapshots of one organization day are written.</summary>
     public const int RfmWriteBatchSize = 500;
 
