@@ -1,0 +1,69 @@
+# Benchmark of uplift learners on the crm_uplift generator scenarios. Read by parley_ml.uplift.benchmark.
+#
+# Pre-registration: the protocol, learners, primary comparisons, metrics and seeds below are fixed before any learner is
+# fit on the generated data (generator: configs/crm_uplift_generator.yaml). Only the primary comparisons carry a
+# multiplicity correction; everything else in the report is descriptive. The hash of this file and of the generator
+# config goes through the test-access log: the first run records, a rerun needs --reproduce, a changed procedure is
+# refused. Adding learners (a later block) is a changed procedure and starts a new log under a new path.
+
+generator_config: "configs/crm_uplift_generator.yaml"
+
+# Learners resolved through parley_ml.uplift.learners.make_uplift_learner by name.
+learners:
+  names: [s_learner, t_learner]
+  # Shared booster settings. subsample and colsample_bytree below 1 make the seed change the fit, so repeats vary the
+  # training and not only the split. nthread is set from parallel.nthread.
+  xgboost:
+    objective: binary:logistic
+    eval_metric: logloss
+    tree_method: hist
+    device: cpu
+    max_bin: 256
+    max_depth: 3
+    eta: 0.1
+    subsample: 0.8
+    colsample_bytree: 0.8
+  early_stopping_rounds: 30
+  max_rounds: 500
+
+# Repeated customer-level K-fold cross-fitting. In every repeat all customers are dealt into `folds` folds (new split
+# seed per repeat); each fold is predicted by learners fitted on the other folds, so every row has one out-of-fold
+# prediction per repeat and the metrics use all rows. Inside each training part a validation share of its customers
+# early-stops the boosters; the held-out fold is never used for fitting or stopping. Every repeat also draws new
+# outcomes (outcome seed) and new booster seeds.
+protocol:
+  folds: 5
+  repeats: 20
+  validation_share: 0.15
+  split_seed: 20261301
+  outcome_seed: 20261302
+  model_seed: 20261303
+  repeat_stride: 1000
+
+# The pre-registered primary comparisons. For every family and metric the difference (candidate minus baseline learner)
+# is averaged over the family's scenarios; the p-values come from the customer bootstrap standard error, Holm-adjusted
+# across the whole list. Everything else is descriptive.
+comparisons:
+  baseline: t_learner
+  candidates: [s_learner]
+  metrics: [pehe, policy_value_top]
+  by: family
+  alpha: 0.05
+
+evaluation:
+  top_share: 0.20                 # treated share of the policy metrics and of the share of perfect gain
+  grid_points: 100                # Qini and AUUC grid
+  bootstrap_replicates: 200       # customer-level Poisson bootstrap, shared by all learners (paired)
+  bootstrap_seed: 20261304
+
+parallel:
+  workers: 6                      # scenarios in parallel (process pool)
+  nthread: 2                      # XGBoost threads per booster
+
+output:
+  scenarios_dir: "artifacts/crm_uplift_benchmark"
+  results_md: "results/crm_uplift_benchmark.md"
+  results_csv: "results/crm_uplift_benchmark_scenarios.csv"
+  log: "artifacts/logs/crm_uplift_benchmark.log"
+  # Appended before the first fit. A rerun with the same configs needs --reproduce; changed configs are refused.
+  test_access: "artifacts/crm_uplift_benchmark_test_access.json"

@@ -8,6 +8,7 @@ reused while the procedure is being tuned. The Criteo final evaluation records i
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections.abc import Mapping
 from pathlib import Path
@@ -22,6 +23,16 @@ MODE_REPRODUCE: Final = "reproduce"
 
 class AccessLogError(ValueError):
     """The test split may not be opened by this run."""
+
+
+def hash_files(*paths: Path) -> str:
+    """One digest over several config files, in the order given. The procedure hash of a run that reads several configs."""
+    digest = hashlib.sha256()
+    for path in paths:
+        content = path.read_bytes()
+        digest.update(len(content).to_bytes(8, "big"))
+        digest.update(content)
+    return digest.hexdigest()
 
 
 def read_access(path: Path) -> dict[str, Any]:

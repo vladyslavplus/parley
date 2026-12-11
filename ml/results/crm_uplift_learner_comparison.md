@@ -1,45 +1,46 @@
-# Learner comparison on the crm_uplift fixture
+# Learner comparison on the crm_uplift product scenario
 
-> Rows are `validation_selection` of a semi-synthetic fixture (real covariates, simulated treated outcomes). The numbers compare the learners on a known injected effect; they are not an effect estimate.
+> Rows are `validation_selection` of the product scenario of the semi-synthetic generator (real covariates, simulated treated outcomes). The numbers compare the learners on a known simulated effect; they are not an effect estimate.
 
-- Evaluation split: `validation_selection`. Seeds: 10 (seed 0 is the primary fixture).
+- Evaluation split: `validation_selection`. Repeats: 10 (repeat 0 is the split of the served model; each repeat re-splits the development customers and draws a new simulated outcome).
 - Learners: `t_learner`, `s_learner`, from `model.learners` of the demo config.
-- Primary metric: `share_of_perfect_gain`. Secondary metrics are reported and do not decide.
+- Primary metric: `policy_value_top`. Secondary metrics are reported and do not decide.
 
-## Per-seed `share_of_perfect_gain`
+## Per-repeat `policy_value_top`
 
-| Seed | t_learner | s_learner |
+| Repeat | t_learner | s_learner |
 |---|---|---|
-| 0 | 0.9650 | 0.8054 |
-| 1 | 0.8887 | 0.9254 |
-| 2 | 0.8195 | 0.7872 |
-| 3 | 0.9515 | 0.7875 |
-| 4 | 0.9614 | 0.9156 |
-| 5 | 0.9229 | 0.9446 |
-| 6 | 0.9355 | 0.7352 |
-| 7 | 0.9122 | 0.9297 |
-| 8 | 0.8971 | 0.8958 |
-| 9 | 0.8286 | 0.9224 |
+| 0 | 0.0185 | 0.0197 |
+| 1 | 0.0171 | 0.0189 |
+| 2 | 0.0183 | 0.0195 |
+| 3 | 0.0180 | 0.0191 |
+| 4 | 0.0176 | 0.0194 |
+| 5 | 0.0182 | 0.0192 |
+| 6 | 0.0174 | 0.0189 |
+| 7 | 0.0183 | 0.0190 |
+| 8 | 0.0170 | 0.0190 |
+| 9 | 0.0179 | 0.0193 |
 
-## Summary over seeds
+## Summary over repeats
 
 | Metric | t_learner mean | s_learner mean |
 |---|---|---|
-| share_of_perfect_gain | 0.9082 | 0.8649 |
-| auc_persuadable | 0.9700 | 0.9677 |
-| spearman_effect | 0.4301 | 0.2437 |
-| qini_coefficient | 3.1866 | 3.0858 |
+| policy_value_top | 0.0178 | 0.0192 |
+| pehe | 0.0488 | 0.0358 |
+| share_of_perfect_gain | 0.8416 | 0.9393 |
+| spearman_true_effect | 0.7999 | 0.8793 |
+| qini_expected | 0.0134 | 0.0141 |
 
-## Paired differences to the chosen learner (`share_of_perfect_gain`)
+## Paired differences to the chosen learner (`policy_value_top`)
 
-| Other learner minus `t_learner` | Mean difference | 95% interval | Seeds other >= chosen |
+| Other learner minus `s_learner` | Mean difference | 95% interval | Repeats other >= chosen |
 |---|---|---|---|
-| s_learner | -0.0433 | [-0.1140, +0.0273] | 4/10 |
+| t_learner | -0.0014 | [-0.0017, -0.0011] | 0/10 |
 
 ## Decision
 
-- Rule: the learner with the highest mean `share_of_perfect_gain` over the seed table is chosen (ties go to the learner listed first in the demo config). Every other learner is reported as a paired difference to the chosen one (other minus chosen) with a 95% two-sided t interval.
-- Mean `share_of_perfect_gain`: t_learner 0.9082, s_learner 0.8649.
-- Decision: **t_learner**. Set `default_learners.crm_uplift` in `configs/serving.yaml` to match.
+- Rule: the learner with the highest mean `policy_value_top` over the repeats is chosen (ties go to the learner listed first in the demo config). Every other learner is reported as a paired difference to the chosen one (other minus chosen) with a 95% two-sided t interval.
+- Mean `policy_value_top`: t_learner 0.0178, s_learner 0.0192.
+- Decision: **s_learner**. Set `default_learners.crm_uplift` in `configs/serving.yaml` to match.
 
-- Rows are `validation_selection` of a semi-synthetic fixture (real covariates, simulated treated outcomes). The numbers compare the learners on a known injected effect; they are not an effect estimate.
+- Rows are `validation_selection` of the product scenario of the semi-synthetic generator (real covariates, simulated treated outcomes). The numbers compare the learners on a known simulated effect; they are not an effect estimate.

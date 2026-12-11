@@ -4,4 +4,4 @@
 max_batch_size: 1000
 # Learner served for each model when a request omits model_version: s_learner or t_learner.
 default_learners:
-  crm_uplift: t_learner
+  crm_uplift: s_learner

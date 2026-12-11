@@ -131,6 +131,11 @@ def _joint_counts(sample: RankedSample, weights: np.ndarray | None, fractions: n
     }
 
 
+def joint_counts(sample: RankedSample, weights: np.ndarray | None, fractions: np.ndarray) -> dict[str, np.ndarray]:
+    """Weighted treated/control counts (``nt``, ``nc``) and outcome sums (``yt``, ``yc``) of the top fractions."""
+    return _joint_counts(sample, weights, fractions)
+
+
 def _uplift(nt: np.ndarray, nc: np.ndarray, yt: np.ndarray, yc: np.ndarray) -> np.ndarray:
     with np.errstate(divide="ignore", invalid="ignore"):
         return yt / nt - yc / nc

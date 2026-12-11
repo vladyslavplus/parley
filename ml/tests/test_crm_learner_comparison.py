@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from parley_ml.serving.artifacts import UPLIFT_LEARNER_S, UPLIFT_LEARNER_T
+from parley_ml.serving.settings import ML_ROOT
 from parley_ml.uplift.compare_crm_demo import (
     ComparisonError,
     ComparisonSettings,
@@ -14,16 +15,18 @@ from parley_ml.uplift.compare_crm_demo import (
 )
 
 CONFIDENCE = 0.95
-PRIMARY = "share_of_perfect_gain"
-T_VALUES = [0.50, 0.52, 0.48, 0.51, 0.49]
+PRIMARY = "policy_value_top"
+T_VALUES = [0.020, 0.022, 0.018, 0.021, 0.019]
 
 
 def _settings(tmp_path: Path, evaluation_split: str = "validation_selection") -> ComparisonSettings:
     return ComparisonSettings(
         demo_config=tmp_path / "demo.yaml",
         evaluation_split=evaluation_split,
+        repeats=len(T_VALUES),
+        repeat_stride=1000,
         primary_metric=PRIMARY,
-        secondary_metrics=("auc_persuadable",),
+        secondary_metrics=("pehe",),
         confidence=CONFIDENCE,
         results_md=tmp_path / "comparison.md",
         results_json=tmp_path / "comparison.json",
@@ -35,8 +38,8 @@ def _settings(tmp_path: Path, evaluation_split: str = "validation_selection") ->
 def _seed_rows(values: dict[str, list[float]]) -> list[dict]:
     return [
         {
-            "seed": index,
-            **{name: {"rounds": {}, "metrics": {PRIMARY: values[name][index], "auc_persuadable": 0.9}} for name in values},
+            "repeat": index,
+            **{name: {"rounds": {}, "metrics": {PRIMARY: values[name][index], "pehe": 0.04}} for name in values},
         }
         for index in range(len(T_VALUES))
     ]
@@ -63,20 +66,20 @@ def test_paired_difference_is_other_minus_chosen_with_a_t_interval() -> None:
 
     assert better["ci_low"] < better["mean_difference"] < better["ci_high"]
     assert better["ci_low"] > 0.0
-    assert better["seeds_other_at_least_chosen"] == len(T_VALUES)
+    assert better["repeats_other_at_least_chosen"] == len(T_VALUES)
     assert worse["ci_high"] < 0.0
-    assert worse["seeds_other_at_least_chosen"] == 0
+    assert worse["repeats_other_at_least_chosen"] == 0
 
 
 def test_the_summary_chooses_the_same_learner_for_either_candidate_order(tmp_path: Path) -> None:
-    rows = _seed_rows({UPLIFT_LEARNER_S: [v - 0.05 for v in T_VALUES], UPLIFT_LEARNER_T: T_VALUES})
+    rows = _seed_rows({UPLIFT_LEARNER_S: [v - 0.005 for v in T_VALUES], UPLIFT_LEARNER_T: T_VALUES})
 
     forward = summarize_comparison(_settings(tmp_path), (UPLIFT_LEARNER_S, UPLIFT_LEARNER_T), rows)
     backward = summarize_comparison(_settings(tmp_path), (UPLIFT_LEARNER_T, UPLIFT_LEARNER_S), rows)
 
     assert forward["decision"] == backward["decision"] == UPLIFT_LEARNER_T
     assert list(forward["differences_to_chosen"]) == [UPLIFT_LEARNER_S]
-    assert forward["differences_to_chosen"][UPLIFT_LEARNER_S]["mean_difference"] == pytest.approx(-0.05)
+    assert forward["differences_to_chosen"][UPLIFT_LEARNER_S]["mean_difference"] == pytest.approx(-0.005)
 
 
 def test_the_comparison_never_reads_the_test_split(tmp_path: Path) -> None:
@@ -84,8 +87,10 @@ def test_the_comparison_never_reads_the_test_split(tmp_path: Path) -> None:
     config.write_text(
         "demo_config: configs/crm_uplift_demo.yaml\n"
         "evaluation_split: test\n"
+        "repeats: 2\n"
+        "repeat_stride: 1000\n"
         f"primary_metric: {PRIMARY}\n"
-        "secondary_metrics: [auc_persuadable]\n"
+        "secondary_metrics: [pehe]\n"
         "decision: {confidence: 0.95}\n"
         "output: {results_md: r.md, results_json: r.json}\n",
         encoding="utf-8",
@@ -93,3 +98,29 @@ def test_the_comparison_never_reads_the_test_split(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="never reads the test split"):
         load_comparison_settings(config)
+
+
+def test_the_primary_metric_must_be_higher_is_better(tmp_path: Path) -> None:
+    config = tmp_path / "comparison.yaml"
+    config.write_text(
+        "demo_config: configs/crm_uplift_demo.yaml\n"
+        "evaluation_split: validation_selection\n"
+        "repeats: 2\n"
+        "repeat_stride: 1000\n"
+        "primary_metric: pehe\n"
+        "secondary_metrics: [policy_value_top]\n"
+        "decision: {confidence: 0.95}\n"
+        "output: {results_md: r.md, results_json: r.json}\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="higher-is-better"):
+        load_comparison_settings(config)
+
+
+def test_the_real_comparison_config_is_valid_and_decides_on_policy_value() -> None:
+    settings = load_comparison_settings(ML_ROOT / "configs" / "crm_uplift_learner_comparison.yaml")
+
+    assert settings.primary_metric == "policy_value_top"
+    assert settings.evaluation_split == "validation_selection"
+    assert settings.repeats >= 10

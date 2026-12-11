@@ -1,7 +1,8 @@
-"""Documented effect function tau(x) for the demo campaigns and the semi-synthetic fixture.
+"""Documented effect function tau(x) of the demo campaigns (the .NET demo seed mirrors it).
 
-Reads ``configs/crm_uplift_demo.yaml``. Pure Python; no training. A segment rule compares the eight feature-schema
-fields (feature_schema_version 1) with fixed thresholds, and the first matching segment gives tau.
+Reads ``configs/crm_demo_campaign_effect.yaml``. It is not part of the uplift generator or of any model. Pure Python.
+A segment rule compares the eight feature-schema fields (feature_schema_version 1) with fixed thresholds, and the first
+matching segment gives tau.
 """
 
 from __future__ import annotations
@@ -112,8 +113,8 @@ def expected_effect(y0_probability: float, effect: float) -> float:
     """Expected change in the outcome probability under :func:`treated_outcome`.
 
     A positive effect converts non-buyers only, so the expected change is ``effect * (1 - P(y0))``. A negative effect
-    removes buyers only, so it is ``effect * P(y0)``. ``P(y0)`` is the baseline purchase probability; on the fixture
-    it is the snapshot's observed baseline purchase rate. The raw ``tau`` is therefore not the true effect of a row.
+    removes buyers only, so it is ``effect * P(y0)``. ``P(y0)`` is the baseline purchase probability. The raw ``tau`` is
+    therefore not the expected change of a row.
     """
     if not 0.0 <= y0_probability <= 1.0:
         raise ValueError("y0_probability must be in [0, 1]")

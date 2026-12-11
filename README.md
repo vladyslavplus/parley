@@ -223,10 +223,21 @@ is marked unavailable: it stays as history and cannot be activated.
 ### Reproduce the models and the research results
 
 The semi-synthetic demo `crm_uplift` model (provenance `semi_synthetic`; covariates and baseline outcomes are real, the
-effect is injected):
+effect of a message is simulated by the generator in `ml/configs/crm_uplift_generator.yaml`, which is fixed before any model
+is fit). The learner comparison chooses the served learner on validation rows; training writes one artifact per learner
+with an `evaluation.json` (metrics with known effect, curves, deciles):
 
 ```powershell
+uv run --directory ml --group train python -m parley_ml.uplift.compare_crm_demo
 uv run --directory ml --group train python -m parley_ml.uplift.train_crm_demo --config configs/crm_uplift_demo.yaml
+```
+
+The learner benchmark over the generator grid (80 scenarios, repeated customer-level cross-fitting, customer-bootstrap
+intervals, Holm-adjusted pre-registered comparisons; report in `ml/results/crm_uplift_benchmark.md`). The run is long, so it
+runs in the background and logs to `ml/artifacts/logs/`:
+
+```powershell
+uv run --directory ml --group train python -m parley_ml.uplift.benchmark --config configs/crm_uplift_benchmark.yaml
 ```
 
 RQ1 (uplift on the Criteo research dataset; the test split is opened only by the recorded test phase):
@@ -366,7 +377,7 @@ loopback addresses.
 ## Limitations
 
 - The demo `crm_uplift` model is semi-synthetic: its covariates and baseline outcomes are real, its treatment effect is
-  injected. It validates the pipeline and the ranking code; it is not an estimate of a real email effect.
+  simulated with a known individual size. It validates the pipeline and the ranking code; it is not an estimate of a real email effect.
 - The demo workspace is generated data. Contacts, names, companies, deals, tasks and notes are synthesized; orders and
   the retail data behind them come from Online Retail II. The historic A/A and simulated campaigns are fixtures.
 - The Criteo research results validate the method on anonymized advertising features, not CRM fields or email; that
