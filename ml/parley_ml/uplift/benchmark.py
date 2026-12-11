@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import multiprocessing
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass
@@ -53,6 +54,7 @@ from parley_ml.uplift.test_access import check_access, hash_files, record_attemp
 
 LOG_PREFIX: Final = "[crm_uplift benchmark]"
 SCHEMA_VERSION: Final = 1
+WORKER_START_METHOD: Final = "spawn"
 
 
 @dataclass(frozen=True)
@@ -272,8 +274,13 @@ def run(config_path: Path, root: Path = ML_ROOT, reproduce: bool = False, only: 
     )
     settings.scenarios_dir.mkdir(parents=True, exist_ok=True)
     done = 0
+    # Spawned, not forked: a forked worker inherits the OpenMP state of boosters already trained in this process and can
+    # deadlock on Linux (fork is the default there; Windows always spawns).
     with ProcessPoolExecutor(
-        max_workers=settings.workers, initializer=_init_worker, initargs=(str(config_path), str(root))
+        max_workers=settings.workers,
+        mp_context=multiprocessing.get_context(WORKER_START_METHOD),
+        initializer=_init_worker,
+        initargs=(str(config_path), str(root)),
     ) as pool:
         futures = {pool.submit(_run_cell, cell): cell for cell in pending}
         for future in as_completed(futures):
