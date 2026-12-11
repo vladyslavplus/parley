@@ -1,4 +1,6 @@
-"""FastAPI scoring service: ``/health``, ``/models``, ``/score/uplift`` and ``/score/clv``. Contract: ``ml/contracts``.
+"""FastAPI scoring service: ``/health``, ``/models``, ``/models/{version}/evaluation``, ``/score/uplift``, ``/score/clv``.
+
+Contract: ``ml/contracts``.
 
 Auth runs in middleware, before the body is read, so an unauthorized caller gets 401 whatever the body holds. Logs
 carry request ids, endpoint names, counts and model versions only: never feature values, subject ids or the key.
@@ -27,6 +29,7 @@ from parley_ml.serving.schemas import (
     CODE_AUTH_INVALID_KEY,
     CODE_BATCH_TOO_LARGE,
     CODE_DUPLICATE_SUBJECT,
+    CODE_EVALUATION_NOT_FOUND,
     CODE_INTERNAL,
     CODE_INVALID_FEATURES,
     CODE_INVALID_SUBJECT,
@@ -41,6 +44,7 @@ from parley_ml.serving.schemas import (
     ErrorBody,
     HealthResponse,
     ModelEntry,
+    ModelEvaluation,
     ModelsResponse,
     Rejection,
     UpliftFeatures,
@@ -57,6 +61,7 @@ KEY_HEADER: Final = "X-Parley-Ml-Key"
 REQUEST_ID_HEADER: Final = "X-Request-Id"
 MAX_REQUEST_ID_CHARS: Final = 64
 PROTECTED_PATHS: Final[tuple[str, ...]] = ("/models", "/score/uplift", "/score/clv")
+PROTECTED_PREFIXES: Final[tuple[str, ...]] = ("/models/",)
 
 
 class ServiceError(Exception):
@@ -92,7 +97,7 @@ def _key_matches(provided: str | None, expected: str) -> bool:
 
 
 def _is_protected(path: str) -> bool:
-    return path in PROTECTED_PATHS
+    return path in PROTECTED_PATHS or path.startswith(PROTECTED_PREFIXES)
 
 
 def _registry(request: Request) -> Registry:
@@ -341,6 +346,15 @@ def create_app(settings: ServiceSettings) -> FastAPI:
         return ModelsResponse(
             models=[_model_entry(m, is_default=m is defaults.get(m.kind)) for m in registry.models]
         )
+
+    @app.get("/models/{version}/evaluation", response_model=ModelEvaluation)
+    def model_evaluation(version: str, request: Request) -> ModelEvaluation:
+        model = _registry(request).find(version)
+        if model is None or not model.available:
+            raise ServiceError(404, CODE_UNKNOWN_VERSION, f"model version {version!r} is not available")
+        if model.evaluation is None:
+            raise ServiceError(404, CODE_EVALUATION_NOT_FOUND, f"model version {version!r} has no evaluation")
+        return model.evaluation
 
     @app.post("/score/uplift", response_model=UpliftScoreResponse)
     def score_uplift(body: UpliftScoreRequest, request: Request) -> UpliftScoreResponse:

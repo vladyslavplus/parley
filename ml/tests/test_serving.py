@@ -22,9 +22,11 @@ from parley_ml.serving.artifacts import (
     CODE_CHECKSUM_MISMATCH,
     CODE_FEATURE_ORDER_MISMATCH,
     CODE_FILE_MISSING,
+    CODE_LOAD_FAILED,
     CODE_MANIFEST_INVALID,
     CODE_PROVENANCE_NOT_SERVED,
     CODE_SCHEMA_UNSUPPORTED,
+    EVALUATION_FILE,
     MANIFEST_FILE,
     UPLIFT_CONTROL_FILE,
     UPLIFT_LEARNER_S,
@@ -38,6 +40,7 @@ from parley_ml.serving.schemas import (
     ClvScoreResponse,
     ErrorBody,
     HealthResponse,
+    ModelEvaluation,
     ModelsResponse,
     UpliftFeatures,
     UpliftScoreResponse,
@@ -776,3 +779,71 @@ def test_the_serving_config_names_only_known_learners(tmp_path: Path) -> None:
 
     path.write_text("max_batch_size: 10\ndefault_learners:\n  crm_uplift: t_learner\n", encoding="utf-8")
     assert load_serving_config(path).default_learners == {"crm_uplift": UPLIFT_LEARNER_T}
+
+
+# Model evaluation ------------------------------------------------------------------------------------------------------
+
+
+def _with_evaluation(stub_root: Path, destination: Path, **changes: Any) -> tuple[Path, str]:
+    """A copy of the stub root whose uplift artifact carries the sample evaluation, listed in the manifest."""
+    root = _copy_stub(stub_root, destination)
+    uplift_dir = next(path for path in root.iterdir() if path.name.startswith("crm_uplift-"))
+    manifest = json.loads((uplift_dir / MANIFEST_FILE).read_text(encoding="utf-8"))
+    body = json.loads((SAMPLES_DIR / "model_evaluation.json").read_text(encoding="utf-8"))
+    body.update({"model_version": manifest["version"], **changes})
+    path = uplift_dir / EVALUATION_FILE
+    path.write_text(json.dumps(body), encoding="utf-8")
+    manifest["files"][EVALUATION_FILE] = sha256_file(path)
+    (uplift_dir / MANIFEST_FILE).write_text(json.dumps(manifest), encoding="utf-8")
+    return root, manifest["version"]
+
+
+def test_the_evaluation_of_a_model_with_the_file_is_served(stub_root: Path, tmp_path: Path) -> None:
+    root, version = _with_evaluation(stub_root, tmp_path / "models")
+
+    with _client(root) as test_client:
+        response = test_client.get(f"/models/{version}/evaluation", headers=KEY_HEADER)
+
+    assert response.status_code == 200
+    body = ModelEvaluation.model_validate(response.json())
+    assert body.model_version == version
+    assert len(body.deciles) == 10
+    assert [metric.key for metric in body.metrics][0] == "share_of_perfect_gain"
+
+
+def test_a_model_without_the_file_has_no_evaluation_and_an_unknown_version_is_not_found(client: TestClient, stub_root: Path) -> None:
+    missing = client.get(f"/models/{_uplift_version(stub_root)}/evaluation", headers=KEY_HEADER)
+    unknown = client.get("/models/crm_uplift-20991231-0000000/evaluation", headers=KEY_HEADER)
+    anonymous = client.get(f"/models/{_uplift_version(stub_root)}/evaluation")
+
+    assert (missing.status_code, missing.json()["code"]) == (404, "ml.evaluation.not_found")
+    assert (unknown.status_code, unknown.json()["code"]) == (404, "ml.score.unknown_model_version")
+    assert (anonymous.status_code, anonymous.json()["code"]) == (401, "ml.auth.invalid_key")
+
+
+def test_an_evaluation_that_breaks_its_checksum_or_the_contract_makes_the_model_unavailable(
+    stub_root: Path, tmp_path: Path
+) -> None:
+    tampered, _ = _with_evaluation(stub_root, tmp_path / "tampered")
+    uplift_dir = next(path for path in tampered.iterdir() if path.name.startswith("crm_uplift-"))
+    (uplift_dir / EVALUATION_FILE).write_text("{}", encoding="utf-8")
+    invalid_root, _ = _with_evaluation(stub_root, tmp_path / "invalid", deciles=[])
+
+    checksum = next(m for m in load_registry(tampered).models if m.kind == "uplift")
+    contract = next(m for m in load_registry(invalid_root).models if m.kind == "uplift")
+
+    assert (checksum.available, checksum.error_code) == (False, CODE_CHECKSUM_MISMATCH)
+    assert (contract.available, contract.error_code) == (False, CODE_LOAD_FAILED)
+
+
+def test_the_evaluation_contract_refuses_non_finite_numbers_and_unknown_metrics() -> None:
+    body = json.loads((SAMPLES_DIR / "model_evaluation.json").read_text(encoding="utf-8"))
+    not_finite = json.loads(json.dumps(body))
+    not_finite["metrics"][0]["value"] = float("nan")
+    unknown_metric = json.loads(json.dumps(body))
+    unknown_metric["metrics"][0]["key"] = "made_up"
+
+    ModelEvaluation.model_validate(body)
+    for broken in (not_finite, unknown_metric):
+        with pytest.raises(ValueError):
+            ModelEvaluation.model_validate(broken)

@@ -90,7 +90,7 @@ export function useMlSettings(enabled: boolean) {
 }
 
 // Saves the switch with the version the admin read. A 409 is handled by the
-// caller; a successful save replaces the cached settings and the priority list.
+// caller; a successful save replaces the cached settings and refreshes the registry.
 export function useSaveMlSettings() {
   const locale = useLocale();
   const queryClient = useQueryClient();
@@ -108,9 +108,13 @@ export function useSaveMlSettings() {
       }),
     onSuccess: async (saved) => {
       queryClient.setQueryData(queryKeys.insightsMlSettings(), saved);
-      await queryClient.invalidateQueries({
-        queryKey: queryKeys.insightsMlSettings(),
-      });
+      // The model in use changes which registry row is marked active.
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.insightsMlSettings(),
+        }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.insightsModels() }),
+      ]);
     },
   });
 }

@@ -32,6 +32,9 @@ public static class InsightsErrorCodes
     /// <summary>The service scored with a model or feature schema other than the one the run asked for.</summary>
     public const string ScoringModelMismatch = "insights.scoring.model_mismatch";
 
+    /// <summary>The scoring service has no evaluation for the model version: the version is unknown or the model has no evaluation report.</summary>
+    public const string ScoringEvaluationNotFound = "insights.scoring.evaluation_not_found";
+
     /// <summary>The service rejected more items than the configured share allows. The run fails.</summary>
     public const string ScoringTooManyRejected = "insights.scoring.too_many_rejected";
 

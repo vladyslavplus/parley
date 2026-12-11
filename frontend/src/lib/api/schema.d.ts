@@ -1150,6 +1150,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/insights/models/{version}/evaluation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    version: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ModelEvaluationView"];
+                        "application/json": components["schemas"]["ModelEvaluationView"];
+                        "text/json": components["schemas"]["ModelEvaluationView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Internal Server Error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/contacts/{contactId}/scores": {
         parameters: {
             query?: never;
@@ -9931,6 +10003,53 @@ export interface components {
         EmailRequest: {
             email: null | string;
         };
+        /** @description One point of an evaluation curve at a targeted share of contacts. `Perfect` is null when unknown. */
+        EvaluationCurvePointView: {
+            /** Format: double */
+            share: number | string;
+            /** Format: double */
+            model: number | string;
+            /** Format: double */
+            random: number | string;
+            /** Format: double */
+            perfect: null | number | string;
+        };
+        /** @description The Qini curve (incremental conversions per contact) and the cumulative uplift curve of an evaluation. */
+        EvaluationCurvesView: {
+            qini: components["schemas"]["EvaluationCurveView"];
+            uplift: components["schemas"]["EvaluationCurveView"];
+        };
+        /** @description An evaluation curve, points ordered by the targeted share from 0 to 1. */
+        EvaluationCurveView: {
+            points: components["schemas"]["EvaluationCurvePointView"][];
+        };
+        /** @description One decile of an evaluation; decile 1 holds the highest predicted uplift. The interval belongs to the observed uplift. */
+        EvaluationDecileView: {
+            /** Format: int32 */
+            decile: number | string;
+            /** Format: int32 */
+            rows: number | string;
+            /** Format: double */
+            predictedUplift: number | string;
+            /** Format: double */
+            trueUplift: null | number | string;
+            /** Format: double */
+            observedUplift: null | number | string;
+            /** Format: double */
+            ciLow: null | number | string;
+            /** Format: double */
+            ciHigh: null | number | string;
+        };
+        /** @description One metric of a model evaluation, keyed from a closed set the UI names. The bounds are null when not computed. */
+        EvaluationMetricView: {
+            key: string;
+            /** Format: double */
+            value: null | number | string;
+            /** Format: double */
+            ciLow: null | number | string;
+            /** Format: double */
+            ciHigh: null | number | string;
+        };
         /** @description A pending invitation as the administrator sees it. */
         InvitationView: {
             /** Format: uuid */
@@ -10227,6 +10346,22 @@ export interface components {
             effectiveUpliftVersion: null | string;
             /** @description CLV version the runs use now; null when the registry holds none. */
             effectiveClvVersion: null | string;
+        };
+        /**
+         * @description The quality report of a trained uplift model, measured on a held-out split of semi-synthetic data, as the scoring service
+         *     holds it. Fetched on request and cached briefly; never stored in the database.
+         */
+        ModelEvaluationView: {
+            modelVersion: string;
+            learner: string;
+            split: string;
+            /** Format: int32 */
+            rows: number | string;
+            dataKind: string;
+            scenario: string;
+            metrics: components["schemas"]["EvaluationMetricView"][];
+            curves: components["schemas"]["EvaluationCurvesView"];
+            deciles: components["schemas"]["EvaluationDecileView"][];
         };
         /** @description Body of a deal move: target stage, zero-based place in that stage, and the row version the client read. */
         MoveDealRequest: {

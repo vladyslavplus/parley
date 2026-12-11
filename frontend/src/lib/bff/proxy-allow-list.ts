@@ -1,6 +1,8 @@
 import {
   BACKEND_PROXY_ROUTES,
   GUID_PATTERN,
+  MODEL_VERSION_PATTERN,
+  MODEL_VERSION_PLACEHOLDER,
   ROUTE_ID_PLACEHOLDER,
   type ProxyMethod,
 } from "@/constants/proxy-routes";
@@ -13,11 +15,14 @@ export type ProxyMatch =
 function matchesTemplate(template: string, segments: string[]): boolean {
   const parts = template.split("/");
   if (parts.length !== segments.length) return false;
-  return parts.every((part, index) =>
-    part === ROUTE_ID_PLACEHOLDER
-      ? GUID_PATTERN.test(segments[index] ?? "")
-      : part === segments[index],
-  );
+  return parts.every((part, index) => {
+    const segment = segments[index] ?? "";
+    if (part === ROUTE_ID_PLACEHOLDER) return GUID_PATTERN.test(segment);
+    if (part === MODEL_VERSION_PLACEHOLDER) {
+      return MODEL_VERSION_PATTERN.test(segment);
+    }
+    return part === segment;
+  });
 }
 
 // Literal segments must match exactly and ids must be GUIDs, so dot segments

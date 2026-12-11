@@ -21,6 +21,7 @@ from parley_ml.serving.schemas import (
     ClvScoreResponse,
     ErrorBody,
     HealthResponse,
+    ModelEvaluation,
     ModelsResponse,
     UpliftItem,
     UpliftScoreRequest,
@@ -37,6 +38,7 @@ FLOAT_DIGITS: Final = 10
 MODEL_CONTRACTS: Final[dict[str, type[BaseModel]]] = {
     "health_response": HealthResponse,
     "models_response": ModelsResponse,
+    "model_evaluation": ModelEvaluation,
     "uplift_request": UpliftScoreRequest,
     "uplift_response": UpliftScoreResponse,
     "clv_request": ClvScoreRequest,
@@ -163,6 +165,51 @@ def _request_samples(uplift_version: str, clv_version: str) -> dict[str, tuple[s
     }
 
 
+EVALUATION_SAMPLE_POINTS: Final = 21
+EVALUATION_SAMPLE_VERSION: Final = "crm_uplift-20261210-abcdef0"
+
+
+def _evaluation_sample() -> dict[str, Any]:
+    """A deterministic, plausible evaluation body. Validated through ``ModelEvaluation`` so it can never drift."""
+    shares = [index / (EVALUATION_SAMPLE_POINTS - 1) for index in range(EVALUATION_SAMPLE_POINTS)]
+    qini = [
+        {"share": s, "model": 0.12 * (1 - (1 - s) ** 2.2), "random": 0.06 * s, "perfect": 0.14 * min(1.0, s * 2.0)}
+        for s in shares
+    ]
+    uplift = [
+        {"share": s, "model": 0.2 - 0.14 * s, "random": 0.06, "perfect": 0.28 - 0.22 * s}
+        for s in shares
+    ]
+    deciles = [
+        {
+            "decile": rank,
+            "rows": 120,
+            "predicted_uplift": 0.2 - 0.025 * rank,
+            "true_uplift": 0.21 - 0.026 * rank,
+            "observed_uplift": 0.19 - 0.024 * rank,
+            "ci_low": 0.19 - 0.024 * rank - 0.07,
+            "ci_high": 0.19 - 0.024 * rank + 0.07,
+        }
+        for rank in range(1, 11)
+    ]
+    body = {
+        "model_version": EVALUATION_SAMPLE_VERSION,
+        "learner": "t_learner",
+        "split": "test",
+        "rows": 1200,
+        "data_kind": "semi_synthetic",
+        "scenario": "product",
+        "metrics": [
+            {"key": "share_of_perfect_gain", "value": 0.91, "ci_low": 0.88, "ci_high": 0.94},
+            {"key": "pehe", "value": 0.031, "ci_low": 0.027, "ci_high": 0.036},
+            {"key": "auc_persuadable", "value": 0.74, "ci_low": None, "ci_high": None},
+        ],
+        "curves": {"qini": {"points": qini}, "uplift": {"points": uplift}},
+        "deciles": deciles,
+    }
+    return _round_floats(ModelEvaluation.model_validate(body).model_dump(mode="json"))
+
+
 def build_samples(workdir: Path) -> dict[str, dict[str, Any]]:
     """Write fixture models under ``workdir`` and run every sample request through the live app."""
     from fastapi.testclient import TestClient
@@ -210,6 +257,7 @@ def build_samples(workdir: Path) -> dict[str, dict[str, Any]]:
         models = client.get("/models", headers={KEY_HEADER: SAMPLE_KEY})
         outputs["health_response.json"] = health.json()
         outputs["models_response.json"] = _round_floats(models.json())
+    outputs["model_evaluation.json"] = _evaluation_sample()
     outputs[INDEX_FILE] = {
         "description": (
             "Sample requests and responses of the scoring contract. Each request file is sent with the "

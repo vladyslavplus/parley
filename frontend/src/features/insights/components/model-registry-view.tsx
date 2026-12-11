@@ -1,13 +1,16 @@
 "use client";
 
 import { BadgeCheck } from "lucide-react";
+import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { InfoHint } from "@/components/ui/info-hint";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LIMITS } from "@/constants/limits";
 import { PERMISSIONS } from "@/constants/permissions";
+import { modelCompareRoute, modelEvaluationRoute } from "@/constants/routes";
 import { LearnerLabel } from "@/features/insights/components/learner-label";
 import { ProvenanceBadge } from "@/features/insights/components/provenance-badge";
 import { ScoringRunPanel } from "@/features/insights/components/scoring-run-panel";
@@ -16,11 +19,16 @@ import {
   useScoringModels,
   useSyncScoringModels,
 } from "@/features/insights/hooks/use-scoring";
-import { metricLines, scoringErrorKey } from "@/features/insights/lib/scoring";
+import {
+  metricLines,
+  registryMetricNameOf,
+  scoringErrorKey,
+} from "@/features/insights/lib/scoring";
 import { toApiError } from "@/lib/errors";
 import { showErrorToast, showSuccessToast } from "@/lib/toasts";
 import { useCan } from "@/features/session/components/can";
 import { Alert } from "@/components/ui/alert";
+import { Link } from "@/i18n/navigation";
 import { formatDateTime, formatNumber } from "@/lib/formatters";
 
 // The registry: every synced scoring model, its source, when it was
@@ -35,6 +43,9 @@ export function ModelRegistryView() {
   const tScoring = useTranslations("insights.scoring");
   const tLearners = useTranslations("insights.scoring.learners");
   const tHints = useTranslations("hints");
+  const tNames = useTranslations("insights.scoring.registry.metricNames");
+  // The uplift versions ticked for comparison, in the order they were ticked.
+  const [selected, setSelected] = useState<string[]>([]);
 
   // Re-reads the registry from the scoring service; a service that cannot be
   // reached gets its own friendly message.
@@ -48,6 +59,21 @@ export function ModelRegistryView() {
       },
     });
   }
+  function toggleSelected(version: string) {
+    setSelected((current) =>
+      current.includes(version)
+        ? current.filter((item) => item !== version)
+        : [...current, version],
+    );
+  }
+
+  // A stored metric name in plain words; a name the app does not know stays as
+  // stored.
+  function metricName(segment: string): string {
+    const known = registryMetricNameOf(segment);
+    return known ? tNames(known) : segment;
+  }
+
   const models = useScoringModels(true);
   const status = useMlStatus(canRun);
 
@@ -76,17 +102,40 @@ export function ModelRegistryView() {
             <InfoHint>{tHints("modelRegistry")}</InfoHint>
           </p>
         </div>
-        {canManage ? (
-          <Button
-            type="button"
-            variant="secondary"
-            className="px-3 text-xs"
-            onClick={syncModels}
-            disabled={sync.isPending}
-          >
-            {sync.isPending ? t("sync.syncing") : t("sync.button")}
-          </Button>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          {selected.length >= 2 ? (
+            <Link
+              href={modelCompareRoute(selected)}
+              className={buttonVariants({
+                variant: "secondary",
+                className: "px-3 text-xs",
+              })}
+            >
+              {t("compare", { count: selected.length })}
+            </Link>
+          ) : (
+            <Button
+              type="button"
+              variant="secondary"
+              className="px-3 text-xs"
+              disabled
+              title={t("compareHint", { max: LIMITS.maxComparedModels })}
+            >
+              {t("compare", { count: selected.length })}
+            </Button>
+          )}
+          {canManage ? (
+            <Button
+              type="button"
+              variant="secondary"
+              className="px-3 text-xs"
+              onClick={syncModels}
+              disabled={sync.isPending}
+            >
+              {sync.isPending ? t("sync.syncing") : t("sync.button")}
+            </Button>
+          ) : null}
+        </div>
       </div>
 
       {rows.length === 0 ? (
@@ -98,6 +147,9 @@ export function ModelRegistryView() {
           <table className="w-full text-left text-xs">
             <thead className="bg-muted/50 text-muted-foreground">
               <tr>
+                <th scope="col" className="px-4 py-2.5 font-medium">
+                  {t("columns.select")}
+                </th>
                 <th scope="col" className="px-4 py-2.5 font-medium">
                   {t("columns.model")}
                 </th>
@@ -122,16 +174,44 @@ export function ModelRegistryView() {
                 <th scope="col" className="px-4 py-2.5 font-medium">
                   {t("columns.metrics")}
                 </th>
+                <th scope="col" className="px-4 py-2.5 font-medium">
+                  {t("columns.actions")}
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               {rows.map((model) => {
                 const lines = metricLines(model.metrics);
+                const isUplift = model.kind === "uplift";
+                const isSelected = selected.includes(model.version);
+                const selectionFull =
+                  !isSelected && selected.length >= LIMITS.maxComparedModels;
                 return (
                   <tr
                     key={`${model.modelName}-${model.version}`}
                     className="align-top"
                   >
+                    <td className="px-4 py-3">
+                      {isUplift ? (
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          disabled={selectionFull}
+                          title={
+                            selectionFull
+                              ? t("selectionFull", {
+                                  max: LIMITS.maxComparedModels,
+                                })
+                              : undefined
+                          }
+                          onChange={() => toggleSelected(model.version)}
+                          aria-label={t("selectModel", {
+                            version: model.version,
+                          })}
+                          className="h-3.5 w-3.5 rounded border-input text-primary focus:ring-ring"
+                        />
+                      ) : null}
+                    </td>
                     <td className="px-4 py-3">
                       <p className="font-medium text-foreground">
                         {t(`kinds.${model.kind as "uplift"}`)} ·{" "}
@@ -201,8 +281,8 @@ export function ModelRegistryView() {
                           </summary>
                           <ul className="mt-2 space-y-0.5 tabular-nums text-muted-foreground">
                             {lines.map((line) => (
-                              <li key={line.label}>
-                                {line.label}:{" "}
+                              <li key={line.path.join(".")}>
+                                {line.path.map(metricName).join(" · ")}:{" "}
                                 {formatNumber(line.value, locale, {
                                   maximumFractionDigits: 3,
                                 })}
@@ -211,6 +291,19 @@ export function ModelRegistryView() {
                           </ul>
                         </details>
                       )}
+                    </td>
+                    <td className="px-4 py-3">
+                      {isUplift ? (
+                        <Link
+                          href={modelEvaluationRoute(model.version)}
+                          aria-label={t("openEvaluationFor", {
+                            version: model.version,
+                          })}
+                          className="whitespace-nowrap rounded-sm font-medium text-info underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        >
+                          {t("openEvaluation")}
+                        </Link>
+                      ) : null}
                     </td>
                   </tr>
                 );

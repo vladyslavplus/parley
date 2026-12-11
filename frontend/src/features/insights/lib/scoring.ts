@@ -121,19 +121,56 @@ export function newestModelOf(
   );
 }
 
+// The names a model's stored metrics use, mapped to their label in
+// `insights.scoring.registry.metricNames`. Anything else is shown as stored.
+export const REGISTRY_METRIC_NAMES = [
+  "test",
+  "tau_gain_top_share",
+  "qini_coefficient",
+  "auuc",
+  "uplift_top_share",
+  "auc_persuadable",
+  "spearman_effect",
+  "pearson_effect",
+  "share_of_perfect_gain",
+] as const;
+
+export type RegistryMetricName = (typeof REGISTRY_METRIC_NAMES)[number];
+
+export function registryMetricNameOf(
+  segment: string,
+): RegistryMetricName | null {
+  return (REGISTRY_METRIC_NAMES as readonly string[]).includes(segment)
+    ? (segment as RegistryMetricName)
+    : null;
+}
+
 export interface MetricLine {
-  label: string;
+  // "group", "name": the keys that lead to the number.
+  path: string[];
   value: number;
 }
 
-// Numeric metrics as flat "group · name" lines, at most two levels deep. Text
-// and deeper nesting are skipped, so the registry shows only figures it can
-// format.
+function pointOf(node: unknown): number | null {
+  if (typeof node !== "object" || node === null || !("point" in node)) {
+    return null;
+  }
+  return typeof node.point === "number" ? node.point : null;
+}
+
+// Numeric metrics as flat lines at most two levels deep. A metric stored with
+// its interval (`{ point, ci_low, ci_high }`) counts as its `point`. Text and
+// deeper nesting are skipped, so the registry shows only figures it can format.
 export function metricLines(metrics: unknown): MetricLine[] {
   const lines: MetricLine[] = [];
   function walk(node: unknown, path: string[], depth: number) {
     if (typeof node === "number") {
-      lines.push({ label: path.join(" · "), value: node });
+      lines.push({ path, value: node });
+      return;
+    }
+    const point = pointOf(node);
+    if (point !== null) {
+      lines.push({ path, value: point });
       return;
     }
     if (depth >= 2 || typeof node !== "object" || node === null) return;

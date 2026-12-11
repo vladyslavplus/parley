@@ -20,10 +20,11 @@ from pathlib import Path
 from typing import Any, Final
 
 import xgboost as xgb
+from pydantic import ValidationError
 
 from parley_ml.datasets.checksums import sha256_file
 from parley_ml.serving.clv import BetaGeoParameters, GammaGammaParameters
-from parley_ml.serving.schemas import UPLIFT_FEATURE_ORDER, UPLIFT_RULE_KEYS
+from parley_ml.serving.schemas import UPLIFT_FEATURE_ORDER, UPLIFT_RULE_KEYS, ModelEvaluation
 
 MANIFEST_FILE: Final = "manifest.json"
 MANIFEST_SCHEMA_VERSION: Final = 2
@@ -54,6 +55,7 @@ UPLIFT_LEARNER_FILES: Final[dict[str, tuple[str, ...]]] = {
     UPLIFT_LEARNER_S: (UPLIFT_MODEL_FILE,),
     UPLIFT_LEARNER_T: (UPLIFT_TREATED_FILE, UPLIFT_CONTROL_FILE),
 }
+EVALUATION_FILE: Final = "evaluation.json"  # optional: the quality report of a trained uplift model
 CLV_FILES: Final[tuple[str, ...]] = ("parameters.json",)
 # Segment thresholds, in the manifest. Mapping (first match): uplift below the do-not-disturb threshold ->
 # do_not_disturb; uplift at or above the persuadable threshold -> persuadable; control rate at or above the sure-thing
@@ -104,6 +106,7 @@ class ModelInfo:
     error_code: str | None
     segment_rules: dict[str, float] | None = None  # uplift only; None when the kind has no segment rules
     learner: str | None = None  # uplift only; the manifest's learner when it names a known one
+    evaluation: ModelEvaluation | None = None  # only for an artifact that lists a verified evaluation.json
     payload: UpliftPayload | ClvPayload | None = field(default=None, repr=False)
 
     @property
@@ -236,11 +239,27 @@ def _load_uplift(directory: Path, manifest: dict[str, Any]) -> UpliftPayload:
     return UpliftPayload(learner=learner, boosters=boosters, rules={k: float(rules[k]) for k in UPLIFT_RULE_KEYS})
 
 
+def _load_evaluation(directory: Path, manifest: dict[str, Any]) -> ModelEvaluation | None:
+    """The evaluation report when the manifest lists it. A listed file must match its checksum and the contract."""
+    files = manifest["files"]
+    if not isinstance(files, dict) or EVALUATION_FILE not in files:
+        return None
+    path = _verified_path(directory, EVALUATION_FILE, files[EVALUATION_FILE])
+    try:
+        evaluation = ModelEvaluation.model_validate_json(path.read_text(encoding="utf-8"))
+    except (OSError, ValidationError) as error:
+        raise ArtifactError(CODE_LOAD_FAILED, "evaluation file does not match the contract") from error
+    if evaluation.model_version != str(manifest["version"]):
+        raise ArtifactError(CODE_LOAD_FAILED, "evaluation file belongs to another model version")
+    return evaluation
+
+
 def load_model_directory(directory: Path) -> ModelInfo:
     """Verify and load one artifact directory. Raises ``ArtifactError`` when it cannot be served."""
     manifest = _read_manifest(directory)
     kind = manifest["kind"]
     payload = _load_clv(directory, manifest) if kind == KIND_CLV else _load_uplift(directory, manifest)
+    evaluation = _load_evaluation(directory, manifest)
     metrics = manifest.get("metrics")
     if metrics is None:
         metrics = manifest.get("evaluation", {}).get("metrics", {})
@@ -256,6 +275,7 @@ def load_model_directory(directory: Path) -> ModelInfo:
         error_code=None,
         segment_rules=payload.rules if isinstance(payload, UpliftPayload) else None,
         learner=payload.learner if isinstance(payload, UpliftPayload) else None,
+        evaluation=evaluation,
         payload=payload,
     )
 

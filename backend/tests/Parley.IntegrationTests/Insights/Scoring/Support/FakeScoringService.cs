@@ -16,6 +16,9 @@ public sealed class FakeScoringService : HttpMessageHandler
 
     public const string ModelVersion = "crm_uplift-test-v1";
 
+    /// <summary>A version the registry knows but that has no evaluation report; the service answers it with a not-found.</summary>
+    public const string VersionWithoutEvaluation = "crm_uplift-test-v0";
+
     public const string KeyHeader = "X-Parley-Ml-Key";
 
     public const int FeatureSchemaVersion = 1;
@@ -33,6 +36,10 @@ public sealed class FakeScoringService : HttpMessageHandler
 
     private const string SegmentDoNotDisturb = "do_not_disturb";
 
+    private const string EvaluationPrefix = "models/";
+
+    private const string EvaluationSuffix = "/evaluation";
+
     private const string RejectionCode = "ml.request.invalid_features";
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -40,6 +47,8 @@ public sealed class FakeScoringService : HttpMessageHandler
     private readonly List<int> _uplifts = [];
 
     private readonly List<string?> _requestedVersions = [];
+
+    private int _evaluationRequests;
 
     /// <summary>Subject ids (contact ids) the service rejects.</summary>
     public HashSet<string> RejectedSubjects { get; } = [];
@@ -68,6 +77,9 @@ public sealed class FakeScoringService : HttpMessageHandler
     /// </summary>
     public Func<Task>? BeforeUpliftResponseAsync { get; set; }
 
+    /// <summary>Number of evaluation reads that reached the service; a cached read does not count.</summary>
+    public int EvaluationRequests => _evaluationRequests;
+
     /// <summary>Number of items of each uplift request, in order.</summary>
     public IReadOnlyList<int> UpliftBatchSizes => _uplifts.ToArray();
 
@@ -82,6 +94,11 @@ public sealed class FakeScoringService : HttpMessageHandler
         }
 
         var path = request.RequestUri!.AbsolutePath.Trim('/');
+        if (request.Method == HttpMethod.Get && path.StartsWith(EvaluationPrefix, StringComparison.Ordinal) && path.EndsWith(EvaluationSuffix, StringComparison.Ordinal))
+        {
+            return Evaluation(path[EvaluationPrefix.Length..^EvaluationSuffix.Length]);
+        }
+
         return (request.Method.Method, path) switch
         {
             ("GET", "models") => RefuseModelsWith is { } refusal
@@ -145,6 +162,64 @@ public sealed class FakeScoringService : HttpMessageHandler
             ["scores"] = scores,
             ["rejected"] = rejected,
         });
+    }
+
+    private HttpResponseMessage Evaluation(string version)
+    {
+        Interlocked.Increment(ref _evaluationRequests);
+        if (version == ModelVersion)
+        {
+            return Json(HttpStatusCode.OK, EvaluationBody());
+        }
+
+        return version == VersionWithoutEvaluation
+            ? Error(HttpStatusCode.NotFound, "ml.evaluation.not_found")
+            : Error(HttpStatusCode.NotFound, "ml.score.unknown_model_version");
+    }
+
+    private static Dictionary<string, object?> EvaluationBody()
+    {
+        var points = Enumerable.Range(0, 21)
+            .Select(index => new Dictionary<string, object?>
+            {
+                ["share"] = index / 20.0,
+                ["model"] = index / 200.0,
+                ["random"] = index / 400.0,
+                ["perfect"] = index == 0 ? null : index / 150.0,
+            })
+            .ToList();
+        var deciles = Enumerable.Range(1, 10)
+            .Select(decile => new Dictionary<string, object?>
+            {
+                ["decile"] = decile,
+                ["rows"] = 120,
+                ["predicted_uplift"] = 0.2 - (0.02 * decile),
+                ["true_uplift"] = null,
+                ["observed_uplift"] = 0.18 - (0.02 * decile),
+                ["ci_low"] = 0.1 - (0.02 * decile),
+                ["ci_high"] = 0.26 - (0.02 * decile),
+            })
+            .ToList();
+        return new Dictionary<string, object?>
+        {
+            ["model_version"] = ModelVersion,
+            ["learner"] = Learner,
+            ["split"] = "test",
+            ["rows"] = 1200,
+            ["data_kind"] = "semi_synthetic",
+            ["scenario"] = "product",
+            ["metrics"] = new[]
+            {
+                new Dictionary<string, object?> { ["key"] = "share_of_perfect_gain", ["value"] = 0.91, ["ci_low"] = 0.88, ["ci_high"] = 0.94 },
+                new Dictionary<string, object?> { ["key"] = "pehe", ["value"] = 0.031, ["ci_low"] = null, ["ci_high"] = null },
+            },
+            ["curves"] = new Dictionary<string, object?>
+            {
+                ["qini"] = new Dictionary<string, object?> { ["points"] = points },
+                ["uplift"] = new Dictionary<string, object?> { ["points"] = points },
+            },
+            ["deciles"] = deciles,
+        };
     }
 
     private static Dictionary<string, object?> EmptyModels() => new() { ["models"] = Array.Empty<object>() };

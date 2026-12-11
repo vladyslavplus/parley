@@ -4,7 +4,7 @@ using System.Text;
 namespace Parley.Campaigns.Features.Campaigns.DemoSeed;
 
 /// <summary>
-/// Fixed settings of the two historic demo campaigns (domain model 11, <c>ml/configs/crm_uplift_demo.yaml</c>). The ids
+/// Fixed settings of the two historic demo campaigns (domain model 11, <c>ml/configs/crm_demo_campaign_effect.yaml</c>). The ids
 /// come from fixed labels, so a re-run finds the same campaigns and the same draws.
 /// </summary>
 internal static class CampaignDemoSpecs
@@ -22,8 +22,7 @@ internal static class CampaignDemoSpecs
     /// Multiplier on the documented effect of the injected campaign. The effect function gives the conversion gain of one
     /// contact; the campaign sends to the whole seeded audience and most of it matches no positive segment, so the
     /// documented effect alone lands under the minimum detectable effect of this audience. The multiplier calibrates the
-    /// single demo campaign to a clearly measurable lift. The semi-synthetic ML fixture keeps the documented effect, and
-    /// every order the campaign adds stays labeled simulated.
+    /// single demo campaign to a clearly measurable lift. Every order the campaign adds stays labeled simulated.
     /// </summary>
     public const double InjectedEffectMultiplier = 2d;
 

@@ -17,6 +17,8 @@ public static class InsightsRoutes
 
     public const string Models = "insights/models";
 
+    public const string ModelEvaluation = "insights/models/{version}/evaluation";
+
     public const string ModelsSync = "insights/models/sync";
 
     public const string ContactScores = "contacts/{contactId:guid}/scores";

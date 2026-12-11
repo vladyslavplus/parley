@@ -25,6 +25,7 @@ export const ERROR_CODES = {
   scoringRunFailed: "insights.scoring.run_failed",
   scoringCancelled: "insights.scoring.cancelled",
   scoringRunAbandoned: "insights.scoring.run_abandoned",
+  scoringEvaluationNotFound: "insights.scoring.evaluation_not_found",
   mlSettingsModelUnknown: "insights.ml_settings.model_unknown",
   telegramNotConfigured: "telegram.not_configured",
   telegramLinkAlreadyExists: "telegram.link.already_exists",

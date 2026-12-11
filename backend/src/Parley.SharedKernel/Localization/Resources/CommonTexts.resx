@@ -447,6 +447,9 @@
   <data name="insights.scoring.run_not_found" xml:space="preserve">
     <value>The scoring run was not found.</value>
   </data>
+  <data name="insights.scoring.evaluation_not_found" xml:space="preserve">
+    <value>This model has no evaluation report.</value>
+  </data>
   <data name="insights.scoring.service_unavailable" xml:space="preserve">
     <value>The scoring service is not reachable right now. Scores were not changed; try again later.</value>
   </data>

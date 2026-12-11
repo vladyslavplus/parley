@@ -7,6 +7,8 @@ export const LIMITS = {
   overdueBadgeCap: 99,
   // Latest items shown in the bell dropdown.
   notificationsPopoverSize: 5,
+  // The comparison page shows at most this many model versions at once.
+  maxComparedModels: 4,
   // A scoring run is polled this often while it is queued or running.
   scoringRunPollIntervalMs: 2_000,
   // The Telegram link is polled this often while a link code is pending.

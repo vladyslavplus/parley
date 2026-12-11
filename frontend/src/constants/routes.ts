@@ -27,6 +27,7 @@ export const ROUTES = {
   settingsCustomFields: "/app/settings/custom-fields",
   settingsMl: "/app/settings/ml",
   settingsMlModels: "/app/settings/ml/models",
+  settingsMlModelsCompare: "/app/settings/ml/models/compare",
   settingsNotifications: "/app/settings/notifications",
   devTokens: "/dev/tokens",
 } as const;
@@ -86,6 +87,7 @@ export const BACKEND_PATHS = {
   dealRestore: "/deals/{id}/restore",
   deals: "/deals",
   insightsMlSettings: "/insights/ml-settings",
+  insightsModelEvaluation: "/insights/models/{version}/evaluation",
   insightsModels: "/insights/models",
   insightsScoringRun: "/insights/scoring-runs/{scoringRunId}",
   insightsModelsSync: "/insights/models/sync",
@@ -142,6 +144,7 @@ export const BACKEND_PATHS = {
 export const ROUTE_PARAMS = {
   returnUrl: "returnUrl",
   email: "email",
+  compareVersions: "versions",
   userId: "userId",
   token: "token",
 } as const;
@@ -150,6 +153,17 @@ export const APP_AREA_SEGMENT = "app";
 
 export function contactRecordRoute(id: string): string {
   return `${ROUTES.contacts}/${id}`;
+}
+
+// The evaluation page of one model version.
+export function modelEvaluationRoute(version: string): string {
+  return `${ROUTES.settingsMlModels}/${encodeURIComponent(version)}`;
+}
+
+// The comparison page with the chosen versions already in its query.
+export function modelCompareRoute(versions: readonly string[]): string {
+  const list = versions.map(encodeURIComponent).join(",");
+  return `${ROUTES.settingsMlModelsCompare}?${ROUTE_PARAMS.compareVersions}=${list}`;
 }
 
 export function campaignRoute(id: string): string {
