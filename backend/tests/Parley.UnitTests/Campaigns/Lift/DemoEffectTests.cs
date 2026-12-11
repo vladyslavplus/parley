@@ -83,7 +83,7 @@ public sealed class DemoEffectTests
     }
 
     /// <summary>
-    /// The seed and the segment names and effects in ml/configs/crm_uplift_demo.yaml equal the code's. The file is read line by
+    /// The seed and the segment names and effects in ml/configs/crm_demo_campaign_effect.yaml equal the code's. The file is read line by
     /// line (no YAML parser): the seed line, then each <c>- name:</c> entry with its <c>tau:</c> line in the effect block. Each
     /// segment is checked on one representative contact, which the segment's own rule admits.
     /// </summary>
@@ -150,7 +150,7 @@ public sealed class DemoEffectTests
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory is not null)
         {
-            var candidate = Path.Combine(directory.FullName, "ml", "configs", "crm_uplift_demo.yaml");
+            var candidate = Path.Combine(directory.FullName, "ml", "configs", "crm_demo_campaign_effect.yaml");
             if (File.Exists(candidate))
             {
                 return candidate;
@@ -159,7 +159,7 @@ public sealed class DemoEffectTests
             directory = directory.Parent;
         }
 
-        throw new FileNotFoundException("ml/configs/crm_uplift_demo.yaml was not found above the test binary.");
+        throw new FileNotFoundException("ml/configs/crm_demo_campaign_effect.yaml was not found above the test binary.");
     }
 
     private static DemoContactFeatures Features(double recency, double orders365, double orderCount, double value365) =>

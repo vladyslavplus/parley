@@ -2,17 +2,17 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
-using Parley.Notifications.Options;
+using Parley.SharedKernel.Configuration;
 
 namespace Parley.Notifications.Persistence;
 
 /// <summary>
-/// Applies pending notifications migrations at host start when <see cref="NotificationsStorageOptions.ApplyMigrationsOnStartup"/>
+/// Applies pending notifications migrations at host start when <see cref="PlatformOptions.ApplyMigrationsOnStartup"/>
 /// is set and the host runs in the Development environment. Any other environment migrates through an explicit deployment step.
 /// </summary>
 public sealed class NotificationsMigrationsHostedService(
     IServiceScopeFactory scopeFactory,
-    IOptions<NotificationsStorageOptions> options,
+    IOptions<PlatformOptions> options,
     IHostEnvironment environment) : IHostedService
 {
     public async Task StartAsync(CancellationToken cancellationToken)

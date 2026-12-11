@@ -71,7 +71,6 @@ vi.mock("@/features/crm/hooks/use-custom-fields", () => ({
 
 vi.mock("@/lib/api/hooks/use-api", () => ({
   useMe: () => ({ data: { user: { id: "u-1" } } }),
-  useMembers: () => ({ data: { pages: [{ items: [] }] } }),
 }));
 
 vi.mock("@/features/crm/hooks/use-companies", () => ({

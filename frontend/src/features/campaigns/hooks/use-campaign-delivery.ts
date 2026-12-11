@@ -14,10 +14,7 @@ import type {
   CampaignResults,
 } from "@/features/campaigns/types";
 import { backendJson, backendVoid } from "@/lib/api/bff-client";
-
-function campaignPath(id: string, suffix: string): string {
-  return `/campaigns/${encodeURIComponent(id)}/${suffix}`;
-}
+import { BACKEND_PATHS } from "@/constants/routes";
 
 // Delivery counts. They are polled only while the campaign is sending; one
 // more read happens when its status changes, so the final numbers show.
@@ -27,9 +24,9 @@ export function useCampaignProgress(id: string, status: string) {
     queryKey: [...queryKeys.campaignProgress(id), status],
     queryFn: () =>
       backendJson<CampaignProgress>(
-        "/campaigns/{id}/progress",
+        BACKEND_PATHS.campaignProgress,
         { locale },
-        campaignPath(id, "progress"),
+        { id },
       ),
     staleTime: 0,
     refetchInterval: shouldPollProgress(status)
@@ -50,9 +47,9 @@ export function useCampaignResults(id: string, enabled: boolean) {
     queryKey: queryKeys.campaignResults(id),
     queryFn: () =>
       backendJson<CampaignResults>(
-        "/campaigns/{id}/results",
+        BACKEND_PATHS.campaignResults,
         { locale },
-        campaignPath(id, "results"),
+        { id },
       ),
     enabled,
     staleTime: 0,
@@ -67,9 +64,9 @@ export function useCampaignResults(id: string, enabled: boolean) {
   async function refresh() {
     const before = query.data?.computedAt ?? null;
     await backendVoid(
-      "/campaigns/{id}/results/refresh",
+      BACKEND_PATHS.campaignResultsRefresh,
       { method: "POST", locale },
-      campaignPath(id, "results/refresh"),
+      { id },
     );
     setWaiting({ before });
     setTimeout(() => setWaiting(null), LIMITS.resultsRefreshMaxMs);
@@ -92,13 +89,13 @@ export function useCampaignSending(id: string) {
 
   async function start(idempotencyKey: string): Promise<Campaign> {
     const started = await backendJson<Campaign>(
-      "/campaigns/{id}/start",
+      BACKEND_PATHS.campaignStart,
       {
         method: "POST",
         locale,
         headers: { [HEADERS.idempotencyKey]: idempotencyKey },
       },
-      campaignPath(id, "start"),
+      { id },
     );
     queryClient.setQueryData(queryKeys.campaign(id), started);
     await queryClient.invalidateQueries({
@@ -109,9 +106,9 @@ export function useCampaignSending(id: string) {
 
   function sendTest(): Promise<void> {
     return backendVoid(
-      "/campaigns/{id}/test-send",
+      BACKEND_PATHS.campaignTestSend,
       { method: "POST", locale },
-      campaignPath(id, "test-send"),
+      { id },
     );
   }
 

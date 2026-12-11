@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { LIMITS } from "@/constants/limits";
 import { PALETTE_GROUPS } from "@/constants/palette-groups";
 import { PERMISSIONS } from "@/constants/permissions";
-import { dealRecordRoute, ROUTES } from "@/constants/routes";
+import { BACKEND_PATHS, dealRecordRoute, ROUTES } from "@/constants/routes";
 import { DealQuickCreateDialog } from "@/features/deals/components/deal-quick-create-dialog";
 import type { DealPage } from "@/features/deals/types";
 import { useCan } from "@/features/session/components/can";
@@ -97,7 +97,7 @@ export function DealShellRegistration() {
         });
 
         try {
-          const res = await backendJson<DealPage>("/deals", {
+          const res = await backendJson<DealPage>(BACKEND_PATHS.deals, {
             method: "GET",
             query: { q: trimmed, limit: 5 },
             locale,

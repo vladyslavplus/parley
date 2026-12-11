@@ -24,7 +24,7 @@ sequenceDiagram
     Dispatcher->>DB: insert update_id (a replay is a no-op), then handle in the same transaction
     Dispatcher->>DB: hash the code, look it up across tenants, check unused and unexpired
     Dispatcher->>DB: membership active, chat not linked, user not linked
-    Dispatcher->>DB: spend the code with a conditional update, insert the active link, outbox TelegramLinked
+    Dispatcher->>DB: spend the code with a conditional update, insert the active link
     Dispatcher->>Tg: reply after the commit, through the per-chat pacer
 
     Note over TgUser,DB: Commands after linking

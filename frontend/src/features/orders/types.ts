@@ -1,3 +1,4 @@
+import type { BACKEND_PATHS } from "@/constants/routes";
 import type { paths } from "@/lib/api/schema";
 import type { Schemas } from "@/lib/api/schemas";
 
@@ -9,7 +10,7 @@ export type OrderSort = (typeof ORDER_SORTS)[number];
 
 // Query parameters of `GET /orders` as the generated API contract defines them.
 export type OrdersQuery = NonNullable<
-  paths["/orders"]["get"]["parameters"]["query"]
+  paths[(typeof BACKEND_PATHS)["orders"]]["get"]["parameters"]["query"]
 >;
 
 export interface OrderFilters extends Omit<

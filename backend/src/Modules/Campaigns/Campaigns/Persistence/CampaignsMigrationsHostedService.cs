@@ -2,18 +2,18 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
-using Parley.Campaigns.Options;
+using Parley.SharedKernel.Configuration;
 
 namespace Parley.Campaigns.Persistence;
 
 /// <summary>
-/// Applies pending campaigns migrations at host start when <see cref="CampaignsStorageOptions.ApplyMigrationsOnStartup"/>
+/// Applies pending campaigns migrations at host start when <see cref="PlatformOptions.ApplyMigrationsOnStartup"/>
 /// is set and the host runs in the Development environment. Any other environment migrates through an explicit
 /// deployment step, so a production start never changes the schema.
 /// </summary>
 public sealed class CampaignsMigrationsHostedService(
     IServiceScopeFactory scopeFactory,
-    IOptions<CampaignsStorageOptions> options,
+    IOptions<PlatformOptions> options,
     IHostEnvironment environment) : IHostedService
 {
     public async Task StartAsync(CancellationToken cancellationToken)

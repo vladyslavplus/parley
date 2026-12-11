@@ -10,6 +10,7 @@ using Parley.Campaigns.Sending.Messages;
 using Parley.Campaigns.Sending.Unsubscribe;
 using Parley.Campaigns.Templates.Model;
 using Parley.Identity.Contracts.Users;
+using Parley.SharedKernel.Configuration;
 using Parley.SharedKernel.Results;
 using Parley.SharedKernel.Tenancy.Abstractions;
 
@@ -23,7 +24,8 @@ public sealed class SendTestEmailCommandHandler(
     CampaignMessageRenderer renderer,
     ICampaignMailSender mailSender,
     CampaignTestSendLimiter testSendLimiter,
-    IOptions<CampaignsSendOptions> options) : IRequestHandler<SendTestEmailCommand, Result>
+    IOptions<CampaignsSendOptions> options,
+    IOptions<PlatformOptions> platform) : IRequestHandler<SendTestEmailCommand, Result>
 {
     public async ValueTask<Result> Handle(SendTestEmailCommand command, CancellationToken cancellationToken)
     {
@@ -70,7 +72,7 @@ public sealed class SendTestEmailCommandHandler(
 
         // Sample values stand in for a recipient. The links carry the sample token, which no recipient is ever issued.
         var settings = options.Value;
-        var pageUrl = UnsubscribeLinks.BuildPage(settings.PublicWebBaseUrl, template.Locale, TemplateSampleData.UnsubscribeToken);
+        var pageUrl = UnsubscribeLinks.BuildPage(platform.Value.PublicWebBaseUrl, template.Locale, TemplateSampleData.UnsubscribeToken);
         var oneClickUrl = UnsubscribeLinks.BuildOneClick(settings.PublicApiBaseUrl, TemplateSampleData.UnsubscribeToken);
         var rendered = await renderer.RenderAsync(compiled.Value!, TemplateSampleData.WithUnsubscribeUrl(pageUrl), cancellationToken);
         if (!rendered.IsSuccess)

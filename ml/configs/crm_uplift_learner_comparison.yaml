@@ -1,26 +1,33 @@
-# S-learner against T-learner on the semi-synthetic crm_uplift fixture. Read by
-# parley_ml.uplift.compare_crm_demo. Validation rows only: the test split is never read here.
-# The decision rule below was written before any comparison output existed.
+# Choice of the served learner of the semi-synthetic crm_uplift product model. Read by parley_ml.uplift.compare_crm_demo.
+# Validation rows only: the test split of the product model is never read here.
+#
+# Rule, fixed on 2026-12-10, before the benchmark grid and the product training were run. Disclosure: a 2-repeat smoke run of
+# the benchmark code on the product cell had been looked at (it only timed the pipeline; both candidate metrics, pehe and
+# policy_value_top, pointed to the same learner there, so the choice between them was not informed by it):
+# the learner with the highest mean of the primary metric over the validation repeats is chosen. Ties go to the learner
+# listed first in the demo config. The primary metric is `policy_value_top`: the true incremental conversions per contact
+# when the top share by predicted uplift is treated. It is the quantity the served segments and campaign targeting act
+# on (a ranking used to pick whom to contact), it is higher-is-better like the rule needs, and it is one of the two
+# primary metrics of the benchmark (configs/crm_uplift_benchmark.yaml). PEHE rewards the accuracy of effect sizes and
+# is reported as a secondary metric; the product decision is made on the ranking value.
 
-# Fixture, booster settings and seed table come from the demo training config, so both learners see exactly the rows,
-# hyperparameters and seeds of the served model.
+# The learners compared are model.learners of this demo config. The scenario, booster settings and splits come from it,
+# so every learner sees exactly the rows and hyperparameters of the served model.
 demo_config: "configs/crm_uplift_demo.yaml"
 
-# Rows that score the learners. validation_model stops the boosters, so the comparison uses validation_selection,
-# which no booster has seen.
+# Rows that score the learners. validation_model stops the boosters, so the comparison scores validation_selection,
+# which no booster has seen. Every repeat re-splits the development customers (never the fixed test customers) with a new
+# split seed and draws a new simulated outcome; repeat 0 is the split of the served model.
 evaluation_split: "validation_selection"
+repeats: 10
+repeat_stride: 1000
 
-# Primary metric of the decision: share of the perfect tau gain among the top_share rows (top_share from the demo
-# config). Secondary metrics are reported but do not decide.
-primary_metric: "share_of_perfect_gain"
-secondary_metrics: ["auc_persuadable", "spearman_effect", "qini_coefficient"]
+primary_metric: "policy_value_top"
+secondary_metrics: ["pehe", "share_of_perfect_gain", "spearman_true_effect", "qini_expected"]
 
 decision:
-  # Paired difference S minus T over the seed table (seed 0 is the primary fixture). Two-sided t interval.
+  # Paired differences (other learner minus chosen) over the repeats, with a two-sided t interval.
   confidence: 0.95
-  # The S-learner is chosen when the upper bound of the interval of the mean difference is at least this value, that
-  # is, when the S-learner is not shown to be worse. Otherwise the T-learner is kept.
-  choose_s_when_upper_bound_at_least: 0.0
 
 output:
   results_md: "results/crm_uplift_learner_comparison.md"

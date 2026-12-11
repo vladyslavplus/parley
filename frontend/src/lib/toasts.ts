@@ -43,10 +43,6 @@ export function showWarningToast(
   return toast.warning(message, options);
 }
 
-export function dismissToast(id?: string | number): string | number {
-  return toast.dismiss(id);
-}
-
 export function showUndoToast({
   message,
   description,

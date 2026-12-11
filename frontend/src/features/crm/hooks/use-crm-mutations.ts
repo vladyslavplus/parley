@@ -10,6 +10,7 @@ import { describeError, toApiError, type ApiError } from "@/lib/errors";
 import type { Company, Contact, Tag } from "@/features/crm/types";
 import type { Schemas } from "@/lib/api/schemas";
 import { showErrorToast } from "@/lib/toasts";
+import { BACKEND_PATHS } from "@/constants/routes";
 
 export interface CreateContactInput {
   firstName: string;
@@ -87,7 +88,7 @@ export function useCrmMutations() {
       ownerUserId: data.ownerUserId ?? null,
       customFields: (data.customFields as Record<string, never>) ?? null,
     };
-    const created = await backendJson<Contact>("/contacts", {
+    const created = await backendJson<Contact>(BACKEND_PATHS.contacts, {
       method: "POST",
       body,
       locale,
@@ -114,13 +115,13 @@ export function useCrmMutations() {
         customFields: (data.customFields as Record<string, never>) ?? null,
       };
       const updated = await backendJson<Contact>(
-        "/contacts/{id}",
+        BACKEND_PATHS.contactById,
         {
           method: "PUT",
           body,
           locale,
         },
-        `/contacts/${encodeURIComponent(id)}`,
+        { id },
       );
       queryClient.setQueryData(queryKeys.contact(id), updated);
       await queryClient.invalidateQueries({
@@ -140,9 +141,9 @@ export function useCrmMutations() {
 
   async function deleteContact(id: string): Promise<void> {
     await backendVoid(
-      "/contacts/{id}",
+      BACKEND_PATHS.contactById,
       { method: "DELETE", locale },
-      `/contacts/${encodeURIComponent(id)}`,
+      { id },
     );
     await queryClient.invalidateQueries({ queryKey: queryKeys.contactLists() });
     await queryClient.invalidateQueries({ queryKey: queryKeys.contact(id) });
@@ -150,9 +151,9 @@ export function useCrmMutations() {
 
   async function restoreContact(id: string): Promise<Contact> {
     const restored = await backendJson<Contact>(
-      "/contacts/{id}/restore",
+      BACKEND_PATHS.contactRestore,
       { method: "POST", locale },
-      `/contacts/${encodeURIComponent(id)}/restore`,
+      { id },
     );
     queryClient.setQueryData(queryKeys.contact(id), restored);
     await queryClient.invalidateQueries({ queryKey: queryKeys.contactLists() });
@@ -163,7 +164,7 @@ export function useCrmMutations() {
     ids: string[],
     ownerUserId: string,
   ): Promise<void> {
-    await backendVoid("/contacts/bulk-owner", {
+    await backendVoid(BACKEND_PATHS.contactsBulkOwner, {
       method: "POST",
       body: { ids, ownerUserId },
       locale,
@@ -173,7 +174,7 @@ export function useCrmMutations() {
   }
 
   async function bulkDeleteContacts(ids: string[]): Promise<void> {
-    await backendVoid("/contacts/bulk-delete", {
+    await backendVoid(BACKEND_PATHS.contactsBulkDelete, {
       method: "POST",
       body: { ids },
       locale,
@@ -187,13 +188,13 @@ export function useCrmMutations() {
     tagIds: string[],
   ): Promise<Contact> {
     const updated = await backendJson<Contact>(
-      "/contacts/{id}/tags",
+      BACKEND_PATHS.contactTags,
       {
         method: "POST",
         body: { tagIds },
         locale,
       },
-      `/contacts/${encodeURIComponent(id)}/tags`,
+      { id },
     );
     queryClient.setQueryData(queryKeys.contact(id), updated);
     await queryClient.invalidateQueries({ queryKey: queryKeys.contactLists() });
@@ -202,9 +203,9 @@ export function useCrmMutations() {
 
   async function detachContactTag(id: string, tagId: string): Promise<void> {
     await backendVoid(
-      "/contacts/{id}/tags/{tagId}",
+      BACKEND_PATHS.contactTag,
       { method: "DELETE", locale },
-      `/contacts/${encodeURIComponent(id)}/tags/${encodeURIComponent(tagId)}`,
+      { id, tagId },
     );
     await queryClient.invalidateQueries({ queryKey: queryKeys.contact(id) });
     await queryClient.invalidateQueries({ queryKey: queryKeys.contactLists() });
@@ -215,7 +216,7 @@ export function useCrmMutations() {
       name,
       colorIndex,
     };
-    const created = await backendJson<Tag>("/tags", {
+    const created = await backendJson<Tag>(BACKEND_PATHS.tags, {
       method: "POST",
       body,
       locale,
@@ -233,7 +234,7 @@ export function useCrmMutations() {
       ownerUserId: data.ownerUserId ?? null,
       customFields: (data.customFields as Record<string, never>) ?? null,
     };
-    const created = await backendJson<Company>("/companies", {
+    const created = await backendJson<Company>(BACKEND_PATHS.companies, {
       method: "POST",
       body,
       locale,
@@ -256,13 +257,13 @@ export function useCrmMutations() {
         customFields: (data.customFields as Record<string, never>) ?? null,
       };
       const updated = await backendJson<Company>(
-        "/companies/{id}",
+        BACKEND_PATHS.companyById,
         {
           method: "PUT",
           body,
           locale,
         },
-        `/companies/${encodeURIComponent(id)}`,
+        { id },
       );
       queryClient.setQueryData(queryKeys.company(id), updated);
       await queryClient.invalidateQueries({
@@ -282,9 +283,9 @@ export function useCrmMutations() {
 
   async function deleteCompany(id: string): Promise<void> {
     await backendVoid(
-      "/companies/{id}",
+      BACKEND_PATHS.companyById,
       { method: "DELETE", locale },
-      `/companies/${encodeURIComponent(id)}`,
+      { id },
     );
     await queryClient.invalidateQueries({ queryKey: queryKeys.companyLists() });
     await queryClient.invalidateQueries({ queryKey: queryKeys.company(id) });
@@ -292,9 +293,9 @@ export function useCrmMutations() {
 
   async function restoreCompany(id: string): Promise<Company> {
     const restored = await backendJson<Company>(
-      "/companies/{id}/restore",
+      BACKEND_PATHS.companyRestore,
       { method: "POST", locale },
-      `/companies/${encodeURIComponent(id)}/restore`,
+      { id },
     );
     queryClient.setQueryData(queryKeys.company(id), restored);
     await queryClient.invalidateQueries({ queryKey: queryKeys.companyLists() });
@@ -305,7 +306,7 @@ export function useCrmMutations() {
     ids: string[],
     ownerUserId: string,
   ): Promise<void> {
-    await backendVoid("/companies/bulk-owner", {
+    await backendVoid(BACKEND_PATHS.companiesBulkOwner, {
       method: "POST",
       body: { ids, ownerUserId },
       locale,
@@ -315,7 +316,7 @@ export function useCrmMutations() {
   }
 
   async function bulkDeleteCompanies(ids: string[]): Promise<void> {
-    await backendVoid("/companies/bulk-delete", {
+    await backendVoid(BACKEND_PATHS.companiesBulkDelete, {
       method: "POST",
       body: { ids },
       locale,

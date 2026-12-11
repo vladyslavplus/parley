@@ -20,12 +20,14 @@ import {
   resolveMlConflict,
   type MlConflictResolution,
 } from "@/features/insights/lib/ml-conflict";
+import { learnerKeyOf } from "@/features/insights/lib/scoring";
+import type { ScoringModel } from "@/features/insights/types";
 import { toApiError } from "@/lib/errors";
 import { showErrorToast, showSuccessToast } from "@/lib/toasts";
 import { cn } from "@/lib/utils";
 
-// Sentinel for "use the newest synced uplift model". Saved as `null`.
-const NEWEST = "__newest__";
+// Sentinel for "follow the service default model". Saved as `null`.
+const FOLLOW_DEFAULT = "__follow_default__";
 
 // The organization's machine learning switch and the uplift model it uses. Admins
 // only; the page checks the permission before this renders, and the server checks
@@ -33,6 +35,8 @@ const NEWEST = "__newest__";
 export function MlSettingsPanel() {
   const t = useTranslations("insights.ml");
   const tHints = useTranslations("hints");
+  const tLearners = useTranslations("insights.scoring.learners");
+  const tScoring = useTranslations("insights.scoring");
   const errorText = useErrorText();
   const query = useMlSettings(true);
   const models = useScoringModels(true);
@@ -61,7 +65,7 @@ export function MlSettingsPanel() {
   if (!server) return null;
 
   const uplift = (models.data ?? []).filter((model) => model.kind === "uplift");
-  const serverModel = server.activeUpliftVersion ?? NEWEST;
+  const serverModel = server.activeUpliftVersion ?? FOLLOW_DEFAULT;
   const current = choice ?? server.mlEnabled;
   const currentModel = modelChoice ?? serverModel;
   const currentVersion = version ?? server.version;
@@ -69,6 +73,21 @@ export function MlSettingsPanel() {
 
   function stateText(enabled: boolean) {
     return enabled ? t("state.on") : t("state.off");
+  }
+
+  // One option of the uplift model select: version, learner, the service default
+  // marker, then the state. Unavailable versions are listed but cannot be chosen.
+  function modelOptionLabel(model: ScoringModel) {
+    const learner = learnerKeyOf(model.learner);
+    return [
+      model.version,
+      learner ? tLearners(`${learner}.label`) : null,
+      model.isDefault ? tScoring("serviceDefault") : null,
+      model.isActive ? t("model.inUse") : null,
+      model.isAvailable ? null : t("model.unavailable"),
+    ]
+      .filter(Boolean)
+      .join(" · ");
   }
 
   async function onSave() {
@@ -82,7 +101,7 @@ export function MlSettingsPanel() {
           ? {}
           : {
               activeUpliftVersion:
-                currentModel === NEWEST ? null : currentModel,
+                currentModel === FOLLOW_DEFAULT ? null : currentModel,
             }),
       });
       setChoice(null);
@@ -183,12 +202,10 @@ export function MlSettingsPanel() {
           onValueChange={setModelChoice}
           className="max-w-md"
           options={[
-            { value: NEWEST, label: t("model.newest") },
+            { value: FOLLOW_DEFAULT, label: t("model.followServiceDefault") },
             ...uplift.map((model) => ({
               value: model.version,
-              label: `${model.version}${model.isActive ? ` · ${t("model.inUse")}` : ""}${
-                model.isAvailable ? "" : ` · ${t("model.unavailable")}`
-              }`,
+              label: modelOptionLabel(model),
               // An unavailable version stays visible as history but cannot be
               // chosen; the server refuses it too.
               disabled: !model.isAvailable,

@@ -40,6 +40,7 @@ import type {
 import { backendJson } from "@/lib/api/bff-client";
 import { describeError, toApiError } from "@/lib/errors";
 import { showErrorToast } from "@/lib/toasts";
+import { BACKEND_PATHS } from "@/constants/routes";
 
 interface Props {
   board: PipelineBoard;
@@ -85,7 +86,7 @@ export function DealsKanbanBoard({ board, filters, currency }: Props) {
       lostReason,
     }: MoveArgs & { snapshot: MoveSnapshot }) => {
       return backendJson<Deal>(
-        "/deals/{id}/move",
+        BACKEND_PATHS.dealMove,
         {
           method: "POST",
           locale,
@@ -96,7 +97,7 @@ export function DealsKanbanBoard({ board, filters, currency }: Props) {
             lostReason: lostReason ?? null,
           },
         },
-        `/deals/${encodeURIComponent(deal.id)}/move`,
+        { id: deal.id },
       );
     },
     onError: (err, { snapshot }) => {

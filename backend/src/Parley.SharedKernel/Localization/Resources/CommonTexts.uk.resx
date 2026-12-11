@@ -18,9 +18,6 @@
   <data name="common.concurrency.conflict" xml:space="preserve">
     <value>Запис змінено іншим користувачем. Оновіть і спробуйте знову.</value>
   </data>
-  <data name="common.request.not_found" xml:space="preserve">
-    <value>Запитуваний запис не знайдено.</value>
-  </data>
   <data name="common.internal.unexpected" xml:space="preserve">
     <value>Сталася неочікувана помилка.</value>
   </data>
@@ -449,6 +446,9 @@
   </data>
   <data name="insights.scoring.run_not_found" xml:space="preserve">
     <value>Запуск оцінки не знайдено.</value>
+  </data>
+  <data name="insights.scoring.evaluation_not_found" xml:space="preserve">
+    <value>Для цієї моделі немає звіту про оцінку.</value>
   </data>
   <data name="insights.scoring.service_unavailable" xml:space="preserve">
     <value>Сервіс оцінки зараз недоступний. Оцінки не змінено; спробуйте пізніше.</value>

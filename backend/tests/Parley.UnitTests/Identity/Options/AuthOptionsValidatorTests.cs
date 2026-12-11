@@ -38,7 +38,7 @@ public sealed class AuthOptionsValidatorTests
     public void SecretKey_IsAccepted()
     {
         var validator = new AuthOptionsValidator();
-        var options = new AuthOptions { SigningKey = ProductionKey, PublicBaseUrl = "https://app.parley.test" };
+        var options = new AuthOptions { SigningKey = ProductionKey };
 
         var result = validator.Validate(null, options);
 

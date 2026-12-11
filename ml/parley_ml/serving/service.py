@@ -1,4 +1,6 @@
-"""FastAPI scoring service: ``/health``, ``/models``, ``/score/uplift`` and ``/score/clv``. Contract: ``ml/contracts``.
+"""FastAPI scoring service: ``/health``, ``/models``, ``/models/{version}/evaluation``, ``/score/uplift``, ``/score/clv``.
+
+Contract: ``ml/contracts``.
 
 Auth runs in middleware, before the body is read, so an unauthorized caller gets 401 whatever the body holds. Logs
 carry request ids, endpoint names, counts and model versions only: never feature values, subject ids or the key.
@@ -20,13 +22,14 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from pydantic import ValidationError
 
-from parley_ml.serving.artifacts import ClvPayload, ModelInfo, Registry, UpliftPayload, load_registry
+from parley_ml.serving.artifacts import KINDS, ClvPayload, ModelInfo, Registry, UpliftPayload, load_registry
 from parley_ml.serving.clv import validate_items
 from parley_ml.serving.scoring import clv_values, feature_matrix, predict_uplift, segment_of
 from parley_ml.serving.schemas import (
     CODE_AUTH_INVALID_KEY,
     CODE_BATCH_TOO_LARGE,
     CODE_DUPLICATE_SUBJECT,
+    CODE_EVALUATION_NOT_FOUND,
     CODE_INTERNAL,
     CODE_INVALID_FEATURES,
     CODE_INVALID_SUBJECT,
@@ -41,6 +44,7 @@ from parley_ml.serving.schemas import (
     ErrorBody,
     HealthResponse,
     ModelEntry,
+    ModelEvaluation,
     ModelsResponse,
     Rejection,
     UpliftFeatures,
@@ -57,6 +61,7 @@ KEY_HEADER: Final = "X-Parley-Ml-Key"
 REQUEST_ID_HEADER: Final = "X-Request-Id"
 MAX_REQUEST_ID_CHARS: Final = 64
 PROTECTED_PATHS: Final[tuple[str, ...]] = ("/models", "/score/uplift", "/score/clv")
+PROTECTED_PREFIXES: Final[tuple[str, ...]] = ("/models/",)
 
 
 class ServiceError(Exception):
@@ -92,7 +97,7 @@ def _key_matches(provided: str | None, expected: str) -> bool:
 
 
 def _is_protected(path: str) -> bool:
-    return path in PROTECTED_PATHS
+    return path in PROTECTED_PATHS or path.startswith(PROTECTED_PREFIXES)
 
 
 def _registry(request: Request) -> Registry:
@@ -130,7 +135,7 @@ def _resolve_model(
     return model
 
 
-def _model_entry(model: ModelInfo) -> ModelEntry:
+def _model_entry(model: ModelInfo, is_default: bool) -> ModelEntry:
     return ModelEntry(
         model_name=model.model_name,
         version=model.version,
@@ -142,6 +147,8 @@ def _model_entry(model: ModelInfo) -> ModelEntry:
         segment_rules=(
             UpliftSegmentRules.model_validate(model.segment_rules) if model.segment_rules is not None else None
         ),
+        learner=model.learner,
+        is_default=is_default,
         status="available" if model.available else "unavailable",
         error_code=model.error_code,
     )
@@ -272,7 +279,7 @@ def _score_clv(model: ModelInfo, raw_items: list[Any], horizon_days: int) -> tup
 @asynccontextmanager
 async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings: ServiceSettings = app.state.settings
-    app.state.registry = load_registry(settings.artifacts_dir)
+    app.state.registry = load_registry(settings.artifacts_dir, settings.config.default_learners)
     registry: Registry = app.state.registry
     LOGGER.info("models loaded=%d listed=%d", registry.loaded_count(), len(registry.models))
     yield
@@ -334,7 +341,20 @@ def create_app(settings: ServiceSettings) -> FastAPI:
 
     @app.get("/models", response_model=ModelsResponse)
     def models(request: Request) -> ModelsResponse:
-        return ModelsResponse(models=[_model_entry(m) for m in _registry(request).models])
+        registry = _registry(request)
+        defaults = {kind: registry.default(kind) for kind in KINDS}
+        return ModelsResponse(
+            models=[_model_entry(m, is_default=m is defaults.get(m.kind)) for m in registry.models]
+        )
+
+    @app.get("/models/{version}/evaluation", response_model=ModelEvaluation)
+    def model_evaluation(version: str, request: Request) -> ModelEvaluation:
+        model = _registry(request).find(version)
+        if model is None or not model.available:
+            raise ServiceError(404, CODE_UNKNOWN_VERSION, f"model version {version!r} is not available")
+        if model.evaluation is None:
+            raise ServiceError(404, CODE_EVALUATION_NOT_FOUND, f"model version {version!r} has no evaluation")
+        return model.evaluation
 
     @app.post("/score/uplift", response_model=UpliftScoreResponse)
     def score_uplift(body: UpliftScoreRequest, request: Request) -> UpliftScoreResponse:

@@ -1,41 +1,36 @@
 "use client";
 
-import {
-  ArrowLeft,
-  Calendar,
-  ExternalLink,
-  Globe,
-  MapPin,
-  RefreshCw,
-  Trash2,
-  User,
-} from "lucide-react";
-import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { ExternalLink, Globe, MapPin } from "lucide-react";
+import { useTranslations } from "next-intl";
 
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Button } from "@/components/ui/button";
 import { InlineEdit } from "@/components/ui/inline-edit";
 import { Skeleton } from "@/components/ui/skeleton";
-import { APP_NAME } from "@/constants/app";
 import { PERMISSIONS } from "@/constants/permissions";
 import { contactRecordRoute, ROUTES } from "@/constants/routes";
-import { CrmCustomFieldsRender } from "@/features/crm/components/crm-custom-fields-render";
-import { DealsPlaceholder } from "@/features/crm/components/crm-placeholders";
-import { OwnerPicker } from "@/features/crm/components/owner-picker";
+import {
+  CrmRecordBackLink,
+  CrmRecordCreatedAt,
+  CrmRecordCustomFieldsPanel,
+  CrmRecordDeleteButton,
+  CrmRecordDeleteDialog,
+  CrmRecordInfoField,
+  CrmRecordLoadState,
+  CrmRecordOwnerField,
+} from "@/features/crm/components/crm-record-view";
 import { RecordTabs } from "@/features/crm/components/record-tabs";
 import { useCompany } from "@/features/crm/hooks/use-company";
 import { useContacts } from "@/features/crm/hooks/use-contacts";
-import { useRecordTab } from "@/features/crm/hooks/use-record-tab";
+import { useCrmDocumentTitle } from "@/features/crm/hooks/use-crm-document-title";
 import { useCrmMutations } from "@/features/crm/hooks/use-crm-mutations";
+import { useCrmRecordDelete } from "@/features/crm/hooks/use-crm-record-delete";
 import { useCustomFields } from "@/features/crm/hooks/use-custom-fields";
-import { useSoftDeleteWithUndo } from "@/features/crm/hooks/use-soft-delete-with-undo";
+import { useRecordTab } from "@/features/crm/hooks/use-record-tab";
+import { nextCustomFieldValues } from "@/features/crm/lib/next-custom-field-values";
+import { RecordDealsPanel } from "@/features/deals/components/record-deals-panel";
 import { TasksPanel } from "@/features/tasks/components/tasks-panel";
 import { ActivityTimeline } from "@/features/timeline/components/activity-timeline";
-import { Can, useCan } from "@/features/session/components/can";
-import { Link, useRouter } from "@/i18n/navigation";
-import { toApiError } from "@/lib/errors";
-import { formatDate } from "@/lib/formatters";
+import { useCan } from "@/features/session/components/can";
+import { Link } from "@/i18n/navigation";
 import { showSuccessToast } from "@/lib/toasts";
 
 const TAB_KEYS = [
@@ -117,22 +112,13 @@ function CompanyContactsTable({ companyId }: { companyId: string }) {
 export function CompanyRecordView({ id }: { id: string }) {
   const t = useTranslations("crm.companies");
   const tCrm = useTranslations("crm");
-  const locale = useLocale();
-  const router = useRouter();
 
   const canWrite = useCan(PERMISSIONS.companiesWrite);
 
   const [activeTab, setActiveTab] = useRecordTab(TAB_KEYS, "overview");
-  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
 
   const companyQuery = useCompany(id);
   const customFieldsQuery = useCustomFields("company");
-
-  useEffect(() => {
-    if (companyQuery.data?.name) {
-      document.title = `${companyQuery.data.name} · ${APP_NAME}`;
-    }
-  }, [companyQuery.data?.name]);
 
   const {
     updateCompany,
@@ -141,75 +127,28 @@ export function CompanyRecordView({ id }: { id: string }) {
     bulkAssignCompanyOwner,
   } = useCrmMutations();
 
-  const { handleDelete } = useSoftDeleteWithUndo({
+  useCrmDocumentTitle(companyQuery.data?.name);
+
+  const { confirmOpen, setConfirmOpen, handleDelete } = useCrmRecordDelete({
+    namespace: "crm.companies",
     deleteEntity: () => deleteCompany(id),
     restoreEntity: () => restoreCompany(id),
-    deletedMessage: t("record.deleted"),
-    onDeleted: () => {
-      setDeleteConfirmOpen(false);
-      router.push(ROUTES.companies);
-    },
-    onRestored: () => {
-      router.push(`${ROUTES.companies}/${id}`);
-    },
+    listRoute: ROUTES.companies,
+    recordRoute: `${ROUTES.companies}/${id}`,
   });
 
-  if (companyQuery.isPending) {
+  if (companyQuery.isPending || companyQuery.isError || !companyQuery.data) {
     return (
-      <div className="space-y-6">
-        <Skeleton className="h-8 w-40" />
-        <div className="rounded-[var(--radius-card)] border border-border bg-card p-6 space-y-4">
-          <Skeleton className="h-7 w-64" />
-          <Skeleton className="h-4 w-48" />
-          <div className="grid grid-cols-2 gap-4 pt-4">
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-full" />
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (companyQuery.isError || !companyQuery.data) {
-    const apiError = companyQuery.error ? toApiError(companyQuery.error) : null;
-    const is404 = apiError?.status === 404;
-
-    return (
-      <div className="space-y-4">
-        <Link
-          href={ROUTES.companies}
-          className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          <span>{t("record.back")}</span>
-        </Link>
-        <div className="rounded-[var(--radius-card)] border border-border bg-card p-8 text-center space-y-3">
-          <p className="text-sm text-muted-foreground">
-            {is404 ? tCrm("record.notFound") : tCrm("record.loadError")}
-          </p>
-          {!is404 && (
-            <Button
-              variant="secondary"
-              onClick={() => companyQuery.refetch()}
-              className="gap-1.5 text-xs px-3"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              <span>{tCrm("record.retry")}</span>
-            </Button>
-          )}
-        </div>
-      </div>
+      <CrmRecordLoadState
+        query={companyQuery}
+        backHref={ROUTES.companies}
+        backLabel={t("record.back")}
+      />
     );
   }
 
   const company = companyQuery.data;
   const customFieldDefs = customFieldsQuery.data ?? [];
-  const ownerLabel =
-    company.ownerDisplayName ??
-    company.ownerEmail ??
-    (company.ownerUserId
-      ? t("record.fields.assigned")
-      : t("record.fields.unassigned"));
 
   async function handleFieldSave(
     field: "name" | "domain" | "country" | "industry",
@@ -226,22 +165,18 @@ export function CompanyRecordView({ id }: { id: string }) {
   }
 
   async function handleCustomFieldSave(key: string, value: unknown) {
-    // Archived keys are rejected by the API, so submit active definitions only
-    const activeDefs = customFieldDefs.filter((d) => !d.archivedAt);
-    const current = (company.customFields as Record<string, unknown>) ?? {};
-    const nextCustomFields: Record<string, unknown> = {};
-    for (const d of activeDefs) {
-      nextCustomFields[d.key] =
-        d.key === key ? value : (current[d.key] ?? null);
-    }
-
     await updateCompany(company.id, {
       version: company.version,
       name: company.name,
       domain: company.domain,
       country: company.country,
       industry: company.industry,
-      customFields: nextCustomFields,
+      customFields: nextCustomFieldValues(
+        customFieldDefs,
+        company.customFields as Record<string, unknown>,
+        key,
+        value,
+      ),
     });
     showSuccessToast(tCrm("customFields.updated"));
   }
@@ -257,17 +192,13 @@ export function CompanyRecordView({ id }: { id: string }) {
       key: "overview" as const,
       label: t("record.sections.overview"),
       content: (
-        <div className="space-y-4">
-          <h3 className="text-sm font-semibold text-foreground">
-            {t("record.sections.customFields")}
-          </h3>
-          <CrmCustomFieldsRender
-            definitions={customFieldDefs}
-            values={company.customFields as Record<string, unknown>}
-            onSave={handleCustomFieldSave}
-            disabled={!canWrite}
-          />
-        </div>
+        <CrmRecordCustomFieldsPanel
+          namespace="crm.companies"
+          definitions={customFieldDefs}
+          values={company.customFields as Record<string, unknown>}
+          onSave={handleCustomFieldSave}
+          disabled={!canWrite}
+        />
       ),
     },
     {
@@ -290,7 +221,11 @@ export function CompanyRecordView({ id }: { id: string }) {
     {
       key: "deals" as const,
       label: t("record.sections.deals"),
-      content: <DealsPlaceholder />,
+      content: (
+        <RecordDealsPanel
+          subject={{ kind: "company", id, name: company.name }}
+        />
+      ),
     },
     {
       key: "contacts" as const,
@@ -301,15 +236,8 @@ export function CompanyRecordView({ id }: { id: string }) {
 
   return (
     <div className="space-y-6">
-      {/* Back button */}
       <div>
-        <Link
-          href={ROUTES.companies}
-          className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          <span>{t("record.back")}</span>
-        </Link>
+        <CrmRecordBackLink href={ROUTES.companies} label={t("record.back")} />
       </div>
 
       {/* Main Header Card */}
@@ -338,26 +266,16 @@ export function CompanyRecordView({ id }: { id: string }) {
             </div>
           </div>
 
-          <Can permission={PERMISSIONS.companiesDelete}>
-            <Button
-              variant="secondary"
-              onClick={() => setDeleteConfirmOpen(true)}
-              className="gap-1.5 text-xs px-3 text-destructive hover:bg-destructive/10 self-start sm:self-auto"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              <span>{t("record.delete")}</span>
-            </Button>
-          </Can>
+          <CrmRecordDeleteButton
+            permission={PERMISSIONS.companiesDelete}
+            label={t("record.delete")}
+            onClick={() => setConfirmOpen(true)}
+          />
         </div>
 
         {/* Info Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 pt-3 border-t border-border/60">
-          {/* Domain */}
-          <div className="space-y-1">
-            <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-              <Globe className="h-3.5 w-3.5" />
-              <span>{t("record.fields.domain")}</span>
-            </span>
+          <CrmRecordInfoField icon={Globe} label={t("record.fields.domain")}>
             <div className="flex items-center gap-2">
               <InlineEdit
                 disabled={!canWrite}
@@ -378,14 +296,9 @@ export function CompanyRecordView({ id }: { id: string }) {
                 </a>
               )}
             </div>
-          </div>
+          </CrmRecordInfoField>
 
-          {/* Country */}
-          <div className="space-y-1">
-            <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-              <MapPin className="h-3.5 w-3.5" />
-              <span>{t("record.fields.country")}</span>
-            </span>
+          <CrmRecordInfoField icon={MapPin} label={t("record.fields.country")}>
             <InlineEdit
               disabled={!canWrite}
               value={company.country ?? ""}
@@ -395,41 +308,23 @@ export function CompanyRecordView({ id }: { id: string }) {
               placeholder={t("record.fields.country")}
               ariaLabel={t("record.fields.country")}
             />
-          </div>
+          </CrmRecordInfoField>
 
-          {/* Owner */}
-          <div className="space-y-1">
-            <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-              <User className="h-3.5 w-3.5" />
-              <span>{t("record.fields.owner")}</span>
-            </span>
-            <div className="pt-0.5">
-              <OwnerPicker
-                variant="inline"
-                allowClear={false}
-                disabled={!canWrite}
-                value={company.ownerUserId}
-                valueDisplayName={ownerLabel}
-                valueEmail={company.ownerEmail}
-                placeholder={t("record.fields.unassigned")}
-                onChange={async (newOwnerId) => {
-                  if (!newOwnerId) return;
-                  await bulkAssignCompanyOwner([company.id], newOwnerId);
-                  showSuccessToast(tCrm("customFields.updated"));
-                }}
-              />
-            </div>
-          </div>
+          <CrmRecordOwnerField
+            namespace="crm.companies"
+            ownerUserId={company.ownerUserId}
+            ownerDisplayName={company.ownerDisplayName}
+            ownerEmail={company.ownerEmail}
+            disabled={!canWrite}
+            onAssign={(ownerId) =>
+              bulkAssignCompanyOwner([company.id], ownerId)
+            }
+          />
         </div>
 
         {/* Created date */}
-        <div className="pt-2 border-t border-border/40 text-xs text-muted-foreground flex items-center gap-1.5">
-          <Calendar className="h-3.5 w-3.5" />
-          <span>
-            {tCrm("record.createdWithDate", {
-              date: formatDate(company.createdAt, locale),
-            })}
-          </span>
+        <div className="pt-2 border-t border-border/40 text-xs text-muted-foreground">
+          <CrmRecordCreatedAt createdAt={company.createdAt} />
         </div>
       </div>
 
@@ -440,15 +335,11 @@ export function CompanyRecordView({ id }: { id: string }) {
         onTabChange={(key: TabKey) => void setActiveTab(key)}
       />
 
-      {/* Delete confirmation dialog */}
-      <ConfirmDialog
-        open={deleteConfirmOpen}
-        onOpenChange={setDeleteConfirmOpen}
-        title={t("record.deleteConfirm")}
-        description={t("record.deleteConfirmDescription")}
-        confirmLabel={t("record.delete")}
+      <CrmRecordDeleteDialog
+        namespace="crm.companies"
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
         onConfirm={handleDelete}
-        destructive
       />
     </div>
   );

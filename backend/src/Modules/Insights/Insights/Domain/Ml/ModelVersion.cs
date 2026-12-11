@@ -25,6 +25,15 @@ public sealed class ModelVersion
     /// </summary>
     public string? SegmentRules { get; set; }
 
+    /// <summary>The uplift learner of the model as the service reported it (for example s_learner); null for other kinds.</summary>
+    public string? Learner { get; set; }
+
+    /// <summary>
+    /// True when the last successful sync reported the version as the service default of its kind. The sync clears the flag on
+    /// every other row, so at most one version per kind carries it.
+    /// </summary>
+    public bool IsServiceDefault { get; set; }
+
     /// <summary>When the last successful sync saw this version. Rows older than that are history only.</summary>
     public DateTime SyncedAt { get; set; }
 

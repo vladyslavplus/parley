@@ -14,6 +14,10 @@ public sealed class InsightsScoringOptions
     /// <summary>Largest clv horizon the scoring contract accepts, in days.</summary>
     public const int MaximumHorizonDays = 3650;
 
+    public const int MinimumEvaluationCacheSeconds = 1;
+
+    public const int MaximumEvaluationCacheSeconds = 3600;
+
     private const string DefaultQueueName = "default";
 
     /// <summary>Base address of the scoring service, for example <c>http://127.0.0.1:8090/</c>. Absolute http or https.</summary>
@@ -42,6 +46,9 @@ public sealed class InsightsScoringOptions
     /// Set it above the longest healthy run. Environment variable: <c>Insights__Scoring__RunStaleAfter</c>.
     /// </summary>
     public TimeSpan RunStaleAfter { get; set; } = TimeSpan.FromHours(6);
+
+    /// <summary>How long a model evaluation read from the service is cached per version, in seconds.</summary>
+    public int EvaluationCacheSeconds { get; set; } = 300;
 
     /// <summary>Hangfire queue the scoring jobs are enqueued on. Must be a queue a server listens on.</summary>
     public string QueueName { get; set; } = DefaultQueueName;

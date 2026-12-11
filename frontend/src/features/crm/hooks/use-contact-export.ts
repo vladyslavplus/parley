@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
 import { LIMITS } from "@/constants/limits";
-import { contactExportDownloadRoute } from "@/constants/routes";
+import { BACKEND_PATHS, contactExportDownloadRoute } from "@/constants/routes";
 import { HEADERS } from "@/constants/session";
 import { backendJson } from "@/lib/api/bff-client";
 import { describeError, toApiError } from "@/lib/errors";
@@ -61,12 +61,12 @@ export function useContactExport() {
 
     try {
       const view = await backendJson<Schemas["ContactExportView"]>(
-        "/contacts/exports/{id}",
+        BACKEND_PATHS.contactExportById,
         {
           method: "GET",
           locale,
         },
-        `/contacts/exports/${encodeURIComponent(id)}`,
+        { id },
       );
 
       if (gen !== generationRef.current) return;
@@ -163,7 +163,7 @@ export function useContactExport() {
       };
 
       const view = await backendJson<Schemas["ContactExportView"]>(
-        "/contacts/exports",
+        BACKEND_PATHS.contactExports,
         {
           method: "POST",
           body,

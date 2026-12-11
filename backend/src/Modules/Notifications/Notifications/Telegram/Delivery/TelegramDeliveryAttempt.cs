@@ -8,6 +8,7 @@ using Parley.Notifications.Options;
 using Parley.Notifications.Persistence;
 using Parley.Notifications.Telegram.Bot;
 using Parley.Notifications.Telegram.Link;
+using Parley.SharedKernel.Configuration;
 using Parley.SharedKernel.Tenancy.Abstractions;
 
 namespace Parley.Notifications.Telegram.Delivery;
@@ -30,7 +31,7 @@ public sealed class TelegramDeliveryAttempt(
     TelegramSendPacer pacer,
     TelegramChatUnlinker chatUnlinker,
     IOptions<TelegramOptions> telegramOptions,
-    IOptions<NotificationsOptions> notificationsOptions,
+    IOptions<PlatformOptions> platformOptions,
     TimeProvider timeProvider,
     ILogger<TelegramDeliveryAttempt> logger)
 {
@@ -83,7 +84,7 @@ public sealed class TelegramDeliveryAttempt(
                 notification.Type,
                 link.Locale,
                 notification.LinkRoute,
-                notificationsOptions.Value.PublicWebBaseUrl);
+                platformOptions.Value.PublicWebBaseUrl);
 
             var (outcome, retryAfter) = await SendAsync(claimed.ChatId, text, cancellationToken);
             await RecordAsync(delivery, outcome, retryAfter, claimed.ChatId, cancellationToken);

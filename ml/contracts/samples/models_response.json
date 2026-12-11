@@ -3,7 +3,9 @@
     {
       "error_code": null,
       "feature_schema_version": 1,
+      "is_default": true,
       "kind": "clv",
+      "learner": null,
       "metrics": {
         "status": "stub, not evaluated"
       },
@@ -17,7 +19,9 @@
     {
       "error_code": null,
       "feature_schema_version": 1,
+      "is_default": true,
       "kind": "uplift",
+      "learner": "s_learner",
       "metrics": {
         "status": "stub, not evaluated"
       },

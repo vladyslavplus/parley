@@ -9,6 +9,7 @@ import { backendJson, backendVoid } from "@/lib/api/bff-client";
 import type { Schemas } from "@/lib/api/schemas";
 import { describeError, toApiError } from "@/lib/errors";
 import { showErrorToast } from "@/lib/toasts";
+import { BACKEND_PATHS } from "@/constants/routes";
 
 export function useNoteMutations() {
   const queryClient = useQueryClient();
@@ -20,7 +21,7 @@ export function useNoteMutations() {
     subject: SubjectRef,
   ): Promise<Note> {
     try {
-      const created = await backendJson<Note>("/notes", {
+      const created = await backendJson<Note>(BACKEND_PATHS.notes, {
         method: "POST",
         body,
         locale,
@@ -52,13 +53,13 @@ export function useNoteMutations() {
   ): Promise<Note> {
     try {
       const updated = await backendJson<Note>(
-        "/notes/{id}",
+        BACKEND_PATHS.noteById,
         {
           method: "PUT",
           body,
           locale,
         },
-        `/notes/${encodeURIComponent(id)}`,
+        { id },
       );
 
       await Promise.all([
@@ -84,12 +85,12 @@ export function useNoteMutations() {
   async function deleteNote(id: string, subject: SubjectRef): Promise<void> {
     try {
       await backendVoid(
-        "/notes/{id}",
+        BACKEND_PATHS.noteById,
         {
           method: "DELETE",
           locale,
         },
-        `/notes/${encodeURIComponent(id)}`,
+        { id },
       );
 
       await Promise.all([

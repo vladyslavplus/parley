@@ -13,6 +13,7 @@ using Parley.Insights.Features.Priority.Segments;
 using Parley.Insights.Features.Priority.Shared;
 using Parley.Insights.Features.Rfm.Segments;
 using Parley.Insights.Features.Scores.Read;
+using Parley.Insights.Features.Scoring.Evaluation;
 using Parley.Insights.Features.Scoring.Models;
 using Parley.Insights.Features.Scoring.Read;
 using Parley.Insights.Features.Scoring.Shared;
@@ -25,7 +26,8 @@ namespace Parley.Api.Controllers.Insights;
 
 /// <summary>
 /// Insights: the priority list, the RFM segments, the ML switch, the scoring runs, the model registry and the scores of a
-/// contact. The scoring service is never called from a request: a run is queued here and scored by its job.
+/// contact. Scoring never runs in a request: a run is queued here and scored by its job. Only the model evaluation read goes to
+/// the scoring service from a request, and its answer is cached.
 /// </summary>
 public sealed class InsightsController(IMediator mediator, ErrorTextLocalizer errorTexts) : ApiControllerBase(errorTexts)
 {
@@ -170,6 +172,18 @@ public sealed class InsightsController(IMediator mediator, ErrorTextLocalizer er
     public async Task<IActionResult> Models(CancellationToken cancellationToken)
     {
         var result = await mediator.Send(new ListScoringModelsQuery(), cancellationToken);
+        return FromResult(result, Ok);
+    }
+
+    [HttpGet(InsightsRoutes.ModelEvaluation)]
+    [RequiresPermission(Permissions.InsightsMlView)]
+    [ProducesResponseType<ModelEvaluationView>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError)]
+    public async Task<IActionResult> ModelEvaluation([FromRoute] string version, CancellationToken cancellationToken)
+    {
+        var result = await mediator.Send(new GetModelEvaluationQuery(version), cancellationToken);
         return FromResult(result, Ok);
     }
 

@@ -37,6 +37,8 @@ public sealed class ListScoringModelsQueryHandler(InsightsDbContext dbContext)
                 model.SyncedAt,
                 JsonDocument.Parse(model.Metrics).RootElement.Clone(),
                 model.SegmentRules is null ? null : JsonDocument.Parse(model.SegmentRules).RootElement.Clone(),
+                model.Learner,
+                model.IsServiceDefault,
                 model.IsAvailable,
                 model.IsAvailable && IsActive(model, effective)))
             .ToList();

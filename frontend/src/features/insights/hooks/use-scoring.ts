@@ -4,7 +4,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocale } from "next-intl";
 
 import { queryKeys } from "@/constants/query-keys";
-import { insightsJson } from "@/features/insights/lib/insights-api";
 import {
   newestModelOf,
   scoringRunPollInterval,
@@ -15,6 +14,8 @@ import type {
   ScoringModel,
   ScoringRun,
 } from "@/features/insights/types";
+import { BACKEND_PATHS } from "@/constants/routes";
+import { backendJson } from "@/lib/api/bff-client";
 
 // Contact scores for the record panel. Values come back only for viewers with
 // `insights.ml.view`; the panel handles that.
@@ -23,11 +24,12 @@ export function useContactScores(contactId: string, enabled: boolean) {
   return useQuery({
     queryKey: queryKeys.contactScores(contactId),
     queryFn: () =>
-      insightsJson<ContactScores>(
-        `/contacts/${encodeURIComponent(contactId)}/scores`,
+      backendJson<ContactScores>(
+        BACKEND_PATHS.contactScores,
         {
           locale,
         },
+        { contactId },
       ),
     enabled,
   });
@@ -37,7 +39,8 @@ export function useScoringModels(enabled: boolean) {
   const locale = useLocale();
   return useQuery({
     queryKey: queryKeys.insightsModels(),
-    queryFn: () => insightsJson<ScoringModel[]>("/insights/models", { locale }),
+    queryFn: () =>
+      backendJson<ScoringModel[]>(BACKEND_PATHS.insightsModels, { locale }),
     enabled,
   });
 }
@@ -49,7 +52,7 @@ export function useMlStatus(enabled: boolean) {
   return useQuery({
     queryKey: queryKeys.insightsMlStatus(),
     queryFn: () =>
-      insightsJson<PriorityPage>("/insights/priority", {
+      backendJson<PriorityPage>(BACKEND_PATHS.insightsPriority, {
         locale,
         query: { limit: 1 },
       }),
@@ -62,9 +65,10 @@ export function useScoringRun(runId: string | null) {
   return useQuery({
     queryKey: queryKeys.insightsScoringRun(runId ?? ""),
     queryFn: () =>
-      insightsJson<ScoringRun>(
-        `/insights/scoring-runs/${encodeURIComponent(runId ?? "")}`,
+      backendJson<ScoringRun>(
+        BACKEND_PATHS.insightsScoringRun,
         { locale },
+        { scoringRunId: runId ?? "" },
       ),
     enabled: runId !== null,
     // Poll until the run is finished; the interval comes from the shared limits.
@@ -80,7 +84,7 @@ export function useStartScoringRun() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (kind: "uplift" | "clv") =>
-      insightsJson<ScoringRun>("/insights/scoring-runs", {
+      backendJson<ScoringRun>(BACKEND_PATHS.insightsScoringRuns, {
         method: "POST",
         body: { kind },
         locale,
@@ -111,11 +115,14 @@ export function useSyncScoringModels() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () =>
-      insightsJson<{ synced: number | string }>("/insights/models/sync", {
-        method: "POST",
-        body: {},
-        locale,
-      }),
+      backendJson<{ synced: number | string }>(
+        BACKEND_PATHS.insightsModelsSync,
+        {
+          method: "POST",
+          body: {},
+          locale,
+        },
+      ),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: queryKeys.insightsModels() }),
   });

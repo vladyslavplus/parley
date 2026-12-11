@@ -7,6 +7,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { ERROR_CODES } from "@/constants/error-codes";
 import { PERMISSIONS } from "@/constants/permissions";
 import { ApiError } from "@/lib/errors";
 import { CrmBulkBar } from "./crm-bulk-bar";
@@ -131,7 +132,7 @@ describe("CrmBulkBar permissions and actions", () => {
     const error = new ApiError({
       kind: "not_found",
       status: 404,
-      code: "crm.contact.not_found",
+      code: ERROR_CODES.contactNotFound,
       detail: "Row not found",
       traceId: null,
       fieldErrors: {},

@@ -48,6 +48,7 @@ import { describeError, toApiError } from "@/lib/errors";
 import { formatDate } from "@/lib/formatters";
 import { showSuccessToast } from "@/lib/toasts";
 import { cn } from "@/lib/utils";
+import { BACKEND_PATHS } from "@/constants/routes";
 
 type MembersTab = "active" | "pending";
 
@@ -112,7 +113,7 @@ function InviteMemberDialog({
     fields: ["email", "roleCode", "teamId"],
     submit: async (values) => {
       const invitation = await backendJson<Schemas["InvitationView"]>(
-        "/invitations",
+        BACKEND_PATHS.invitations,
         {
           method: "POST",
           body: { ...values, teamId: values.teamId || null },
@@ -234,17 +235,17 @@ function EditMemberDialog({
     try {
       if (roleCode !== member.roleCode) {
         await backendVoid(
-          "/members/{id}/role",
+          BACKEND_PATHS.memberRole,
           { method: "PUT", body: { roleCode }, locale },
-          `/members/${member.id}/role`,
+          { id: member.id },
         );
         mutated = true;
       }
       if (canTeams && teamId !== (member.teamId ?? "")) {
         await backendVoid(
-          "/members/{id}/team",
+          BACKEND_PATHS.memberTeam,
           { method: "PUT", body: { teamId: teamId || null }, locale },
-          `/members/${member.id}/team`,
+          { id: member.id },
         );
         mutated = true;
       }
@@ -421,9 +422,9 @@ export function MembersPanel() {
   async function handleConfirmDeactivate() {
     if (!deactivatingMember) return;
     await backendVoid(
-      "/members/{id}/deactivate",
+      BACKEND_PATHS.memberDeactivate,
       { method: "POST", locale },
-      `/members/${deactivatingMember.id}/deactivate`,
+      { id: deactivatingMember.id },
     );
     await Promise.all([
       invalidate(queryKeys.members()),
@@ -437,9 +438,9 @@ export function MembersPanel() {
   async function handleConfirmRevoke() {
     if (!revokingInvitation) return;
     await backendVoid(
-      "/invitations/{id}/revoke",
+      BACKEND_PATHS.invitationRevoke,
       { method: "POST", locale },
-      `/invitations/${revokingInvitation.id}/revoke`,
+      { id: revokingInvitation.id },
     );
     await invalidate(queryKeys.invitations());
     showSuccessToast(t("pending.revoked"));
@@ -448,7 +449,7 @@ export function MembersPanel() {
 
   function handleResendInvitation(invitation: Schemas["InvitationView"]) {
     void run(async () => {
-      await backendJson<Schemas["InvitationView"]>("/invitations", {
+      await backendJson<Schemas["InvitationView"]>(BACKEND_PATHS.invitations, {
         method: "POST",
         body: {
           email: invitation.email,

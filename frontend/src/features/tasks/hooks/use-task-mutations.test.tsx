@@ -97,7 +97,7 @@ describe("useTaskMutations", () => {
         body: { version: 1 },
         locale: "en",
       },
-      "/tasks/task-1/complete",
+      { id: "task-1" },
     );
     expect(updated.isCompleted).toBe(true);
     expect(queryClient.getQueryState(tasksAllKey)?.isInvalidated).toBe(true);
@@ -239,7 +239,7 @@ describe("useTaskMutations", () => {
         method: "DELETE",
         locale: "en",
       },
-      "/tasks/task-1",
+      { id: "task-1" },
     );
     expect(queryClient.getQueryState(taskKey)?.isInvalidated).toBe(true);
     expect(queryClient.getQueryState(tasksAllKey)?.isInvalidated).toBe(true);

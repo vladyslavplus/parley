@@ -14,6 +14,7 @@ using Parley.Campaigns.Sending.Messages;
 using Parley.Campaigns.Sending.Unsubscribe;
 using Parley.Campaigns.Templates.Model;
 using Parley.Crm.Contracts.Recipients;
+using Parley.SharedKernel.Configuration;
 using Parley.SharedKernel.Tenancy.Abstractions;
 
 namespace Parley.Campaigns.Features.Campaigns.Dispatch.Job;
@@ -36,9 +37,11 @@ public sealed class CampaignSendRunner(
     ICrmRecipientProfileReader profiles,
     UnsubscribeTokenCodec tokens,
     IOptions<CampaignsSendOptions> options,
+    IOptions<PlatformOptions> platform,
     ILogger<CampaignSendRunner> logger)
 {
     private readonly CampaignsSendOptions _options = options.Value;
+    private readonly PlatformOptions _platform = platform.Value;
 
     public async Task RunAsync(Guid campaignId, CancellationToken cancellationToken)
     {
@@ -112,7 +115,7 @@ public sealed class CampaignSendRunner(
         }
 
         var token = tokens.Issue(tenantContext.OrganizationId, campaignId, send.ContactId);
-        var pageUrl = UnsubscribeLinks.BuildPage(_options.PublicWebBaseUrl, send.Locale, token);
+        var pageUrl = UnsubscribeLinks.BuildPage(_platform.PublicWebBaseUrl, send.Locale, token);
         var oneClickUrl = UnsubscribeLinks.BuildOneClick(_options.PublicApiBaseUrl, token);
         var model = new TemplateModel(
             new ContactTemplateModel(profile.FirstName, profile.LastName),

@@ -1,11 +1,9 @@
 using Mediator;
 using Microsoft.EntityFrameworkCore;
 using Parley.Campaigns.Contracts.Errors;
-using Parley.Campaigns.Contracts.Events;
 using Parley.Campaigns.Domain.Campaigns;
 using Parley.Campaigns.Features.Campaigns.Shared;
 using Parley.Campaigns.Persistence;
-using Parley.SharedKernel.Outbox.Publishing;
 using Parley.SharedKernel.Results;
 using Parley.SharedKernel.Tenancy.Abstractions;
 
@@ -15,7 +13,6 @@ public sealed class StartCampaignCommandHandler(
     CampaignsDbContext dbContext,
     ITenantContext tenantContext,
     ICurrentUser currentUser,
-    IModuleOutbox<CampaignsDbContext> outbox,
     CampaignSendScheduler scheduler,
     TimeProvider timeProvider) : IRequestHandler<StartCampaignCommand, Result<CampaignView>>
 {
@@ -53,7 +50,6 @@ public sealed class StartCampaignCommandHandler(
             return Result<CampaignView>.Failure(Error.Conflict(CampaignsErrorCodes.CampaignInvalidState));
         }
 
-        outbox.Add(new CampaignStarted { CampaignId = command.Id, StartedAt = now });
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 

@@ -1,4 +1,4 @@
-"""Write the lift reference vectors from statsmodels and scipy directly (independent of parley_ml.experiments.lift).
+"""Write the lift reference vectors from statsmodels and scipy directly (no Parley code involved).
 
 Run from ml/:  uv run --directory ml python scripts/make_lift_vectors.py
 The output is committed as tests/fixtures/lift_vectors.json. Undefined values are written as null with the field

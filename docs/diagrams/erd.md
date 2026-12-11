@@ -372,7 +372,6 @@ erDiagram
         double incremental_revenue
         boolean simulated
         timestamp window_ends_at
-        boolean window_closed
         timestamp computed_at
     }
     RECIPIENT_OUTCOMES {

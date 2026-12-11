@@ -66,7 +66,6 @@ services:
       - ./ml/artifacts/models:/artifacts/models:ro
     networks:
       - ml-internal
-      - ml-edge
     healthcheck:
       test: ["CMD", "python", "-c", "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2).status == 200 else 1)"]
       interval: 10s
@@ -95,25 +94,19 @@ services:
       Database__ConnectionString: "Host=db;Port=5432;Database=${POSTGRES_DB:?Set POSTGRES_DB in .env};Username=${POSTGRES_USER:?Set POSTGRES_USER in .env};Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
       Telemetry__OtlpEndpoint: ${TELEMETRY_OTLP_ENDPOINT:-http://aspire-dashboard:18889}
       Auth__SigningKey: ${AUTH_SIGNING_KEY:-}
-      Auth__PublicBaseUrl: ${PUBLIC_WEB_BASE_URL:-}
+      Platform__PublicWebBaseUrl: ${PUBLIC_WEB_BASE_URL:-}
       Email__Host: ${EMAIL_HOST:-mailpit}
       Email__Port: ${EMAIL_PORT:-1025}
       Email__FromAddress: ${EMAIL_FROM_ADDRESS:-no-reply@parley.test}
       Email__SecureSocketOption: None
-      Notifications__PublicWebBaseUrl: ${PUBLIC_WEB_BASE_URL:-}
       Campaigns__Send__MessageIdDomain: ${CAMPAIGN_MESSAGE_ID_DOMAIN:-parley.test}
       Campaigns__Send__UnsubscribeTokenKey: ${UNSUBSCRIBE_TOKEN_KEY:-}
       Campaigns__Send__PublicApiBaseUrl: ${PUBLIC_API_BASE_URL:-}
-      Campaigns__Send__PublicWebBaseUrl: ${PUBLIC_WEB_BASE_URL:-}
       Insights__Scoring__BaseUrl: ${ML_SCORING_BASE_URL:-http://ml:8000/}
       Insights__Scoring__ApiKey: ${PARLEY_ML_KEY:?Set PARLEY_ML_KEY in .env or the environment}
       Demo__Seed__Enabled: ${DEMO_SEED_ENABLED:-false}
       Demo__Seed__AccountPassword: ${DEMO_SEED_ACCOUNT_PASSWORD:-}
-      IdentityStorage__ApplyMigrationsOnStartup: ${APPLY_MIGRATIONS_ON_STARTUP:-false}
-      CrmStorage__ApplyMigrationsOnStartup: ${APPLY_MIGRATIONS_ON_STARTUP:-false}
-      CampaignsStorage__ApplyMigrationsOnStartup: ${APPLY_MIGRATIONS_ON_STARTUP:-false}
-      InsightsStorage__ApplyMigrationsOnStartup: ${APPLY_MIGRATIONS_ON_STARTUP:-false}
-      NotificationsStorage__ApplyMigrationsOnStartup: ${APPLY_MIGRATIONS_ON_STARTUP:-false}
+      Platform__ApplyMigrationsOnStartup: ${APPLY_MIGRATIONS_ON_STARTUP:-false}
     ports:
       - "127.0.0.1:${API_PORT:-5000}:8080"
     depends_on:
@@ -126,7 +119,7 @@ services:
     networks:
       - default
       # The scoring service listens here; without the `ml` profile the address resolves to nothing and scoring falls back.
-      - ml-edge
+      - ml-internal
     healthcheck:
       # The ASP.NET runtime image has no HTTP client, so the check speaks HTTP over bash's /dev/tcp.
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n\" >&3 && head -n 1 <&3 | grep -q \" 200 \"'"]
@@ -210,7 +203,6 @@ services:
 networks:
   ml-internal:
     internal: true
-  ml-edge: {}
 
 volumes:
   pgdata:

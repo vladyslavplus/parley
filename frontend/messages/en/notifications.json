@@ -38,8 +38,6 @@
     "title": "Notification settings",
     "subtitle": "Choose which events reach your inbox.",
     "explanation": "Turning a type off stops new notifications of that type. Notifications you already have stay in your inbox.",
-    "stateOn": "On",
-    "stateOff": "Off",
     "save": "Save",
     "saving": "Saving...",
     "saved": "Notification settings saved.",

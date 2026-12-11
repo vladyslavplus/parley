@@ -2,7 +2,6 @@ using Mediator;
 using Microsoft.EntityFrameworkCore;
 using Parley.Crm.Authorization.Scope;
 using Parley.Crm.Contracts.Errors;
-using Parley.Crm.Contracts.Events;
 using Parley.Crm.Domain.Activities;
 using Parley.Crm.Domain.Contacts;
 using Parley.Crm.Domain.CustomFields;
@@ -13,7 +12,6 @@ using Parley.Crm.Shared.CustomFields;
 using Parley.Crm.Shared.Owners;
 using Parley.Crm.Shared.Text;
 using Parley.Identity.Contracts.Authorization;
-using Parley.SharedKernel.Outbox.Publishing;
 using Parley.SharedKernel.Persistence.Concurrency;
 using Parley.SharedKernel.Results;
 using Parley.SharedKernel.Tenancy.Abstractions;
@@ -27,7 +25,6 @@ public sealed class CreateContactCommandHandler(
     IDataScope dataScope,
     OwnerDirectory ownerDirectory,
     IPermissionChecker permissionChecker,
-    IModuleOutbox<CrmDbContext> outbox,
     TimeProvider timeProvider) : IRequestHandler<CreateContactCommand, Result<ContactView>>
 {
     public async ValueTask<Result<ContactView>> Handle(CreateContactCommand command, CancellationToken cancellationToken)
@@ -89,7 +86,6 @@ public sealed class CreateContactCommandHandler(
             ActorUserId = actorId,
             OccurredAt = now.UtcDateTime,
         });
-        outbox.Add(new ContactCreated { ContactId = contact.Id, OwnerUserId = ownerId, OccurredAt = now });
 
         try
         {

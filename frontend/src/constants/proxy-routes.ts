@@ -2,11 +2,18 @@ export type ProxyMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 export interface ProxyRoute {
   method: ProxyMethod;
-  // Path template relative to `API_ROUTES.backend`; `{id}` matches a GUID.
+  // Path template relative to `API_ROUTES.backend`; `{id}` matches a GUID and
+  // `{version}` a model version.
   template: string;
 }
 
 export const ROUTE_ID_PLACEHOLDER = "{id}";
+
+// `{version}` matches a model version such as `crm_uplift-20261210-abcdef0`:
+// it starts with a letter or digit, so dot segments never match.
+export const MODEL_VERSION_PLACEHOLDER = "{version}";
+
+export const MODEL_VERSION_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/;
 
 export const GUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -32,7 +39,6 @@ export const BACKEND_PROXY_ROUTES: readonly ProxyRoute[] = [
   { method: "GET", template: "invitations" },
   { method: "POST", template: "invitations" },
   { method: "POST", template: "invitations/{id}/revoke" },
-  { method: "POST", template: "invitations/{id}/resend" },
   { method: "GET", template: "audit-events" },
   { method: "GET", template: "notifications" },
   { method: "GET", template: "notifications/unread-count" },
@@ -69,7 +75,6 @@ export const BACKEND_PROXY_ROUTES: readonly ProxyRoute[] = [
   { method: "GET", template: "custom-fields" },
   { method: "POST", template: "custom-fields" },
   { method: "PUT", template: "custom-fields/{id}" },
-  { method: "DELETE", template: "custom-fields/{id}" },
   { method: "POST", template: "custom-fields/{id}/archive" },
   { method: "GET", template: "pipelines" },
   { method: "GET", template: "pipelines/{id}" },
@@ -91,7 +96,6 @@ export const BACKEND_PROXY_ROUTES: readonly ProxyRoute[] = [
   { method: "GET", template: "tasks/mine" },
   { method: "GET", template: "tasks/mine/overdue-count" },
   { method: "GET", template: "tasks/overdue-count" },
-  { method: "GET", template: "tasks/{id}" },
   { method: "PUT", template: "tasks/{id}" },
   { method: "DELETE", template: "tasks/{id}" },
   { method: "POST", template: "tasks/{id}/complete" },
@@ -133,6 +137,7 @@ export const BACKEND_PROXY_ROUTES: readonly ProxyRoute[] = [
   { method: "GET", template: "insights/ml-settings" },
   { method: "PUT", template: "insights/ml-settings" },
   { method: "GET", template: "insights/models" },
+  { method: "GET", template: "insights/models/{version}/evaluation" },
   { method: "POST", template: "insights/scoring-runs" },
   { method: "POST", template: "insights/models/sync" },
   { method: "GET", template: "telegram/status" },

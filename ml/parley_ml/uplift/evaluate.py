@@ -27,6 +27,7 @@ from parley_ml.datasets.checksums import sha256_bytes, write_json
 from parley_ml.uplift.config import FIT_SPLITS, ML_ROOT, FamilyConfig, load_family_config
 from parley_ml.uplift.data import DataBundle, load_bundle, load_test_split
 from parley_ml.uplift.final import (
+    ACCESS_FILE,
     FAMILIES,
     FREEZE_FILE,
     RESULTS_FILE,
@@ -37,17 +38,15 @@ from parley_ml.uplift.final import (
     load_final_config,
     load_saved_winners,
     provenance,
-    read_access,
-    record_attempt,
     score_chunked,
     test_phase,
-    update_attempt,
     validation_phase,
     validation_scores_for,
     verify_saved_models,
     verify_winners,
 )
 from parley_ml.uplift.report import render
+from parley_ml.uplift.test_access import append_attempt, read_access, update_attempt
 
 DEFAULT_CONFIG: Final = ML_ROOT / "configs" / "uplift_final.yaml"
 MIN_FREE_GIB: Final = 6.0
@@ -84,7 +83,7 @@ def figure_names(config: FinalConfig) -> tuple[str, ...]:
 
 def run_test_from_saved(config: FinalConfig, family_configs: dict[str, FamilyConfig], reproduce: bool) -> int:
     final_root = config.final_root
-    access = read_access(final_root)
+    access = read_access(final_root / ACCESS_FILE)
     first = next((a for a in access["attempts"] if a["attempt"] == 1), None)
     if first is None or "freeze_sha256" not in first:
         raise SystemExit("The access record has no first attempt with a freeze checksum; refusing to continue.")
@@ -127,8 +126,8 @@ def run_test_from_saved(config: FinalConfig, family_configs: dict[str, FamilyCon
         raise SystemExit(f"Only {free:.1f} GiB free; the test phase needs {MIN_FREE_GIB:.0f} GiB. Nothing was opened.")
 
     mode = "reproduction" if reproduce else "test_from_saved"
-    number = record_attempt(
-        final_root,
+    number = append_attempt(
+        final_root / ACCESS_FILE,
         {"mode": mode, "opened_test_split": True, "outcome": "started", "free_memory_gib": round(free, 2)},
     )
     print(f"attempt {number} ({mode}) recorded before reading the test split; free memory {free:.1f} GiB", flush=True)
@@ -147,7 +146,7 @@ def run_test_from_saved(config: FinalConfig, family_configs: dict[str, FamilyCon
     saved = json.loads((out_root / RESULTS_FILE).read_text(encoding="utf-8"))
     render(out_config, saved, freeze, verify_winners(config), saved["header"], config.notes.read_text(encoding="utf-8"))
     wall = round(time.perf_counter() - started, 1)
-    update_attempt(final_root, number, {"outcome": "completed", "results_written": True, "wall_seconds": wall})
+    update_attempt(final_root / ACCESS_FILE, number, {"outcome": "completed", "results_written": True, "wall_seconds": wall})
     print(f"test phase completed in {wall} s", flush=True)
 
     if not reproduce:
@@ -184,7 +183,7 @@ def run_compare_reproduction(config: FinalConfig, family_configs: dict[str, Fami
     committed = {name: (config.results_dir / name).read_bytes() for name in OUTPUT_NAMES}
     committed.update({name: (config.figures / name).read_bytes() for name in figure_names(config)})
     committed[RESULTS_FILE] = (final_root / RESULTS_FILE).read_bytes()
-    attempt = max(a["attempt"] for a in read_access(final_root)["attempts"] if a["mode"] == "reproduction")
+    attempt = max(a["attempt"] for a in read_access(final_root / ACCESS_FILE)["attempts"] if a["mode"] == "reproduction")
     return compare_reproduction(config, attempt, committed=committed)
 
 
@@ -223,8 +222,8 @@ def run_first_attempt(config: FinalConfig, family_configs: dict[str, FamilyConfi
     new_freeze = freeze_bytes(freeze)
     config.final_root.mkdir(parents=True, exist_ok=True)
     (config.final_root / FREEZE_FILE).write_bytes(new_freeze)
-    record_attempt(
-        config.final_root,
+    append_attempt(
+        config.final_root / ACCESS_FILE,
         {"mode": "fit_freeze_test", "opened_test_split": True, "outcome": "started",
          "freeze_sha256": sha256_bytes(new_freeze)},
     )

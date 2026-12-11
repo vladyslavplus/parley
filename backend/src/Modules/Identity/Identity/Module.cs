@@ -28,7 +28,6 @@ using Parley.Identity.Options.Auth;
 using Parley.Identity.Options.Authorization;
 using Parley.Identity.Options.Invitations;
 using Parley.Identity.Options.RateLimiting;
-using Parley.Identity.Options.Storage;
 using Parley.Identity.Persistence;
 using Parley.Identity.Seeding.DemoSeed;
 using Parley.SharedKernel.Outbox.Audit;
@@ -48,7 +47,7 @@ public static class Module
 
     /// <summary>
     /// Registers the identity module. Options bind from the <c>Auth</c>,
-    /// <c>RateLimiting</c>, <c>IdentityStorage</c> and <c>Authorization</c> sections and
+    /// <c>RateLimiting</c> and <c>Authorization</c> sections and
     /// are validated on start. The caller registers Notifications (email), tenancy and
     /// Hangfire separately.
     /// </summary>
@@ -66,9 +65,6 @@ public static class Module
             .Bind(configuration.GetSection(RateLimitingOptions.SectionName))
             .ValidateOnStart();
         services.AddSingleton<IValidateOptions<RateLimitingOptions>, RateLimitingOptionsValidator>();
-
-        services.AddOptions<IdentityStorageOptions>()
-            .Bind(configuration.GetSection(IdentityStorageOptions.SectionName));
 
         services.AddOptions<AuthorizationOptions>()
             .Bind(configuration.GetSection(AuthorizationOptions.SectionName))

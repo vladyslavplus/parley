@@ -27,6 +27,7 @@ export const ROUTES = {
   settingsCustomFields: "/app/settings/custom-fields",
   settingsMl: "/app/settings/ml",
   settingsMlModels: "/app/settings/ml/models",
+  settingsMlModelsCompare: "/app/settings/ml/models/compare",
   settingsNotifications: "/app/settings/notifications",
   devTokens: "/dev/tokens",
 } as const;
@@ -39,7 +40,6 @@ export const API_ROUTES = {
   resendConfirmation: "/api/auth/resend-confirmation",
   login: "/api/auth/login",
   logout: "/api/auth/logout",
-  refresh: "/api/auth/refresh",
   forgotPassword: "/api/auth/forgot-password",
   resetPassword: "/api/auth/reset-password",
   switchOrganization: "/api/auth/switch-organization",
@@ -48,23 +48,103 @@ export const API_ROUTES = {
   backend: "/api/backend",
 } as const;
 
+// OpenAPI paths of the backend endpoints the browser calls through the BFF
+// proxy. Path parameters are passed as values, see `backendJson`.
 export const BACKEND_PATHS = {
-  me: "/me",
-  contacts: "/contacts",
-  companies: "/companies",
-  deals: "/deals",
-  pipelines: "/pipelines",
-  tasks: "/tasks",
-  notes: "/notes",
   activities: "/activities",
-  orders: "/orders",
-  tags: "/tags",
+  auditEvents: "/audit-events",
+  campaignById: "/campaigns/{id}",
+  campaignPrepare: "/campaigns/{id}/prepare",
+  campaignProgress: "/campaigns/{id}/progress",
+  campaignRecipients: "/campaigns/{id}/recipients",
+  campaignResults: "/campaigns/{id}/results",
+  campaignResultsRefresh: "/campaigns/{id}/results/refresh",
+  campaignReview: "/campaigns/{id}/review",
+  campaigns: "/campaigns",
+  campaignStart: "/campaigns/{id}/start",
+  campaignTestSend: "/campaigns/{id}/test-send",
+  companies: "/companies",
+  companiesBulkDelete: "/companies/bulk-delete",
+  companiesBulkOwner: "/companies/bulk-owner",
+  companyById: "/companies/{id}",
+  companyRestore: "/companies/{id}/restore",
+  contactById: "/contacts/{id}",
+  contactExportById: "/contacts/exports/{id}",
+  contactExports: "/contacts/exports",
+  contactRestore: "/contacts/{id}/restore",
+  contacts: "/contacts",
+  contactsBulkDelete: "/contacts/bulk-delete",
+  contactsBulkOwner: "/contacts/bulk-owner",
+  contactScores: "/contacts/{contactId}/scores",
+  contactTag: "/contacts/{id}/tags/{tagId}",
+  contactTags: "/contacts/{id}/tags",
+  customFieldArchive: "/custom-fields/{id}/archive",
+  customFieldById: "/custom-fields/{id}",
   customFields: "/custom-fields",
+  dashboardsOverview: "/dashboards/overview",
+  dealById: "/deals/{id}",
+  dealMove: "/deals/{id}/move",
+  dealRestore: "/deals/{id}/restore",
+  deals: "/deals",
+  insightsMlSettings: "/insights/ml-settings",
+  insightsModelEvaluation: "/insights/models/{version}/evaluation",
+  insightsModels: "/insights/models",
+  insightsScoringRun: "/insights/scoring-runs/{scoringRunId}",
+  insightsModelsSync: "/insights/models/sync",
+  insightsPriority: "/insights/priority",
+  insightsPrioritySegments: "/insights/priority/segments",
+  insightsScoringRuns: "/insights/scoring-runs",
+  invitationRevoke: "/invitations/{id}/revoke",
+  invitations: "/invitations",
+  me: "/me",
+  memberDeactivate: "/members/{id}/deactivate",
+  memberRole: "/members/{id}/role",
+  members: "/members",
+  memberTeam: "/members/{id}/team",
+  meProfile: "/me/profile",
+  myOrganizations: "/me/organizations",
+  noteById: "/notes/{id}",
+  notes: "/notes",
+  notificationRead: "/notifications/{id}/read",
+  notifications: "/notifications",
+  notificationsPreferences: "/notifications/preferences",
+  notificationsReadAll: "/notifications/read-all",
+  notificationsUnreadCount: "/notifications/unread-count",
+  orders: "/orders",
+  organizationById: "/organizations/{id}",
+  owners: "/owners",
+  pipelineBoard: "/pipelines/{id}/board",
+  pipelineById: "/pipelines/{id}",
+  pipelines: "/pipelines",
+  pipelineStageById: "/pipelines/{id}/stages/{stageId}",
+  pipelineStages: "/pipelines/{id}/stages",
+  pipelineStagesOrder: "/pipelines/{id}/stages/order",
+  search: "/search",
+  segmentById: "/segments/{id}",
+  segments: "/segments",
+  segmentsPreview: "/segments/preview",
+  tags: "/tags",
+  taskById: "/tasks/{id}",
+  taskComplete: "/tasks/{id}/complete",
+  taskReopen: "/tasks/{id}/reopen",
+  tasks: "/tasks",
+  tasksMine: "/tasks/mine",
+  tasksMineOverdueCount: "/tasks/mine/overdue-count",
+  tasksOverdueCount: "/tasks/overdue-count",
+  teamById: "/teams/{id}",
+  teams: "/teams",
+  telegramLink: "/telegram/link",
+  telegramLinkCode: "/telegram/link-code",
+  telegramStatus: "/telegram/status",
+  templateById: "/templates/{id}",
+  templatePreview: "/templates/{id}/preview",
+  templates: "/templates",
 } as const;
 
 export const ROUTE_PARAMS = {
   returnUrl: "returnUrl",
   email: "email",
+  compareVersions: "versions",
   userId: "userId",
   token: "token",
 } as const;
@@ -73,6 +153,17 @@ export const APP_AREA_SEGMENT = "app";
 
 export function contactRecordRoute(id: string): string {
   return `${ROUTES.contacts}/${id}`;
+}
+
+// The evaluation page of one model version.
+export function modelEvaluationRoute(version: string): string {
+  return `${ROUTES.settingsMlModels}/${encodeURIComponent(version)}`;
+}
+
+// The comparison page with the chosen versions already in its query.
+export function modelCompareRoute(versions: readonly string[]): string {
+  const list = versions.map(encodeURIComponent).join(",");
+  return `${ROUTES.settingsMlModelsCompare}?${ROUTE_PARAMS.compareVersions}=${list}`;
 }
 
 export function campaignRoute(id: string): string {

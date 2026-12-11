@@ -111,13 +111,6 @@ public sealed class CampaignsSendOptions
     public string PublicApiBaseUrl { get; set; } = string.Empty;
 
     /// <summary>
-    /// Absolute base address of the web app, without a trailing slash. The unsubscribe link in the body is
-    /// <c>{PublicWebBaseUrl}/{culture}/unsubscribe?token=…</c>, a page that confirms and then calls the API. Set it to the
-    /// same address as <c>Auth:PublicBaseUrl</c>.
-    /// </summary>
-    public string PublicWebBaseUrl { get; set; } = string.Empty;
-
-    /// <summary>
     /// Unsubscribe requests allowed per client address and window. The window is held in memory, so the limit is per API
     /// process: N API instances allow up to N times this count.
     /// </summary>

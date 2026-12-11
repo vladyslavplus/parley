@@ -1,4 +1,4 @@
-"""Demo effect tau(x): a few contacts per segment, the first-match order, the outcome rule, the true effect and config
+"""Demo effect tau(x): a few contacts per segment, the first-match order, the outcome rule, the expected effect and config
 validation."""
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from parley_ml.experiments.demo_effect import (
 )
 from parley_ml.uplift.config import ML_ROOT
 
-CONFIG = load_effect_config(ML_ROOT / "configs" / "crm_uplift_demo.yaml")
+CONFIG = load_effect_config(ML_ROOT / "configs" / "crm_demo_campaign_effect.yaml")
 
 
 def _contact(recency: float, orders_365d: float, order_count: float, value_365d: float = 0.0) -> ContactFeatures:
@@ -92,7 +92,7 @@ def test_the_true_effect_uses_the_baseline_rate_and_the_sign(
 
 
 def test_config_rejects_an_unknown_feature_field(tmp_path: Path) -> None:
-    text = (ML_ROOT / "configs" / "crm_uplift_demo.yaml").read_text(encoding="utf-8")
+    text = (ML_ROOT / "configs" / "crm_demo_campaign_effect.yaml").read_text(encoding="utf-8")
     broken = text.replace("recency_days: {gt: 365}", "recency_weeks: {gt: 52}", 1)
     assert broken != text
     path = tmp_path / "broken.yaml"

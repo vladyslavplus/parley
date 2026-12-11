@@ -21,6 +21,7 @@ import type {
   TemplatePreview,
 } from "@/features/campaigns/types";
 import { backendJson } from "@/lib/api/bff-client";
+import { BACKEND_PATHS } from "@/constants/routes";
 
 export function useTemplates(
   filters: TemplateFilters = {},
@@ -30,7 +31,7 @@ export function useTemplates(
   return useQuery({
     queryKey: queryKeys.templatesList({ ...filters }),
     queryFn: () =>
-      backendJson<TemplatePage>("/templates", {
+      backendJson<TemplatePage>(BACKEND_PATHS.templates, {
         locale,
         query: {
           q: filters.q?.trim() || undefined,
@@ -52,7 +53,7 @@ export function useSegments(
   return useQuery({
     queryKey: queryKeys.segmentsList({ ...filters }),
     queryFn: () =>
-      backendJson<SegmentPage>("/segments", {
+      backendJson<SegmentPage>(BACKEND_PATHS.segments, {
         locale,
         query: {
           q: filters.q?.trim() || undefined,
@@ -73,9 +74,9 @@ export function useTemplate(id: string | null | undefined) {
     queryKey: [...queryKeys.templatesAll(), "detail", id] as const,
     queryFn: () =>
       backendJson<Template>(
-        "/templates/{id}",
+        BACKEND_PATHS.templateById,
         { locale },
-        `/templates/${encodeURIComponent(id ?? "")}`,
+        { id: id ?? "" },
       ),
     enabled: Boolean(id),
   });
@@ -87,9 +88,9 @@ export function useSegment(id: string | null | undefined) {
     queryKey: [...queryKeys.segmentsAll(), "detail", id] as const,
     queryFn: () =>
       backendJson<Segment>(
-        "/segments/{id}",
+        BACKEND_PATHS.segmentById,
         { locale },
-        `/segments/${encodeURIComponent(id ?? "")}`,
+        { id: id ?? "" },
       ),
     enabled: Boolean(id),
   });
@@ -106,9 +107,9 @@ export function templatePreviewQueryOptions(
     queryKey: queryKeys.templatePreview(id, version),
     queryFn: () =>
       backendJson<TemplatePreview>(
-        "/templates/{id}/preview",
+        BACKEND_PATHS.templatePreview,
         { method: "POST", locale },
-        `/templates/${encodeURIComponent(id)}/preview`,
+        { id },
       ),
     retry: false,
   });
@@ -133,7 +134,7 @@ export function useSegmentPreview(
   return useQuery({
     queryKey: queryKeys.segmentPreview(definition),
     queryFn: () =>
-      backendJson<SegmentPreview>("/segments/preview", {
+      backendJson<SegmentPreview>(BACKEND_PATHS.segmentsPreview, {
         method: "POST",
         locale,
         body: definition,

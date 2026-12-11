@@ -1,0 +1,382 @@
+{
+  "curves": {
+    "qini": {
+      "points": [
+        {
+          "model": 0.0,
+          "perfect": 0.0,
+          "random": 0.0,
+          "share": 0.0
+        },
+        {
+          "model": 0.0128053334,
+          "perfect": 0.014,
+          "random": 0.003,
+          "share": 0.05
+        },
+        {
+          "model": 0.0248267792,
+          "perfect": 0.028,
+          "random": 0.006,
+          "share": 0.1
+        },
+        {
+          "model": 0.0360727713,
+          "perfect": 0.042,
+          "random": 0.009,
+          "share": 0.15
+        },
+        {
+          "model": 0.046552128,
+          "perfect": 0.056,
+          "random": 0.012,
+          "share": 0.2
+        },
+        {
+          "model": 0.056274093,
+          "perfect": 0.07,
+          "random": 0.015,
+          "share": 0.25
+        },
+        {
+          "model": 0.065248385,
+          "perfect": 0.084,
+          "random": 0.018,
+          "share": 0.3
+        },
+        {
+          "model": 0.0734852565,
+          "perfect": 0.098,
+          "random": 0.021,
+          "share": 0.35
+        },
+        {
+          "model": 0.0809955645,
+          "perfect": 0.112,
+          "random": 0.024,
+          "share": 0.4
+        },
+        {
+          "model": 0.0877908575,
+          "perfect": 0.126,
+          "random": 0.027,
+          "share": 0.45
+        },
+        {
+          "model": 0.0938834831,
+          "perfect": 0.14,
+          "random": 0.03,
+          "share": 0.5
+        },
+        {
+          "model": 0.0992867248,
+          "perfect": 0.14,
+          "random": 0.033,
+          "share": 0.55
+        },
+        {
+          "model": 0.1040149784,
+          "perfect": 0.14,
+          "random": 0.036,
+          "share": 0.6
+        },
+        {
+          "model": 0.1080839877,
+          "perfect": 0.14,
+          "random": 0.039,
+          "share": 0.65
+        },
+        {
+          "model": 0.1115111667,
+          "perfect": 0.14,
+          "random": 0.042,
+          "share": 0.7
+        },
+        {
+          "model": 0.1143160629,
+          "perfect": 0.14,
+          "random": 0.045,
+          "share": 0.75
+        },
+        {
+          "model": 0.1165210576,
+          "perfect": 0.14,
+          "random": 0.048,
+          "share": 0.8
+        },
+        {
+          "model": 0.1181525103,
+          "perfect": 0.14,
+          "random": 0.051,
+          "share": 0.85
+        },
+        {
+          "model": 0.1192428512,
+          "perfect": 0.14,
+          "random": 0.054,
+          "share": 0.9
+        },
+        {
+          "model": 0.1198352159,
+          "perfect": 0.14,
+          "random": 0.057,
+          "share": 0.95
+        },
+        {
+          "model": 0.12,
+          "perfect": 0.14,
+          "random": 0.06,
+          "share": 1.0
+        }
+      ]
+    },
+    "uplift": {
+      "points": [
+        {
+          "model": 0.2,
+          "perfect": 0.28,
+          "random": 0.06,
+          "share": 0.0
+        },
+        {
+          "model": 0.193,
+          "perfect": 0.269,
+          "random": 0.06,
+          "share": 0.05
+        },
+        {
+          "model": 0.186,
+          "perfect": 0.258,
+          "random": 0.06,
+          "share": 0.1
+        },
+        {
+          "model": 0.179,
+          "perfect": 0.247,
+          "random": 0.06,
+          "share": 0.15
+        },
+        {
+          "model": 0.172,
+          "perfect": 0.236,
+          "random": 0.06,
+          "share": 0.2
+        },
+        {
+          "model": 0.165,
+          "perfect": 0.225,
+          "random": 0.06,
+          "share": 0.25
+        },
+        {
+          "model": 0.158,
+          "perfect": 0.214,
+          "random": 0.06,
+          "share": 0.3
+        },
+        {
+          "model": 0.151,
+          "perfect": 0.203,
+          "random": 0.06,
+          "share": 0.35
+        },
+        {
+          "model": 0.144,
+          "perfect": 0.192,
+          "random": 0.06,
+          "share": 0.4
+        },
+        {
+          "model": 0.137,
+          "perfect": 0.181,
+          "random": 0.06,
+          "share": 0.45
+        },
+        {
+          "model": 0.13,
+          "perfect": 0.17,
+          "random": 0.06,
+          "share": 0.5
+        },
+        {
+          "model": 0.123,
+          "perfect": 0.159,
+          "random": 0.06,
+          "share": 0.55
+        },
+        {
+          "model": 0.116,
+          "perfect": 0.148,
+          "random": 0.06,
+          "share": 0.6
+        },
+        {
+          "model": 0.109,
+          "perfect": 0.137,
+          "random": 0.06,
+          "share": 0.65
+        },
+        {
+          "model": 0.102,
+          "perfect": 0.126,
+          "random": 0.06,
+          "share": 0.7
+        },
+        {
+          "model": 0.095,
+          "perfect": 0.115,
+          "random": 0.06,
+          "share": 0.75
+        },
+        {
+          "model": 0.088,
+          "perfect": 0.104,
+          "random": 0.06,
+          "share": 0.8
+        },
+        {
+          "model": 0.081,
+          "perfect": 0.093,
+          "random": 0.06,
+          "share": 0.85
+        },
+        {
+          "model": 0.074,
+          "perfect": 0.082,
+          "random": 0.06,
+          "share": 0.9
+        },
+        {
+          "model": 0.067,
+          "perfect": 0.071,
+          "random": 0.06,
+          "share": 0.95
+        },
+        {
+          "model": 0.06,
+          "perfect": 0.06,
+          "random": 0.06,
+          "share": 1.0
+        }
+      ]
+    }
+  },
+  "data_kind": "semi_synthetic",
+  "deciles": [
+    {
+      "ci_high": 0.236,
+      "ci_low": 0.096,
+      "decile": 1,
+      "observed_uplift": 0.166,
+      "predicted_uplift": 0.175,
+      "rows": 120,
+      "true_uplift": 0.184
+    },
+    {
+      "ci_high": 0.212,
+      "ci_low": 0.072,
+      "decile": 2,
+      "observed_uplift": 0.142,
+      "predicted_uplift": 0.15,
+      "rows": 120,
+      "true_uplift": 0.158
+    },
+    {
+      "ci_high": 0.188,
+      "ci_low": 0.048,
+      "decile": 3,
+      "observed_uplift": 0.118,
+      "predicted_uplift": 0.125,
+      "rows": 120,
+      "true_uplift": 0.132
+    },
+    {
+      "ci_high": 0.164,
+      "ci_low": 0.024,
+      "decile": 4,
+      "observed_uplift": 0.094,
+      "predicted_uplift": 0.1,
+      "rows": 120,
+      "true_uplift": 0.106
+    },
+    {
+      "ci_high": 0.14,
+      "ci_low": 0.0,
+      "decile": 5,
+      "observed_uplift": 0.07,
+      "predicted_uplift": 0.075,
+      "rows": 120,
+      "true_uplift": 0.08
+    },
+    {
+      "ci_high": 0.116,
+      "ci_low": -0.024,
+      "decile": 6,
+      "observed_uplift": 0.046,
+      "predicted_uplift": 0.05,
+      "rows": 120,
+      "true_uplift": 0.054
+    },
+    {
+      "ci_high": 0.092,
+      "ci_low": -0.048,
+      "decile": 7,
+      "observed_uplift": 0.022,
+      "predicted_uplift": 0.025,
+      "rows": 120,
+      "true_uplift": 0.028
+    },
+    {
+      "ci_high": 0.068,
+      "ci_low": -0.072,
+      "decile": 8,
+      "observed_uplift": -0.002,
+      "predicted_uplift": 0.0,
+      "rows": 120,
+      "true_uplift": 0.002
+    },
+    {
+      "ci_high": 0.044,
+      "ci_low": -0.096,
+      "decile": 9,
+      "observed_uplift": -0.026,
+      "predicted_uplift": -0.025,
+      "rows": 120,
+      "true_uplift": -0.024
+    },
+    {
+      "ci_high": 0.02,
+      "ci_low": -0.12,
+      "decile": 10,
+      "observed_uplift": -0.05,
+      "predicted_uplift": -0.05,
+      "rows": 120,
+      "true_uplift": -0.05
+    }
+  ],
+  "learner": "t_learner",
+  "metrics": [
+    {
+      "ci_high": 0.94,
+      "ci_low": 0.88,
+      "key": "share_of_perfect_gain",
+      "value": 0.91
+    },
+    {
+      "ci_high": 0.036,
+      "ci_low": 0.027,
+      "key": "pehe",
+      "value": 0.031
+    },
+    {
+      "ci_high": null,
+      "ci_low": null,
+      "key": "auc_persuadable",
+      "value": 0.74
+    }
+  ],
+  "model_version": "crm_uplift-20261210-abcdef0",
+  "rows": 1200,
+  "scenario": "product",
+  "split": "test"
+}

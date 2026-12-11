@@ -3,6 +3,8 @@ import type { Schemas } from "@/lib/api/schemas";
 export type Contact = Schemas["ContactView"];
 export type Company = Schemas["CompanyView"];
 export type Tag = Schemas["TagView"];
+export type CrmEntityNamespace = "crm.contacts" | "crm.companies";
+
 export type CustomFieldDefinition = Schemas["CustomFieldDefinitionView"];
 
 export type ContactPage = Schemas["KeysetCursorPageOfContactView"];

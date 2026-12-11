@@ -82,9 +82,6 @@ public static class Module
                     && options.MaximumPageSize <= NotificationsOptionLimits.MaximumAllowedPageSize,
                 "Notifications needs 1 <= DefaultPageSize <= MaximumPageSize <= 200.")
             .ValidateOnStart();
-        services.AddOptions<NotificationsStorageOptions>()
-            .Bind(configuration.GetSection(NotificationsStorageOptions.SectionName));
-
         services.AddDbContext<NotificationsDbContext>((provider, options) => options
             .UseNpgsql(provider.GetRequiredService<NpgsqlDataSource>())
             .UseSnakeCaseNamingConvention()
@@ -105,22 +102,13 @@ public static class Module
 
     /// <summary>
     /// Registers the Telegram channel. Without a token the channel is off: nothing starts, the link endpoints answer
-    /// <c>telegram.not_configured</c>, and the app runs normally. With a token, the options are validated on start, and the
-    /// public web address is required because the messages link to it.
+    /// <c>telegram.not_configured</c>, and the app runs normally. With a token, the options are validated on start.
     /// </summary>
     private static void AddTelegram(IServiceCollection services, IConfiguration configuration)
     {
-        var telegram = configuration.GetSection(TelegramOptions.SectionName).Get<TelegramOptions>() ?? new TelegramOptions();
-
         services.AddOptions<TelegramOptions>()
             .Bind(configuration.GetSection(TelegramOptions.SectionName))
             .Validate(TelegramOptionRules.IsValid, TelegramOptionRules.InvalidMessage)
-            .ValidateOnStart();
-
-        services.AddOptions<NotificationsOptions>()
-            .Validate(
-                options => !TelegramOptionRules.IsConfigured(telegram) || IsAbsoluteWebAddress(options.PublicWebBaseUrl),
-                "Notifications PublicWebBaseUrl must be an absolute http or https address while Telegram runs. Set Notifications__PublicWebBaseUrl.")
             .ValidateOnStart();
 
         // The Telegram client logs no request lines: the bot token is part of every request URL.
@@ -145,9 +133,4 @@ public static class Module
         services.AddHostedService<TelegramPollingWorker>();
         services.AddHostedService<TelegramDeliveryWorker>();
     }
-
-    private static bool IsAbsoluteWebAddress(string? value) =>
-        ConfigurationPlaceholders.IsSet(value)
-        && Uri.TryCreate(value, UriKind.Absolute, out var uri)
-        && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
 }

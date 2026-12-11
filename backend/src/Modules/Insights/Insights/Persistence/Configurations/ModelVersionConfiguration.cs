@@ -15,6 +15,8 @@ public sealed class ModelVersionConfiguration : IEntityTypeConfiguration<ModelVe
         builder.Property(version => version.Version).HasMaxLength(InsightsLimits.VersionMaximumLength).IsRequired();
         builder.Property(version => version.Kind).HasMaxLength(InsightsLimits.CodeMaximumLength).IsRequired();
         builder.Property(version => version.Provenance).HasMaxLength(InsightsLimits.CodeMaximumLength).IsRequired();
+        builder.Property(version => version.Learner).HasMaxLength(InsightsLimits.LearnerMaximumLength);
+        builder.Property(version => version.IsServiceDefault).HasDefaultValue(false);
         builder.Property(version => version.TrainedAt).HasColumnType("timestamptz");
         builder.Property(version => version.SyncedAt).HasColumnType("timestamptz");
         builder.Property(version => version.IsAvailable).HasDefaultValue(true);

@@ -1,0 +1,298 @@
+{
+  "$defs": {
+    "EvaluationCurve": {
+      "additionalProperties": false,
+      "properties": {
+        "points": {
+          "items": {
+            "$ref": "#/$defs/EvaluationCurvePoint"
+          },
+          "maxItems": 101,
+          "minItems": 21,
+          "title": "Points",
+          "type": "array"
+        }
+      },
+      "required": [
+        "points"
+      ],
+      "title": "EvaluationCurve",
+      "type": "object"
+    },
+    "EvaluationCurvePoint": {
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "description": "Value when targeting by the model ranking.",
+          "title": "Model",
+          "type": "number"
+        },
+        "perfect": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Value of the oracle ranking by true effect; null when unknown.",
+          "title": "Perfect"
+        },
+        "random": {
+          "description": "Expected value of random targeting.",
+          "title": "Random",
+          "type": "number"
+        },
+        "share": {
+          "description": "Share of contacts targeted, ranked by predicted uplift.",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Share",
+          "type": "number"
+        }
+      },
+      "required": [
+        "share",
+        "model",
+        "random",
+        "perfect"
+      ],
+      "title": "EvaluationCurvePoint",
+      "type": "object"
+    },
+    "EvaluationCurves": {
+      "additionalProperties": false,
+      "properties": {
+        "qini": {
+          "$ref": "#/$defs/EvaluationCurve",
+          "description": "Incremental conversions per contact of the whole split."
+        },
+        "uplift": {
+          "$ref": "#/$defs/EvaluationCurve",
+          "description": "Mean true uplift among the targeted share."
+        }
+      },
+      "required": [
+        "qini",
+        "uplift"
+      ],
+      "title": "EvaluationCurves",
+      "type": "object"
+    },
+    "EvaluationDecile": {
+      "additionalProperties": false,
+      "properties": {
+        "ci_high": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Upper bound of the 95 % interval of observed_uplift.",
+          "title": "Ci High"
+        },
+        "ci_low": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Lower bound of the 95 % interval of observed_uplift.",
+          "title": "Ci Low"
+        },
+        "decile": {
+          "description": "1 is the highest predicted uplift.",
+          "maximum": 10,
+          "minimum": 1,
+          "title": "Decile",
+          "type": "integer"
+        },
+        "observed_uplift": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Treated rate minus control rate; null when a group is empty.",
+          "title": "Observed Uplift"
+        },
+        "predicted_uplift": {
+          "title": "Predicted Uplift",
+          "type": "number"
+        },
+        "rows": {
+          "minimum": 0,
+          "title": "Rows",
+          "type": "integer"
+        },
+        "true_uplift": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Mean true effect in the decile; null when unknown.",
+          "title": "True Uplift"
+        }
+      },
+      "required": [
+        "decile",
+        "rows",
+        "predicted_uplift",
+        "true_uplift",
+        "observed_uplift",
+        "ci_low",
+        "ci_high"
+      ],
+      "title": "EvaluationDecile",
+      "type": "object"
+    },
+    "EvaluationMetric": {
+      "additionalProperties": false,
+      "properties": {
+        "ci_high": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Upper percentile bootstrap bound; null when not computed.",
+          "title": "Ci High"
+        },
+        "ci_low": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Lower percentile bootstrap bound; null when not computed.",
+          "title": "Ci Low"
+        },
+        "key": {
+          "description": "Closed set of metric keys; the display names live in the frontend.",
+          "enum": [
+            "share_of_perfect_gain",
+            "spearman_true_effect",
+            "pehe",
+            "ate_bias",
+            "policy_value_top",
+            "qini_expected",
+            "qini_observed",
+            "auuc_observed",
+            "dr_policy_value",
+            "auc_persuadable"
+          ],
+          "title": "Key",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Metric value; null when undefined.",
+          "title": "Value"
+        }
+      },
+      "required": [
+        "key",
+        "value",
+        "ci_low",
+        "ci_high"
+      ],
+      "title": "EvaluationMetric",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "What a trained uplift artifact knows about its own quality, measured on a held-out split of semi-synthetic data.",
+  "properties": {
+    "curves": {
+      "$ref": "#/$defs/EvaluationCurves"
+    },
+    "data_kind": {
+      "const": "semi_synthetic",
+      "title": "Data Kind",
+      "type": "string"
+    },
+    "deciles": {
+      "items": {
+        "$ref": "#/$defs/EvaluationDecile"
+      },
+      "maxItems": 10,
+      "minItems": 10,
+      "title": "Deciles",
+      "type": "array"
+    },
+    "learner": {
+      "description": "Uplift learner of the model: s_learner or t_learner.",
+      "title": "Learner",
+      "type": "string"
+    },
+    "metrics": {
+      "description": "In display order; keys are unique.",
+      "items": {
+        "$ref": "#/$defs/EvaluationMetric"
+      },
+      "minItems": 1,
+      "title": "Metrics",
+      "type": "array"
+    },
+    "model_version": {
+      "title": "Model Version",
+      "type": "string"
+    },
+    "rows": {
+      "description": "Rows of the split.",
+      "minimum": 1,
+      "title": "Rows",
+      "type": "integer"
+    },
+    "scenario": {
+      "description": "Generator scenario the model was trained on.",
+      "title": "Scenario",
+      "type": "string"
+    },
+    "split": {
+      "description": "Split the numbers were measured on, for example test.",
+      "title": "Split",
+      "type": "string"
+    }
+  },
+  "required": [
+    "model_version",
+    "learner",
+    "split",
+    "rows",
+    "data_kind",
+    "scenario",
+    "metrics",
+    "curves",
+    "deciles"
+  ],
+  "title": "ModelEvaluation",
+  "type": "object"
+}

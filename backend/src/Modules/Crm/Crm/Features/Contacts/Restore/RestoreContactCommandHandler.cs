@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using Parley.Crm.Authorization.Scope;
 using Parley.Crm.Contracts.Audit;
 using Parley.Crm.Contracts.Errors;
-using Parley.Crm.Contracts.Events;
 using Parley.Crm.Features.Contacts.Shared;
 using Parley.Crm.Persistence;
 using Parley.Crm.Shared.Owners;
@@ -50,7 +49,6 @@ public sealed class RestoreContactCommandHandler(
 
         var now = timeProvider.GetUtcNow();
         contact.DeletedAt = null;
-        outbox.Add(new ContactRestored { ContactId = contact.Id, OwnerUserId = contact.OwnerUserId, OccurredAt = now });
         outbox.AddAuditRecorded(currentUser.RequireUserId(), tenantContext.OrganizationId, CrmAuditActions.ContactRestored, timeProvider, CrmAuditTargetTypes.Contact, contact.Id);
 
         try

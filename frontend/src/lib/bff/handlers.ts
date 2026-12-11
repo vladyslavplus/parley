@@ -141,23 +141,6 @@ export async function logoutHandler(request: Request): Promise<NextResponse> {
   return result;
 }
 
-export async function refreshHandler(request: Request): Promise<NextResponse> {
-  const unsafe = rejectUnsafeRequest(request);
-  if (unsafe) return unsafe;
-  const refreshToken = readCookie(request, SESSION_COOKIES.refresh);
-  if (!refreshToken) return new NextResponse(null, { status: 401 });
-  const outcome = await refreshSession(refreshToken, contextOf(request));
-  if (outcome.kind === "unavailable") return backendUnavailable();
-  if (outcome.kind === "rejected") {
-    const result = new NextResponse(null, { status: 401 });
-    clearSessionCookies(result.cookies);
-    return result;
-  }
-  const result = new NextResponse(null, { status: 204 });
-  writeSessionCookies(result.cookies, outcome.tokens);
-  return result;
-}
-
 export async function switchOrganizationHandler(
   request: Request,
 ): Promise<NextResponse> {

@@ -9,8 +9,7 @@ namespace Parley.Crm.Features.Contacts.Create;
 
 /// <summary>
 /// Creates a contact. The owner defaults to the caller and must lie inside the caller's scope.
-/// A null custom field map means no custom values. Emits <c>ContactCreated</c> and a
-/// <c>contact_created</c> timeline entry in the same transaction.
+/// A null custom field map means no custom values. Writes a <c>contact_created</c> timeline entry in the same transaction.
 /// </summary>
 [RequiresPermission(Permissions.ContactsWrite)]
 public sealed record CreateContactCommand(

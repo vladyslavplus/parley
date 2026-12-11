@@ -12,17 +12,18 @@ import { LIMITS } from "@/constants/limits";
 import { queryKeys } from "@/constants/query-keys";
 import type { Deal, DealFilters, DealPage } from "@/features/deals/types";
 import { backendJson } from "@/lib/api/bff-client";
+import { BACKEND_PATHS } from "@/constants/routes";
 
 export function dealQueryOptions(id: string, locale: string) {
   return queryOptions({
     queryKey: queryKeys.deal(id),
     queryFn: () =>
       backendJson<Deal>(
-        "/deals/{id}",
+        BACKEND_PATHS.dealById,
         {
           locale,
         },
-        `/deals/${encodeURIComponent(id)}`,
+        { id },
       ),
     staleTime: LIMITS.queryStaleTimeMs,
     placeholderData: keepPreviousData,
@@ -33,7 +34,7 @@ export function dealListQueryOptions(filters: DealFilters, locale: string) {
   return queryOptions({
     queryKey: queryKeys.dealList(filters as Record<string, unknown>),
     queryFn: () =>
-      backendJson<DealPage>("/deals", {
+      backendJson<DealPage>(BACKEND_PATHS.deals, {
         locale,
         query: {
           q: filters.q || undefined,
@@ -105,7 +106,7 @@ export function stageDealsQueryOptions(
   return {
     queryKey: stageDealsQueryKey(stageId, extraFilters),
     queryFn: async ({ pageParam }: { pageParam?: string }) => {
-      return backendJson<DealPage>("/deals", {
+      return backendJson<DealPage>(BACKEND_PATHS.deals, {
         locale,
         query: {
           stageId,

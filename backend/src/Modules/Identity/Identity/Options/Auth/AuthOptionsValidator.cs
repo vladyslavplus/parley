@@ -6,7 +6,7 @@ namespace Parley.Identity.Options.Auth;
 
 /// <summary>
 /// Startup validation for <see cref="AuthOptions"/>. Refuses a missing or placeholder
-/// signing key and public base URL in every environment, and refuses signing keys
+/// signing key in every environment, and refuses signing keys
 /// shorter than the HMAC-SHA256 minimum.
 /// </summary>
 public sealed class AuthOptionsValidator : IValidateOptions<AuthOptions>
@@ -57,12 +57,6 @@ public sealed class AuthOptionsValidator : IValidateOptions<AuthOptions>
         if (options.MaxFailedAccessAttempts < 1 || options.LockoutDuration <= TimeSpan.Zero)
         {
             failures.Add("Auth lockout settings are out of range.");
-        }
-
-        if (!ConfigurationPlaceholders.IsSet(options.PublicBaseUrl)
-            || !Uri.TryCreate(options.PublicBaseUrl, UriKind.Absolute, out _))
-        {
-            failures.Add("Auth public base URL must be an absolute URI and must not be a placeholder. Set Auth__PublicBaseUrl.");
         }
 
         return failures.Count == 0

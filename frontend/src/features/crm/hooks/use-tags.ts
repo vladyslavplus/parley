@@ -7,6 +7,7 @@ import { LIMITS } from "@/constants/limits";
 import { queryKeys } from "@/constants/query-keys";
 import { backendJson } from "@/lib/api/bff-client";
 import type { Schemas } from "@/lib/api/schemas";
+import { BACKEND_PATHS } from "@/constants/routes";
 
 type TagPage = Schemas["KeysetCursorPageOfTagView"];
 
@@ -31,7 +32,7 @@ export function useTags(
     enabled,
     placeholderData: keepPreviousData,
     queryFn: () =>
-      backendJson<TagPage>("/tags", {
+      backendJson<TagPage>(BACKEND_PATHS.tags, {
         locale,
         query: { q, limit },
       }),

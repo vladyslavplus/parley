@@ -7,6 +7,7 @@ import { LIMITS } from "@/constants/limits";
 import { queryKeys } from "@/constants/query-keys";
 import { backendJson } from "@/lib/api/bff-client";
 import type { Schemas } from "@/lib/api/schemas";
+import { BACKEND_PATHS } from "@/constants/routes";
 
 export type OwnerOption = Schemas["OwnerView"];
 
@@ -26,7 +27,7 @@ export function useOwners(
     enabled: options?.enabled ?? true,
     placeholderData: keepPreviousData,
     queryFn: async () => {
-      const items = await backendJson<OwnerOption[]>("/owners", {
+      const items = await backendJson<OwnerOption[]>(BACKEND_PATHS.owners, {
         locale,
         query: {
           q,

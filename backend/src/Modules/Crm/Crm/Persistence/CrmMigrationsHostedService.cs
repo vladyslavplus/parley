@@ -2,18 +2,18 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
-using Parley.Crm.Options;
+using Parley.SharedKernel.Configuration;
 
 namespace Parley.Crm.Persistence;
 
 /// <summary>
-/// Applies pending CRM migrations at host start when <see cref="CrmStorageOptions.ApplyMigrationsOnStartup"/>
+/// Applies pending CRM migrations at host start when <see cref="PlatformOptions.ApplyMigrationsOnStartup"/>
 /// is set and the host runs in the Development environment. Any other environment migrates
 /// through an explicit deployment step, so a production start never changes the schema.
 /// </summary>
 public sealed class CrmMigrationsHostedService(
     IServiceScopeFactory scopeFactory,
-    IOptions<CrmStorageOptions> options,
+    IOptions<PlatformOptions> options,
     IHostEnvironment environment) : IHostedService
 {
     public async Task StartAsync(CancellationToken cancellationToken)

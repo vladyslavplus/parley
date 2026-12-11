@@ -15,7 +15,7 @@ import pandas as pd
 import pytest
 
 from parley_ml.features.crm import FEATURE_FIELDS, eligible_contacts, feature_frame
-from parley_ml.uplift.crm_demo_fixture import demo_contact_id
+from parley_ml.uplift.crm_panel import demo_contact_id
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FIXTURE_DIR = REPO_ROOT / "backend" / "tests" / "Parley.IntegrationTests" / "Crm" / "Metrics" / "Fixtures"

@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using Parley.Crm.Authorization.Scope;
 using Parley.Crm.Contracts.Audit;
 using Parley.Crm.Contracts.Errors;
-using Parley.Crm.Contracts.Events;
 using Parley.Crm.Persistence;
 using Parley.Identity.Contracts.Authorization;
 using Parley.SharedKernel.Outbox.Audit;
@@ -37,7 +36,6 @@ public sealed class BulkDeleteContactsCommandHandler(
         foreach (var contact in contacts)
         {
             contact.DeletedAt = now.UtcDateTime;
-            outbox.Add(new ContactDeleted { ContactId = contact.Id, OwnerUserId = contact.OwnerUserId, OccurredAt = now });
             outbox.AddAuditRecorded(actorId, tenantContext.OrganizationId, CrmAuditActions.ContactDeleted, timeProvider, CrmAuditTargetTypes.Contact, contact.Id);
         }
 

@@ -62,7 +62,6 @@
       "title": "Start with your contacts",
       "description": "The priority list and the dashboard fill in as contacts, orders, deals and tasks arrive.",
       "addContact": "Add a contact",
-      "openContacts": "Open contacts",
       "openDeals": "Open deals"
     }
   },
@@ -146,15 +145,15 @@
     "loadFailed": "The setting could not be loaded.",
     "model": {
       "label": "Active uplift model",
-      "help": "The model that scores contacts for uplift. Newest is picked automatically when you do not choose one.",
-      "newest": "Use newest automatically",
+      "help": "The model that scores contacts for uplift. When you do not choose one, the service default is used; if the service names none, the newest model is used.",
+      "followServiceDefault": "Follow the service default",
       "inUse": "in use",
       "unavailable": "Unavailable",
       "effective": "In use now: {version}",
       "none": "No uplift model is available yet. Sync the models from the registry."
     },
     "errors": {
-      "modelUnknown": "That model is not available. Pick another model or use the newest one."
+      "modelUnknown": "That model is not available. Pick another model or follow the service default."
     }
   },
   "reasons": {
@@ -239,18 +238,31 @@
       "numbersHidden": "Numbers are visible to managers and marketers.",
       "honestNote": "An estimate of a demo model on semi-synthetic data. It shows that the pipeline works and is not proof of a real effect; an individual treatment effect is never observed."
     },
+    "learners": {
+      "column": "Learner",
+      "sLearner": {
+        "label": "S-learner",
+        "hint": "One model. The email flag is one of its features."
+      },
+      "tLearner": {
+        "label": "T-learner",
+        "hint": "Two models: one trained with the email flag, one without. Uplift is the difference between them."
+      }
+    },
+    "serviceDefault": "Service default",
     "registry": {
       "title": "Model registry",
       "subtitle": "Scoring models the service can run, and the one in use.",
       "columns": {
         "model": "Model",
         "version": "Version",
-        "kind": "Kind",
         "provenance": "Source",
         "trained": "Trained",
         "synced": "Synced",
         "active": "In use",
-        "metrics": "Metrics"
+        "metrics": "Metrics",
+        "select": "Compare",
+        "actions": "Actions"
       },
       "kinds": {
         "uplift": "Uplift",
@@ -268,6 +280,23 @@
         "button": "Sync models",
         "syncing": "Syncing...",
         "synced": "{count, plural, one {# model synced} other {# models synced}}"
+      },
+      "openEvaluation": "Open evaluation",
+      "openEvaluationFor": "Open the evaluation of {version}",
+      "compare": "Compare ({count})",
+      "compareHint": "Tick two to {max} uplift models to compare them.",
+      "selectModel": "Select {version} for comparison",
+      "selectionFull": "At most {max} models can be compared.",
+      "metricNames": {
+        "test": "Test split",
+        "tau_gain_top_share": "True gain of the top share",
+        "qini_coefficient": "Qini coefficient",
+        "auuc": "Area under the uplift curve",
+        "uplift_top_share": "Uplift of the top share",
+        "auc_persuadable": "AUC for persuadable contacts",
+        "spearman_effect": "Rank correlation with the true effect",
+        "pearson_effect": "Correlation with the true effect",
+        "share_of_perfect_gain": "Share of perfect gain"
       }
     },
     "run": {
@@ -282,6 +311,142 @@
       "started": "Scoring started.",
       "disabledMlOff": "Turn ML on in ML settings first.",
       "disabledNoModel": "No model is available for this kind yet."
+    },
+    "evaluation": {
+      "title": "Model evaluation",
+      "back": "Model registry",
+      "loadFailed": "Could not load the evaluation of this model.",
+      "empty": {
+        "title": "No evaluation for this model",
+        "description": "Only trained uplift models come with an evaluation report. This one has none, for example because it is a lifetime value or demo model."
+      },
+      "dataNote": "These numbers come from semi-synthetic data in which the true effect of the email is known by construction. They show how well the model recovers a known effect, not how it will perform on your real customers.",
+      "meta": {
+        "scenario": "Scenario",
+        "split": "Evaluated on",
+        "rows": "Contacts",
+        "splitValue": "{split} split"
+      },
+      "units": {
+        "points": "p.p."
+      },
+      "metricsSection": {
+        "title": "Metrics",
+        "subtitle": "Every metric with its 95 % bootstrap interval where one was computed.",
+        "caption": "Evaluation metrics of the model",
+        "metric": "Metric",
+        "value": "Value",
+        "interval": "95 % interval",
+        "none": "–"
+      },
+      "metrics": {
+        "share_of_perfect_gain": {
+          "label": "Share of perfect gain",
+          "hint": "How much of the gain an ideal ranking delivers the model captures at the targeted share. 100 % is the ideal ranking, 0 % is random targeting."
+        },
+        "spearman_true_effect": {
+          "label": "Rank correlation with the true effect",
+          "hint": "Spearman correlation between the predicted uplift and the true effect of each contact. 1 is a perfect order, 0 is no relation."
+        },
+        "pehe": {
+          "label": "Effect error (PEHE)",
+          "hint": "Root mean squared error of the predicted effect against the true effect, in percent points of purchase probability. Lower is better."
+        },
+        "ate_bias": {
+          "label": "Average effect bias",
+          "hint": "Mean predicted effect minus the true average effect, in percent points. Close to 0 is better; a positive value means the model overstates the effect."
+        },
+        "policy_value_top": {
+          "label": "Value of targeting the top share",
+          "hint": "Mean true effect among the contacts the model would target, in percent points. Higher is better."
+        },
+        "qini_expected": {
+          "label": "Qini coefficient (true effect)",
+          "hint": "Area between the Qini curve of the model and random targeting, computed with the true expected outcomes. Higher is better."
+        },
+        "qini_observed": {
+          "label": "Qini coefficient (observed)",
+          "hint": "The same area computed only from observed outcomes of treated and control contacts, as in a real campaign. Noisier than the true-effect version."
+        },
+        "auuc_observed": {
+          "label": "Area under the uplift curve (observed)",
+          "hint": "Area under the cumulative uplift curve computed from observed outcomes. Higher is better."
+        },
+        "dr_policy_value": {
+          "label": "Doubly robust policy value",
+          "hint": "Value of the targeting rule estimated from observed data with a doubly robust estimator, in percent points. Higher is better."
+        },
+        "auc_persuadable": {
+          "label": "AUC for persuadable contacts",
+          "hint": "How well the predicted uplift separates contacts with a positive true effect from the rest. 0.5 is chance, 1 is perfect."
+        }
+      },
+      "charts": {
+        "shareAxis": "Share of contacts targeted",
+        "unknown": "n/a",
+        "dataTable": "Data table",
+        "series": {
+          "model": "Model",
+          "random": "Random targeting",
+          "perfect": "Perfect ranking",
+          "predicted": "Predicted uplift",
+          "true": "True uplift",
+          "observed": "Observed uplift"
+        },
+        "qini": {
+          "title": "Qini curve",
+          "description": "Extra conversions per 100 contacts of the whole split when the top share, ranked by predicted uplift, is targeted. The closer the model is to the perfect ranking, the better.",
+          "yAxis": "Extra conversions per 100 contacts",
+          "summary": "Qini curve. Targeting {share} of contacts gives {model} extra conversions per 100 contacts with the model, {random} with random targeting and {perfect} with a perfect ranking.",
+          "tableCaption": "Qini curve values"
+        },
+        "uplift": {
+          "title": "Cumulative uplift",
+          "description": "Mean true effect of the email among the targeted share of contacts, ranked by predicted uplift. A good model starts high and falls toward the average effect.",
+          "yAxis": "Mean uplift, percent points",
+          "summary": "Cumulative uplift curve. Among the top {share} of contacts the mean true uplift is {model} percent points with the model, {random} with random targeting and {perfect} with a perfect ranking.",
+          "tableCaption": "Cumulative uplift curve values"
+        },
+        "deciles": {
+          "title": "Uplift by decile",
+          "description": "Contacts are split into ten equal groups by predicted uplift; decile 1 has the highest. Bars show the observed difference between treated and control contacts with its 95 % interval; the lines show what the model predicted and the true effect.",
+          "yAxis": "Uplift, percent points",
+          "decile": "Decile",
+          "rows": "Contacts",
+          "interval": "95 % interval of observed uplift",
+          "summary": "Uplift by decile. In decile 1 the model predicted {predicted} percent points, the true effect is {truth} and the observed uplift is {observed}.",
+          "tableCaption": "Uplift by decile values"
+        },
+        "tooltipShare": "{share} of contacts"
+      }
+    },
+    "compare": {
+      "title": "Compare models",
+      "subtitle": "Qini curves and metrics of the chosen uplift models side by side.",
+      "back": "Model registry",
+      "noSelection": "Pick two to four uplift models in the registry to compare them.",
+      "tooShort": "Pick at least two uplift models in the registry to compare them.",
+      "unknownVersions": "{count, plural, one {# chosen version is not in the registry and was left out.} other {# chosen versions are not in the registry and were left out.}}",
+      "tooMany": "Only the first {max} versions are shown.",
+      "loadFailed": "Could not load the evaluations to compare.",
+      "missing": "No evaluation for this model",
+      "scenarioMismatch": "These models were evaluated on different scenarios, so their curves are not directly comparable.",
+      "chart": {
+        "title": "Qini curves",
+        "description": "All chosen models against random targeting. The higher a curve, the more extra conversions per 100 contacts that model finds at the same share targeted.",
+        "summary": "Qini curves of {count} models. At {share} of contacts targeted: {values}.",
+        "tableCaption": "Qini curve values of the compared models",
+        "randomFrom": "Random targeting"
+      },
+      "metricsTitle": "Metrics side by side",
+      "metricsCaption": "Metrics of the compared models",
+      "makeActive": "Make active",
+      "makingActive": "Saving...",
+      "inUse": "In use",
+      "unavailable": "Unavailable",
+      "activated": "{version} is now the uplift model in use.",
+      "conflict": "The ML settings changed elsewhere. Reloaded; try again.",
+      "activateFailed": "Could not change the model in use."
     }
   }
 }

@@ -95,13 +95,11 @@
       "saved": "Member updated."
     },
     "deactivate": "Deactivate",
-    "deactivateConfirm": "Deactivate this member? They will lose access immediately.",
     "deactivateModal": {
       "title": "Deactivate member",
       "description": "Are you sure you want to deactivate {name}? They will immediately lose access to the organization.",
       "deactivated": "Member deactivated."
     },
-    "loadMore": "Load more",
     "loadFailed": "Members could not be loaded.",
     "pending": {
       "title": "Pending invitations",
@@ -129,11 +127,9 @@
     "searchPlaceholder": "Search teams...",
     "name": "Team name",
     "create": "Create team",
-    "rename": "Rename",
     "save": "Save",
     "cancel": "Cancel",
     "delete": "Delete",
-    "deleteConfirm": "Delete this team?",
     "editTeam": "Edit {name}",
     "deleteTeam": "Delete {name}",
     "columns": {
@@ -157,7 +153,6 @@
       "deleted": "Team deleted."
     },
     "empty": "No teams yet.",
-    "loadMore": "Load more",
     "loadFailed": "Teams could not be loaded."
   },
   "audit": {
@@ -200,7 +195,6 @@
     },
     "invalidDateRange": "The start date must not be after the end date.",
     "empty": "No events yet.",
-    "loadMore": "Load more",
     "loadFailed": "The audit log could not be loaded."
   },
   "customFields": {

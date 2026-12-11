@@ -15,12 +15,13 @@ import {
 import { shouldPollProgress } from "@/features/campaigns/progress/progress-state";
 import { backendJson } from "@/lib/api/bff-client";
 import type { Schemas } from "@/lib/api/schemas";
+import { BACKEND_PATHS } from "@/constants/routes";
 
 export function useCampaignApi() {
   const locale = useLocale();
 
   function createCampaign(body: Schemas["CampaignRequest"]): Promise<Campaign> {
-    return backendJson<Campaign>("/campaigns", {
+    return backendJson<Campaign>(BACKEND_PATHS.campaigns, {
       method: "POST",
       body,
       locale,
@@ -32,25 +33,25 @@ export function useCampaignApi() {
     body: Schemas["CampaignRequest"],
   ): Promise<Campaign> {
     return backendJson<Campaign>(
-      "/campaigns/{id}",
+      BACKEND_PATHS.campaignById,
       { method: "PUT", body, locale },
-      `/campaigns/${encodeURIComponent(id)}`,
+      { id },
     );
   }
 
   function prepareCampaign(id: string): Promise<Campaign> {
     return backendJson<Campaign>(
-      "/campaigns/{id}/prepare",
+      BACKEND_PATHS.campaignPrepare,
       { method: "POST", locale },
-      `/campaigns/${encodeURIComponent(id)}/prepare`,
+      { id },
     );
   }
 
   function getCampaign(id: string): Promise<Campaign> {
     return backendJson<Campaign>(
-      "/campaigns/{id}",
+      BACKEND_PATHS.campaignById,
       { locale },
-      `/campaigns/${encodeURIComponent(id)}`,
+      { id },
     );
   }
 
@@ -69,9 +70,9 @@ export function useCampaignReview(
     queryKey: queryKeys.campaignReview(id ?? ""),
     queryFn: () =>
       backendJson<CampaignReview>(
-        "/campaigns/{id}/review",
+        BACKEND_PATHS.campaignReview,
         { locale },
-        `/campaigns/${encodeURIComponent(id ?? "")}/review`,
+        { id: id ?? "" },
       ),
     enabled: Boolean(id) && enabled,
     staleTime: 0,
@@ -87,7 +88,7 @@ export function useCampaigns(filters: CampaignFilters = {}) {
   return useQuery({
     queryKey: queryKeys.campaignsList({ ...filters }),
     queryFn: () =>
-      backendJson<CampaignPage>("/campaigns", {
+      backendJson<CampaignPage>(BACKEND_PATHS.campaigns, {
         locale,
         query: {
           q: filters.q?.trim() || undefined,
@@ -109,11 +110,7 @@ export function useCampaign(id: string) {
   return useQuery({
     queryKey: queryKeys.campaign(id),
     queryFn: () =>
-      backendJson<Campaign>(
-        "/campaigns/{id}",
-        { locale },
-        `/campaigns/${encodeURIComponent(id)}`,
-      ),
+      backendJson<Campaign>(BACKEND_PATHS.campaignById, { locale }, { id }),
     staleTime: 0,
     retry: false,
     // A sending campaign changes status on its own (to completed).

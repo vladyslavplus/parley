@@ -2,7 +2,6 @@ using System.Text.Json;
 using Mediator;
 using Microsoft.EntityFrameworkCore;
 using Parley.Crm.Contracts.Errors;
-using Parley.Crm.Contracts.Events;
 using Parley.Crm.Domain.Activities;
 using Parley.Crm.Domain.Deals;
 using Parley.Crm.Domain.Pipelines;
@@ -13,7 +12,6 @@ using Parley.Crm.Shared.Deals;
 using Parley.Crm.Shared.Owners;
 using Parley.Crm.Shared.Text;
 using Parley.Identity.Contracts.Authorization;
-using Parley.SharedKernel.Outbox.Publishing;
 using Parley.SharedKernel.Persistence.Concurrency;
 using Parley.SharedKernel.Persistence.Conventions;
 using Parley.SharedKernel.Results;
@@ -22,8 +20,7 @@ using Parley.SharedKernel.Tenancy.Abstractions;
 namespace Parley.Crm.Features.Deals.Move;
 
 /// <summary>
-/// Moves a deal in one transaction: the board position, the stage history, the timeline entries and the outbox
-/// events are written together with the deal's row-version check. Two moves of one deal from the same version
+/// Moves a deal in one transaction: the board position, the stage history and the timeline entries are written together with the deal's row-version check. Two moves of one deal from the same version
 /// cannot both commit: the second one matches no row and returns 409.
 /// </summary>
 public sealed class MoveDealCommandHandler(
@@ -32,7 +29,6 @@ public sealed class MoveDealCommandHandler(
     ICurrentUser currentUser,
     IDataScope dataScope,
     OwnerDirectory ownerDirectory,
-    IModuleOutbox<CrmDbContext> outbox,
     TimeProvider timeProvider) : IRequestHandler<MoveDealCommand, Result<DealView>>
 {
     public async ValueTask<Result<DealView>> Handle(MoveDealCommand command, CancellationToken cancellationToken)
@@ -106,15 +102,6 @@ public sealed class MoveDealCommandHandler(
                 OccurredAt = now.UtcDateTime,
                 SourceEventId = eventId,
             });
-            outbox.Add(new DealStageChanged
-            {
-                EventId = eventId,
-                DealId = deal.Id,
-                FromStageId = previousStageId,
-                ToStageId = stage.Id,
-                Status = stage.Kind,
-                OccurredAt = now,
-            });
         }
 
         if (statusChanged && PipelineStageKinds.IsTerminal(stage.Kind))
@@ -131,14 +118,6 @@ public sealed class MoveDealCommandHandler(
                 Payload = JsonSerializer.Serialize(new { stageName = stage.Name, status = stage.Kind }),
                 OccurredAt = now.UtcDateTime,
                 SourceEventId = eventId,
-            });
-            outbox.Add(new DealClosed
-            {
-                EventId = eventId,
-                DealId = deal.Id,
-                OwnerUserId = deal.OwnerUserId,
-                Status = stage.Kind,
-                OccurredAt = now,
             });
         }
 

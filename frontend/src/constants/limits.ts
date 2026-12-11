@@ -1,5 +1,4 @@
 export const LIMITS = {
-  defaultPageSize: 20,
   // The bell polls the unread count only while the tab is visible.
   notificationsPollIntervalMs: 45_000,
   // The bell shows this many unread items as a count; above it, "99+".
@@ -8,6 +7,8 @@ export const LIMITS = {
   overdueBadgeCap: 99,
   // Latest items shown in the bell dropdown.
   notificationsPopoverSize: 5,
+  // The comparison page shows at most this many model versions at once.
+  maxComparedModels: 4,
   // A scoring run is polled this often while it is queued or running.
   scoringRunPollIntervalMs: 2_000,
   // The Telegram link is polled this often while a link code is pending.
@@ -16,7 +17,6 @@ export const LIMITS = {
   telegramCodeTickMs: 1_000,
   searchDebounceMs: 200,
   searchMinQueryLength: 2,
-  searchMaxQueryLength: 100,
   exportPollIntervalMs: 1500,
   passwordMinLength: 8,
   passwordMaxLength: 256,
@@ -54,7 +54,6 @@ export const LIMITS = {
   companyDomainMaxLength: 255,
   companyCountryMaxLength: 2,
   companyIndustryMaxLength: 100,
-  crmListDefaultLimit: 20,
   crmLookupLimit: 100,
   companyPickerLimit: 20,
   contactPickerLimit: 20,
@@ -62,18 +61,18 @@ export const LIMITS = {
   dealTitleMaxLength: 200,
   dealAmountMax: 1_000_000_000,
   stageNameMaxLength: 100,
-  pipelineNameMaxLength: 100,
   kanbanColumnPageSize: 20,
   defaultCurrency: "USD",
   taskTitleMaxLength: 200,
   taskNotesMaxLength: 2000,
   noteBodyMaxLength: 4000,
   dealPickerLimit: 20,
+  // Deals listed on a contact or company record: the newest ones, one request.
+  recordDealsLimit: 100,
   tasksPageSize: 20,
   maxTasksPageSize: 100,
   nextStepTasksLimit: 3,
   activitiesPageSize: 20,
-  maxNotesPageSize: 100,
   ordersPageSize: 20,
   campaignAutosaveDebounceMs: 800,
   campaignReviewPollMs: 2000,

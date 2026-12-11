@@ -3,7 +3,6 @@
 import {
   keepPreviousData,
   queryOptions,
-  useInfiniteQuery,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
@@ -15,11 +14,13 @@ import { queryKeys } from "@/constants/query-keys";
 import { backendJson } from "@/lib/api/bff-client";
 import type { Schemas } from "@/lib/api/schemas";
 import { describeError, toApiError } from "@/lib/errors";
+import { BACKEND_PATHS } from "@/constants/routes";
 
 export function meQueryOptions(locale: string) {
   return queryOptions({
     queryKey: queryKeys.me(),
-    queryFn: () => backendJson<Schemas["CurrentUserView"]>("/me", { locale }),
+    queryFn: () =>
+      backendJson<Schemas["CurrentUserView"]>(BACKEND_PATHS.me, { locale }),
     staleTime: LIMITS.meStaleTimeMs,
     placeholderData: keepPreviousData,
   });
@@ -35,59 +36,16 @@ export function useMyOrganizations() {
   return useQuery({
     queryKey: queryKeys.myOrganizations(),
     queryFn: () =>
-      backendJson<Schemas["MyOrganizationView"][]>("/me/organizations", {
-        locale,
-      }),
+      backendJson<Schemas["MyOrganizationView"][]>(
+        BACKEND_PATHS.myOrganizations,
+        {
+          locale,
+        },
+      ),
     staleTime: LIMITS.meStaleTimeMs,
     placeholderData: keepPreviousData,
   });
 }
-
-function usePagedList<
-  TPage extends { items: unknown[]; nextCursor: string | null },
->(
-  queryKey: readonly unknown[],
-  path: "/members" | "/teams" | "/invitations" | "/audit-events",
-  enabled: boolean,
-) {
-  const locale = useLocale();
-  return useInfiniteQuery({
-    queryKey,
-    enabled,
-    initialPageParam: null as string | null,
-    queryFn: ({ pageParam }) =>
-      backendJson<TPage>(path, {
-        locale,
-        query: { after: pageParam, limit: LIMITS.defaultPageSize },
-      }),
-    getNextPageParam: (last) => last.nextCursor,
-  });
-}
-
-export const useMembers = (enabled = true) =>
-  usePagedList<Schemas["KeysetCursorPageOfMemberView"]>(
-    queryKeys.members(),
-    "/members",
-    enabled,
-  );
-export const useInvitations = (enabled = true) =>
-  usePagedList<Schemas["KeysetCursorPageOfInvitationView"]>(
-    queryKeys.invitations(),
-    "/invitations",
-    enabled,
-  );
-export const useTeams = (enabled = true) =>
-  usePagedList<Schemas["KeysetCursorPageOfTeamView"]>(
-    queryKeys.teams(),
-    "/teams",
-    enabled,
-  );
-export const useAuditEvents = (enabled = true) =>
-  usePagedList<Schemas["KeysetCursorPageOfAuditEventView"]>(
-    queryKeys.audit(),
-    "/audit-events",
-    enabled,
-  );
 
 export function membersListQueryOptions(
   params: {
@@ -116,10 +74,13 @@ export function membersListQueryOptions(
   return queryOptions({
     queryKey: queryKeys.membersList(normalized),
     queryFn: () =>
-      backendJson<Schemas["KeysetCursorPageOfMemberView"]>("/members", {
-        locale,
-        query: normalized,
-      }),
+      backendJson<Schemas["KeysetCursorPageOfMemberView"]>(
+        BACKEND_PATHS.members,
+        {
+          locale,
+          query: normalized,
+        },
+      ),
     placeholderData: keepPreviousData,
     staleTime: LIMITS.queryStaleTimeMs,
   });
@@ -159,10 +120,13 @@ export function invitationsListQueryOptions(
   return queryOptions({
     queryKey: queryKeys.invitationsList(normalized),
     queryFn: () =>
-      backendJson<Schemas["KeysetCursorPageOfInvitationView"]>("/invitations", {
-        locale,
-        query: normalized,
-      }),
+      backendJson<Schemas["KeysetCursorPageOfInvitationView"]>(
+        BACKEND_PATHS.invitations,
+        {
+          locale,
+          query: normalized,
+        },
+      ),
     placeholderData: keepPreviousData,
     staleTime: LIMITS.queryStaleTimeMs,
   });
@@ -200,7 +164,7 @@ export function teamsListQueryOptions(
   return queryOptions({
     queryKey: queryKeys.teamsList(normalized),
     queryFn: () =>
-      backendJson<Schemas["KeysetCursorPageOfTeamView"]>("/teams", {
+      backendJson<Schemas["KeysetCursorPageOfTeamView"]>(BACKEND_PATHS.teams, {
         locale,
         query: normalized,
       }),
@@ -250,7 +214,7 @@ export function auditListQueryOptions(
     queryKey: queryKeys.auditList(normalized),
     queryFn: () =>
       backendJson<Schemas["KeysetCursorPageOfAuditEventView"]>(
-        "/audit-events",
+        BACKEND_PATHS.auditEvents,
         {
           locale,
           query: normalized,

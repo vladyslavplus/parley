@@ -49,7 +49,10 @@ public sealed class TaskAccessTests(PostgresFixture postgres, MailpitFixture mai
         (await TaskApi.ListIdsAsync(repClient, CrmRoutes.TasksMine, "limit=100", token)).Should().Equal(TaskApi.IdOf(repTask));
         (await TaskApi.ListIdsAsync(admin, CrmRoutes.TasksMine, "limit=100", token)).Should().Equal(TaskApi.IdOf(adminTask));
 
-        var hidden = await repClient.GetAsync(PipelineApi.Route(CrmRoutes.TaskById, TaskApi.IdOf(adminTask)), token);
+        var hidden = await repClient.PutAsJsonAsync(
+            PipelineApi.Route(CrmRoutes.TaskById, TaskApi.IdOf(adminTask)),
+            new { version = TaskApi.VersionOf(adminTask), title = "Rep edit" },
+            token);
         hidden.StatusCode.Should().Be(HttpStatusCode.NotFound);
 
         var assignToAdmin = await repClient.PostAsJsonAsync(

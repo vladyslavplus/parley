@@ -127,6 +127,10 @@ public sealed class ScoringRunIntegrationTests(PostgresFixture postgres, Mailpit
 
     private const string IsAvailableProperty = "isAvailable";
 
+    private const string IsDefaultProperty = "isDefault";
+
+    private const string LearnerProperty = "learner";
+
     private const string EffectiveUpliftVersionProperty = "effectiveUpliftVersion";
 
     private const string ItemsProperty = "items";
@@ -937,6 +941,8 @@ public sealed class ScoringRunIntegrationTests(PostgresFixture postgres, Mailpit
         var uplift = synced.EnumerateArray().Single(model => model.GetProperty("modelName").GetString() == FakeScoringService.ModelName);
         uplift.GetProperty(SegmentRulesProperty).GetProperty("persuadable_uplift_at_least").GetDecimal().Should().Be(0.1m);
         uplift.GetProperty(SegmentRulesProperty).GetProperty("sure_thing_control_rate_at_least").GetDecimal().Should().Be(0.35m);
+        uplift.GetProperty(LearnerProperty).GetString().Should().Be(FakeScoringService.Learner);
+        uplift.GetProperty(IsDefaultProperty).GetBoolean().Should().BeTrue();
 
         // An older service omits the field: the sync still succeeds and the rules read as unknown.
         _scoring.OmitSegmentRules = true;

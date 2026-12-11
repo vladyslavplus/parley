@@ -37,9 +37,6 @@ public sealed class AuthOptions
 
     public TimeSpan LockoutDuration { get; set; } = AuthDefaults.LockoutDuration;
 
-    /// <summary>Absolute origin of the web app that hosts the confirmation and reset pages.</summary>
-    public string PublicBaseUrl { get; set; } = string.Empty;
-
     public string ConfirmEmailPath { get; set; } = AuthDefaults.ConfirmEmailPath;
 
     public string ResetPasswordPath { get; set; } = AuthDefaults.ResetPasswordPath;

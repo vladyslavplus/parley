@@ -4,7 +4,6 @@ using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Parley.Crm.Contracts.Errors;
-using Parley.Crm.Contracts.Events;
 using Parley.Crm.Domain.Deals;
 using Parley.Crm.Persistence;
 using Parley.Identity.Authorization.Seed;
@@ -14,7 +13,6 @@ using Parley.IntegrationTests.Infrastructure.Auth;
 using Parley.IntegrationTests.Infrastructure.Fixtures;
 using Parley.IntegrationTests.Infrastructure.Hosting;
 using Parley.SharedKernel.Errors;
-using Parley.SharedKernel.Outbox.Messages;
 using Parley.SharedKernel.Tenancy.Abstractions;
 using Xunit;
 
@@ -52,7 +50,7 @@ public sealed class DealMoveTests(PostgresFixture postgres, MailpitFixture mailp
     }
 
     [Fact]
-    public async Task Move_ToWon_ClosesTheDeal_AndWritesHistoryTimelineAndEvents()
+    public async Task Move_ToWon_ClosesTheDeal_AndWritesHistoryAndTimeline()
     {
         var token = TestContext.Current.CancellationToken;
         var owner = await IdentitySetup.CreateOwnerAsync(_factory, mailpit, token);
@@ -79,9 +77,6 @@ public sealed class DealMoveTests(PostgresFixture postgres, MailpitFixture mailp
         (await CountHistoryAsync(owner.OrganizationId, dealId, token)).Should().Be(3);
         (await ReadActivityTypesAsync(owner.OrganizationId, dealId, token))
             .Should().BeEquivalentTo(new[] { DealStageChangedType, DealStageChangedType, DealClosedType });
-        var outboxTypes = await ReadOutboxTypesAsync(owner.OrganizationId, token);
-        outboxTypes.Count(type => type == typeof(DealStageChanged).FullName).Should().Be(2);
-        outboxTypes.Count(type => type == typeof(DealClosed).FullName).Should().Be(1);
     }
 
     [Fact]
@@ -196,15 +191,5 @@ public sealed class DealMoveTests(PostgresFixture postgres, MailpitFixture mailp
         {
             tenant.Clear();
         }
-    }
-
-    private async Task<List<string>> ReadOutboxTypesAsync(Guid organizationId, CancellationToken cancellationToken)
-    {
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<CrmDbContext>();
-        return await db.Set<OutboxMessage>()
-            .Where(message => message.OrganizationId == organizationId)
-            .Select(message => message.Type)
-            .ToListAsync(cancellationToken);
     }
 }

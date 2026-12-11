@@ -39,13 +39,6 @@ public static class TaskApi
     public static Task<HttpResponseMessage> ReopenAsync(HttpClient client, Guid taskId, uint version, CancellationToken cancellationToken) =>
         client.PostAsJsonAsync(PipelineApi.Route(CrmRoutes.TaskReopen, taskId), new { version }, cancellationToken);
 
-    public static async Task<JsonElement> ReadAsync(HttpClient client, Guid taskId, CancellationToken cancellationToken)
-    {
-        var response = await client.GetAsync(PipelineApi.Route(CrmRoutes.TaskById, taskId), cancellationToken);
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        return await AuthTestClient.ReadJsonAsync(response, cancellationToken);
-    }
-
     /// <summary>Identifiers of one page of a task list route, in list order.</summary>
     public static async Task<List<Guid>> ListIdsAsync(HttpClient client, string route, string query, CancellationToken cancellationToken)
     {

@@ -223,10 +223,21 @@ is marked unavailable: it stays as history and cannot be activated.
 ### Reproduce the models and the research results
 
 The semi-synthetic demo `crm_uplift` model (provenance `semi_synthetic`; covariates and baseline outcomes are real, the
-effect is injected):
+effect of a message is simulated by the generator in `ml/configs/crm_uplift_generator.yaml`, which is fixed before any model
+is fit). The learner comparison chooses the served learner on validation rows; training writes one artifact per learner
+with an `evaluation.json` (metrics with known effect, curves, deciles):
 
 ```powershell
+uv run --directory ml --group train python -m parley_ml.uplift.compare_crm_demo
 uv run --directory ml --group train python -m parley_ml.uplift.train_crm_demo --config configs/crm_uplift_demo.yaml
+```
+
+The learner benchmark over the generator grid (80 scenarios, repeated customer-level cross-fitting, customer-bootstrap
+intervals, Holm-adjusted pre-registered comparisons; report in `ml/results/crm_uplift_benchmark.md`). The run is long, so it
+runs in the background and logs to `ml/artifacts/logs/`:
+
+```powershell
+uv run --directory ml --group train python -m parley_ml.uplift.benchmark --config configs/crm_uplift_benchmark.yaml
 ```
 
 RQ1 (uplift on the Criteo research dataset; the test split is opened only by the recorded test phase):
@@ -322,7 +333,7 @@ one the API runs normally and `GET /telegram/status` reports `enabled: false`.
 1. In Telegram, open `@BotFather`, send `/newbot`, and follow the prompts. Keep the token it returns and the bot's
    username (without the `@`).
 2. Set the secrets from the environment, never in a committed file: `Telegram__BotToken` (the token) and
-   `Telegram__BotUsername` (the username). Also set `Notifications__PublicWebBaseUrl` to the web app address, because
+   `Telegram__BotUsername` (the username). Also set `Platform__PublicWebBaseUrl` to the web app address, because
    the messages link to it.
 3. Choose how updates arrive with `Telegram__Mode`:
    - `Polling` (default): the API asks Telegram for updates. It works on a local machine with no public address.
@@ -343,7 +354,7 @@ fake bot client. `/today` shows actions and links, never contact names.
 | `Telegram__BotUsername` | `Telegram:BotUsername` | Username for the deep link |
 | `Telegram__WebhookSecret` | `Telegram:WebhookSecret` | Secret of the webhook header |
 | `Telegram__Mode` | `Telegram:Mode` | `Polling` or `Webhook` |
-| `Notifications__PublicWebBaseUrl` | `Notifications:PublicWebBaseUrl` | Web app address for message links |
+| `Platform__PublicWebBaseUrl` | `Platform:PublicWebBaseUrl` | Web app address for message links (shared by sign-in emails, Telegram and unsubscribe pages) |
 
 ## Campaign sending
 
@@ -353,7 +364,6 @@ Campaign email needs these settings (`Campaigns:Send`); the API validates them a
 | --- | --- |
 | `Campaigns__Send__UnsubscribeTokenKey` | HMAC key of the unsubscribe links, at least 32 characters |
 | `Campaigns__Send__PublicApiBaseUrl` | Absolute API address for the one-click unsubscribe POST |
-| `Campaigns__Send__PublicWebBaseUrl` | Absolute web address for the unsubscribe page |
 | `Campaigns__Send__MessageIdDomain` | Domain of the deterministic `Message-ID` of each mail |
 
 ## Rate limits behind the web BFF
@@ -367,7 +377,7 @@ loopback addresses.
 ## Limitations
 
 - The demo `crm_uplift` model is semi-synthetic: its covariates and baseline outcomes are real, its treatment effect is
-  injected. It validates the pipeline and the ranking code; it is not an estimate of a real email effect.
+  simulated with a known individual size. It validates the pipeline and the ranking code; it is not an estimate of a real email effect.
 - The demo workspace is generated data. Contacts, names, companies, deals, tasks and notes are synthesized; orders and
   the retail data behind them come from Online Retail II. The historic A/A and simulated campaigns are fixtures.
 - The Criteo research results validate the method on anonymized advertising features, not CRM fields or email; that

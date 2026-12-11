@@ -22,7 +22,7 @@ namespace Parley.Campaigns.Features.Campaigns.DemoSeed;
 /// Creates the historic demo campaigns of the demo seed (domain model 11). Both run through the production code: the
 /// audience freeze, the send job and the attribution job. The send job routes <c>demo_seed</c> campaigns to the demo
 /// sender, so nothing reaches SMTP. The injected-effect campaign also gets its simulated orders, written before its
-/// attribution from the campaign effect (the documented effect function of <c>ml/configs/crm_uplift_demo.yaml</c> times
+/// attribution from the campaign effect (the documented effect function of <c>ml/configs/crm_demo_campaign_effect.yaml</c> times
 /// the multiplier of <see cref="CampaignDemoSpecs"/>), with every feature taken as of its send time. Both campaigns are
 /// dated back to the dataset timeline: they start at the dataset end minus the send offset.
 /// </summary>

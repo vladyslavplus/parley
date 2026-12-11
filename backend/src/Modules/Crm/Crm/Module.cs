@@ -37,7 +37,7 @@ namespace Parley.Crm;
 public static class Module
 {
     /// <summary>
-    /// Registers the CRM module. Options bind from the <c>CrmStorage</c> section. The migrations
+    /// Registers the CRM module. The migrations
     /// hosted service is registered before the outbox dispatcher, which reads the crm schema
     /// as soon as it starts.
     /// </summary>
@@ -46,8 +46,6 @@ public static class Module
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
 
-        services.AddOptions<CrmStorageOptions>()
-            .Bind(configuration.GetSection(CrmStorageOptions.SectionName));
         services.AddOptions<CrmExportOptions>()
             .Bind(configuration.GetSection(CrmExportOptions.SectionName));
         services.AddOptions<CrmTaskOptions>()

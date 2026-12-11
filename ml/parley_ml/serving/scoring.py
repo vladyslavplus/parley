@@ -1,4 +1,4 @@
-"""Scoring math shared by the service and the stub artifact: S-learner uplift, segment mapping and CLV closed forms."""
+"""Scoring math shared by the service and the stub artifact: uplift per learner, segment mapping and CLV closed forms."""
 
 from __future__ import annotations
 
@@ -7,7 +7,14 @@ from typing import Final
 
 import numpy as np
 
-from parley_ml.serving.artifacts import UpliftPayload
+from parley_ml.serving.artifacts import (
+    UPLIFT_CONTROL_FILE,
+    UPLIFT_LEARNER_S,
+    UPLIFT_LEARNER_T,
+    UPLIFT_MODEL_FILE,
+    UPLIFT_TREATED_FILE,
+    UpliftPayload,
+)
 from parley_ml.serving.clv import (
     BetaGeoParameters,
     GammaGammaParameters,
@@ -37,14 +44,24 @@ def s_layout(treatment: np.ndarray, features: np.ndarray) -> np.ndarray:
 
 
 def predict_uplift(payload: UpliftPayload, matrix: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """S-learner: the one booster predicts the response probability with the treatment flag set to 1 and to 0."""
+    """Response probabilities under treatment and under control, from the learner the artifact names.
+
+    S-learner: the one booster gets the treatment flag set to 1 and to 0. T-learner: each arm's booster scores the rows.
+    """
     rows = matrix.shape[0]
     if rows == 0:
         empty = np.zeros(0, dtype=np.float64)
         return empty, empty
-    p_treated = np.asarray(payload.booster.inplace_predict(s_layout(np.ones(rows, dtype=np.int8), matrix)), dtype=np.float64)
-    p_control = np.asarray(payload.booster.inplace_predict(s_layout(np.zeros(rows, dtype=np.int8), matrix)), dtype=np.float64)
-    return p_treated, p_control
+    if payload.learner == UPLIFT_LEARNER_S:
+        model = payload.boosters[UPLIFT_MODEL_FILE]
+        p_treated = model.inplace_predict(s_layout(np.ones(rows, dtype=np.int8), matrix))
+        p_control = model.inplace_predict(s_layout(np.zeros(rows, dtype=np.int8), matrix))
+    elif payload.learner == UPLIFT_LEARNER_T:
+        p_treated = payload.boosters[UPLIFT_TREATED_FILE].inplace_predict(matrix)
+        p_control = payload.boosters[UPLIFT_CONTROL_FILE].inplace_predict(matrix)
+    else:
+        raise ValueError(f"no uplift scoring for learner {payload.learner!r}")
+    return np.asarray(p_treated, dtype=np.float64), np.asarray(p_control, dtype=np.float64)
 
 
 def segment_of(uplift: float, p_control: float, rules: dict[str, float]) -> str:

@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from typing import Any, Final, Literal
+from typing import Annotated, Any, Final, Literal, get_args
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 FEATURE_SCHEMA_VERSION: Final = 1
 MAX_HORIZON_DAYS: Final = 3_650
@@ -21,6 +21,7 @@ CODE_BATCH_TOO_LARGE: Final = "ml.request.batch_too_large"
 CODE_AUTH_INVALID_KEY: Final = "ml.auth.invalid_key"
 CODE_UNKNOWN_VERSION: Final = "ml.score.unknown_model_version"
 CODE_SCHEMA_MISMATCH: Final = "ml.score.feature_schema_mismatch"
+CODE_EVALUATION_NOT_FOUND: Final = "ml.evaluation.not_found"
 CODE_INTERNAL: Final = "ml.internal.unexpected"
 
 
@@ -68,6 +69,16 @@ class ModelEntry(_Strict):
         description=(
             "Segment thresholds from the manifest; null for a model without segment rules (clv) and for an "
             "unavailable model."
+        )
+    )
+    learner: str | None = Field(
+        description=(
+            "Uplift learner named by the manifest: s_learner or t_learner. Null for clv and for an unreadable manifest."
+        )
+    )
+    is_default: bool = Field(
+        description=(
+            "True for exactly one model per kind: the one the service scores with when model_version is omitted."
         )
     )
     status: Literal["available", "unavailable"]
@@ -165,3 +176,93 @@ class ClvScoreResponse(_Strict):
     provenance: str
     scores: list[ClvScore]
     rejected: list[Rejection]
+
+
+# Model evaluation (``evaluation.json`` of a trained artifact) -----------------------------------------------------
+
+EVALUATION_DECILES: Final = 10
+EVALUATION_MIN_CURVE_POINTS: Final = 21
+EVALUATION_MAX_CURVE_POINTS: Final = 101
+
+# A float that is never NaN or infinite: undefined values are null in the file.
+Finite = Annotated[float, Field(allow_inf_nan=False)]
+
+EvaluationMetricKey = Literal[
+    "share_of_perfect_gain",
+    "spearman_true_effect",
+    "pehe",
+    "ate_bias",
+    "policy_value_top",
+    "qini_expected",
+    "qini_observed",
+    "auuc_observed",
+    "dr_policy_value",
+    "auc_persuadable",
+]
+EVALUATION_METRIC_KEYS: Final[tuple[str, ...]] = get_args(EvaluationMetricKey)
+
+
+class EvaluationMetric(_Strict):
+    key: EvaluationMetricKey = Field(description="Closed set of metric keys; the display names live in the frontend.")
+    value: Finite | None = Field(description="Metric value; null when undefined.")
+    ci_low: Finite | None = Field(description="Lower percentile bootstrap bound; null when not computed.")
+    ci_high: Finite | None = Field(description="Upper percentile bootstrap bound; null when not computed.")
+
+
+class EvaluationCurvePoint(_Strict):
+    share: Finite = Field(ge=0, le=1, description="Share of contacts targeted, ranked by predicted uplift.")
+    model: Finite = Field(description="Value when targeting by the model ranking.")
+    random: Finite = Field(description="Expected value of random targeting.")
+    perfect: Finite | None = Field(description="Value of the oracle ranking by true effect; null when unknown.")
+
+
+class EvaluationCurve(_Strict):
+    points: list[EvaluationCurvePoint] = Field(
+        min_length=EVALUATION_MIN_CURVE_POINTS, max_length=EVALUATION_MAX_CURVE_POINTS
+    )
+
+    @field_validator("points")
+    @classmethod
+    def _share_ascends_from_zero_to_one(cls, points: list[EvaluationCurvePoint]) -> list[EvaluationCurvePoint]:
+        shares = [point.share for point in points]
+        if shares[0] != 0 or shares[-1] != 1 or any(left >= right for left, right in zip(shares, shares[1:], strict=False)):
+            raise ValueError("share must ascend strictly from 0 to 1")
+        return points
+
+
+class EvaluationCurves(_Strict):
+    qini: EvaluationCurve = Field(description="Incremental conversions per contact of the whole split.")
+    uplift: EvaluationCurve = Field(description="Mean true uplift among the targeted share.")
+
+
+class EvaluationDecile(_Strict):
+    decile: int = Field(ge=1, le=EVALUATION_DECILES, description="1 is the highest predicted uplift.")
+    rows: int = Field(ge=0)
+    predicted_uplift: Finite
+    true_uplift: Finite | None = Field(description="Mean true effect in the decile; null when unknown.")
+    observed_uplift: Finite | None = Field(description="Treated rate minus control rate; null when a group is empty.")
+    ci_low: Finite | None = Field(description="Lower bound of the 95 % interval of observed_uplift.")
+    ci_high: Finite | None = Field(description="Upper bound of the 95 % interval of observed_uplift.")
+
+
+class ModelEvaluation(_Strict):
+    """What a trained uplift artifact knows about its own quality, measured on a held-out split of semi-synthetic data."""
+
+    model_version: str
+    learner: str = Field(description="Uplift learner of the model: s_learner or t_learner.")
+    split: str = Field(description="Split the numbers were measured on, for example test.")
+    rows: int = Field(ge=1, description="Rows of the split.")
+    data_kind: Literal["semi_synthetic"]
+    scenario: str = Field(description="Generator scenario the model was trained on.")
+    metrics: list[EvaluationMetric] = Field(min_length=1, description="In display order; keys are unique.")
+    curves: EvaluationCurves
+    deciles: list[EvaluationDecile] = Field(min_length=EVALUATION_DECILES, max_length=EVALUATION_DECILES)
+
+    @model_validator(mode="after")
+    def _keys_and_deciles_are_consistent(self) -> ModelEvaluation:
+        keys = [metric.key for metric in self.metrics]
+        if len(set(keys)) != len(keys):
+            raise ValueError("metric keys must be unique")
+        if [row.decile for row in self.deciles] != list(range(1, EVALUATION_DECILES + 1)):
+            raise ValueError("deciles must be numbered 1 to 10 in order")
+        return self

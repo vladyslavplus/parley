@@ -9,7 +9,7 @@ namespace Parley.Api.Startup;
 public static class PlatformOptionsServiceCollectionExtensions
 {
     /// <summary>
-    /// Binds and validates the platform options (database, telemetry, trusted proxies, retry, Hangfire).
+    /// Binds and validates the platform options (database, telemetry, shared platform settings, trusted proxies, retry, Hangfire).
     /// </summary>
     public static IServiceCollection AddPlatformOptions(this IServiceCollection services, IConfiguration configuration)
     {
@@ -22,6 +22,11 @@ public static class PlatformOptionsServiceCollectionExtensions
             .Bind(configuration.GetSection(TelemetryOptions.SectionName))
             .Validate(options => ConfigurationPlaceholders.IsSet(options.OtlpEndpoint) && Uri.TryCreate(options.OtlpEndpoint, UriKind.Absolute, out _), "Telemetry OTLP endpoint must be an absolute URI and must not be a placeholder. Set Telemetry__OtlpEndpoint.")
             .ValidateOnStart();
+
+        services.AddOptions<PlatformOptions>()
+            .Bind(configuration.GetSection(PlatformOptions.SectionName))
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<PlatformOptions>, PlatformOptionsValidator>();
 
         services.AddOptions<TrustedProxyOptions>()
             .Bind(configuration.GetSection(TrustedProxyOptions.SectionName))

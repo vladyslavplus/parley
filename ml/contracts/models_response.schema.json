@@ -20,10 +20,27 @@
           "title": "Feature Schema Version",
           "type": "integer"
         },
+        "is_default": {
+          "description": "True for exactly one model per kind: the one the service scores with when model_version is omitted.",
+          "title": "Is Default",
+          "type": "boolean"
+        },
         "kind": {
           "description": "uplift or clv; unknown when the manifest is unreadable.",
           "title": "Kind",
           "type": "string"
+        },
+        "learner": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Uplift learner named by the manifest: s_learner or t_learner. Null for clv and for an unreadable manifest.",
+          "title": "Learner"
         },
         "metrics": {
           "additionalProperties": true,
@@ -77,6 +94,8 @@
         "trained_at",
         "metrics",
         "segment_rules",
+        "learner",
+        "is_default",
         "status",
         "error_code"
       ],

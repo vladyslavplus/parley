@@ -7,6 +7,7 @@ import { queryKeys } from "@/constants/query-keys";
 import type { Segment, Template } from "@/features/campaigns/types";
 import { backendJson, backendVoid } from "@/lib/api/bff-client";
 import type { Schemas } from "@/lib/api/schemas";
+import { BACKEND_PATHS } from "@/constants/routes";
 
 // Errors are thrown as ApiError so the calling form can map codes and field
 // errors; the library lists are refreshed after every successful change.
@@ -27,7 +28,7 @@ export function useLibraryMutations() {
   async function createTemplate(
     body: Schemas["TemplateRequest"],
   ): Promise<Template> {
-    const created = await backendJson<Template>("/templates", {
+    const created = await backendJson<Template>(BACKEND_PATHS.templates, {
       method: "POST",
       body,
       locale,
@@ -41,9 +42,9 @@ export function useLibraryMutations() {
     body: Schemas["TemplateRequest"],
   ): Promise<Template> {
     const updated = await backendJson<Template>(
-      "/templates/{id}",
+      BACKEND_PATHS.templateById,
       { method: "PUT", body, locale },
-      `/templates/${encodeURIComponent(id)}`,
+      { id },
     );
     await refreshTemplates();
     return updated;
@@ -51,9 +52,9 @@ export function useLibraryMutations() {
 
   async function archiveTemplate(id: string): Promise<void> {
     await backendVoid(
-      "/templates/{id}",
+      BACKEND_PATHS.templateById,
       { method: "DELETE", locale },
-      `/templates/${encodeURIComponent(id)}`,
+      { id },
     );
     await refreshTemplates();
   }
@@ -61,7 +62,7 @@ export function useLibraryMutations() {
   async function createSegment(
     body: Schemas["SegmentRequest"],
   ): Promise<Segment> {
-    const created = await backendJson<Segment>("/segments", {
+    const created = await backendJson<Segment>(BACKEND_PATHS.segments, {
       method: "POST",
       body,
       locale,
@@ -75,9 +76,9 @@ export function useLibraryMutations() {
     body: Schemas["SegmentRequest"],
   ): Promise<Segment> {
     const updated = await backendJson<Segment>(
-      "/segments/{id}",
+      BACKEND_PATHS.segmentById,
       { method: "PUT", body, locale },
-      `/segments/${encodeURIComponent(id)}`,
+      { id },
     );
     await refreshSegments();
     return updated;
@@ -85,9 +86,9 @@ export function useLibraryMutations() {
 
   async function archiveSegment(id: string): Promise<void> {
     await backendVoid(
-      "/segments/{id}",
+      BACKEND_PATHS.segmentById,
       { method: "DELETE", locale },
-      `/segments/${encodeURIComponent(id)}`,
+      { id },
     );
     await refreshSegments();
   }

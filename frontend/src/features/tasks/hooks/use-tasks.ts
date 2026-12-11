@@ -12,12 +12,12 @@ import { queryKeys } from "@/constants/query-keys";
 import { toNumber } from "@/features/campaigns/types";
 import type {
   OverdueCountFilters,
-  Task,
   TaskFilters,
   TaskOverdueCount,
   TaskPage,
 } from "@/features/tasks/types";
 import { backendJson } from "@/lib/api/bff-client";
+import { BACKEND_PATHS } from "@/constants/routes";
 
 export function tasksListQueryOptions(
   filters: TaskFilters = {},
@@ -26,7 +26,7 @@ export function tasksListQueryOptions(
   return queryOptions({
     queryKey: queryKeys.tasksList(filters as Record<string, unknown>),
     queryFn: () =>
-      backendJson<TaskPage>("/tasks", {
+      backendJson<TaskPage>(BACKEND_PATHS.tasks, {
         locale,
         query: {
           after: filters.after ?? undefined,
@@ -54,7 +54,7 @@ export function tasksMineQueryOptions(
   return queryOptions({
     queryKey: queryKeys.tasksMine(filters as Record<string, unknown>),
     queryFn: () =>
-      backendJson<TaskPage>("/tasks/mine", {
+      backendJson<TaskPage>(BACKEND_PATHS.tasksMine, {
         locale,
         query: {
           after: filters.after ?? undefined,
@@ -69,22 +69,6 @@ export function tasksMineQueryOptions(
           order: filters.order || undefined,
         },
       }),
-    staleTime: LIMITS.queryStaleTimeMs,
-    placeholderData: keepPreviousData,
-  });
-}
-
-export function taskQueryOptions(id: string, locale: string) {
-  return queryOptions({
-    queryKey: queryKeys.task(id),
-    queryFn: () =>
-      backendJson<Task>(
-        "/tasks/{id}",
-        {
-          locale,
-        },
-        `/tasks/${encodeURIComponent(id)}`,
-      ),
     staleTime: LIMITS.queryStaleTimeMs,
     placeholderData: keepPreviousData,
   });
@@ -109,14 +93,6 @@ export function useMyTasks(
   return useQuery({
     ...tasksMineQueryOptions(filters, locale),
     enabled: options?.enabled ?? true,
-  });
-}
-
-export function useTask(id: string | null | undefined) {
-  const locale = useLocale();
-  return useQuery({
-    ...taskQueryOptions(id ?? "", locale),
-    enabled: Boolean(id),
   });
 }
 
@@ -148,7 +124,9 @@ export function overdueTasksQueryOptions(
     queryKey: queryKeys.tasksOverdueCount(scope, query),
     queryFn: async () => {
       const view = await backendJson<TaskOverdueCount>(
-        scope === "mine" ? "/tasks/mine/overdue-count" : "/tasks/overdue-count",
+        scope === "mine"
+          ? BACKEND_PATHS.tasksMineOverdueCount
+          : BACKEND_PATHS.tasksOverdueCount,
         { locale, query },
       );
       return toNumber(view.count);

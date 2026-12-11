@@ -9,6 +9,7 @@ import { describeError, toApiError } from "@/lib/errors";
 import type { CustomFieldDefinition } from "@/features/crm/types";
 import type { Schemas } from "@/lib/api/schemas";
 import { showErrorToast } from "@/lib/toasts";
+import { BACKEND_PATHS } from "@/constants/routes";
 
 export interface CreateCustomFieldInput {
   entityType: "contact" | "company";
@@ -47,7 +48,7 @@ export function useCustomFieldMutations() {
       };
 
       const created = await backendJson<CustomFieldDefinition>(
-        "/custom-fields",
+        BACKEND_PATHS.customFields,
         {
           method: "POST",
           body,
@@ -79,13 +80,13 @@ export function useCustomFieldMutations() {
       };
 
       const updated = await backendJson<CustomFieldDefinition>(
-        "/custom-fields/{id}",
+        BACKEND_PATHS.customFieldById,
         {
           method: "PUT",
           body,
           locale,
         },
-        `/custom-fields/${encodeURIComponent(id)}`,
+        { id },
       );
 
       await queryClient.invalidateQueries({
@@ -102,9 +103,9 @@ export function useCustomFieldMutations() {
   async function archiveCustomField(id: string): Promise<void> {
     try {
       await backendVoid(
-        "/custom-fields/{id}/archive",
+        BACKEND_PATHS.customFieldArchive,
         { method: "POST", locale },
-        `/custom-fields/${encodeURIComponent(id)}/archive`,
+        { id },
       );
 
       await queryClient.invalidateQueries({

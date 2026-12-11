@@ -11,6 +11,8 @@ export const queryKeys = {
   notificationsPreferences: () =>
     [...queryKeys.all, "notifications", "preferences"] as const,
   insightsMlStatus: () => [...queryKeys.all, "insights", "ml-status"] as const,
+  insightsModelEvaluation: (version: string) =>
+    [...queryKeys.all, "insights", "model-evaluation", version] as const,
   insightsModels: () => [...queryKeys.all, "insights", "models"] as const,
   insightsScoringRun: (id: string) =>
     [...queryKeys.all, "insights", "scoring-run", id] as const,

@@ -1,0 +1,47 @@
+# Demo campaign effect for the .NET demo seed (injected-effect campaign). Read by parley_ml.experiments.demo_effect and
+# mirrored by the backend DemoEffect (parity tests on both sides). It is NOT part of the crm_uplift generator or of any
+# model: the benchmark and the served model use configs/crm_uplift_generator.yaml. Values are fixed here; nothing is
+# tuned after a demo run has been inspected.
+
+# Demo seed. Fixed before any demo output was looked at. Re-seeding with the same value gives identical demo rows.
+seed: 20261115
+
+# Effect function tau(x). Segments are checked in the order listed; the first match wins.
+# Feature names are the 8 fields of feature_schema_version 1 (recency_days, orders_365d, order_count, value_365d, ...).
+# The expected change of a contact's purchase probability is not tau itself: the outcome rule below makes it
+# tau * (1 - P(y0)) for positive tau and tau * P(y0) for negative tau.
+effect:
+  segments:
+    - name: do_not_disturb
+      # Recent customers with exactly one purchase: they have not formed a repeat habit, and a message does not create
+      # one. The group is large enough and the effect strong enough to be learnable at this row count.
+      tau: -0.30
+      when:
+        order_count: {eq: 1}
+        recency_days: {lte: 90}
+    - name: lost_cause
+      # Long inactive customers: a message does little.
+      tau: 0.01
+      when:
+        recency_days: {gt: 365}
+    - name: sure_thing
+      # Top RFM customers buy anyway. Approximates the champions rule of the RFM fallback: quintile tiers need population
+      # statistics, so this fixed threshold set stands in for R >= 4, F >= 4, M >= 4.
+      tau: 0.0
+      when:
+        recency_days: {lte: 30}
+        orders_365d: {gte: 6}
+        value_365d: {gte: 1000}
+    - name: persuadable
+      # Mid-recency, low-to-mid frequency customers: the message changes their decision. The effect sits above the noise
+      # of this row count; the pipeline check is about recovery, not realism.
+      tau: 0.30
+      when:
+        recency_days: {gt: 30, lte: 180}
+        orders_365d: {gte: 2, lte: 3}
+  # Any customer that matches no segment has tau 0.
+  default_tau: 0.0
+  # Outcome rule for the treated arm (documented here, implemented in demo_effect.treated_outcome):
+  #   tau > 0: a non-buyer becomes a buyer with probability tau; an existing buyer stays a buyer.
+  #   tau < 0: an existing buyer stops buying with probability |tau|; a non-buyer stays a non-buyer.
+  outcome_rule: "positive tau adds a conversion with probability tau; negative tau removes one with probability |tau|"

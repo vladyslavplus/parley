@@ -54,8 +54,5 @@ public sealed class CampaignResult : BusinessEntity
     /// <summary>End of the attribution window: the campaign's completion plus the window length.</summary>
     public DateTime WindowEndsAt { get; set; }
 
-    /// <summary>Whether the window was closed when the row was computed.</summary>
-    public bool WindowClosed { get; set; }
-
     public DateTime ComputedAt { get; set; }
 }

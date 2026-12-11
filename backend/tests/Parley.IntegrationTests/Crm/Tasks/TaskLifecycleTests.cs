@@ -134,9 +134,12 @@ public sealed class TaskLifecycleTests(PostgresFixture postgres, MailpitFixture 
 
         (await admin.DeleteAsync(PipelineApi.Route(CrmRoutes.TaskById, taskId), token)).StatusCode.Should().Be(HttpStatusCode.NoContent);
 
-        var read = await admin.GetAsync(PipelineApi.Route(CrmRoutes.TaskById, taskId), token);
-        read.StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await CrmApi.ErrorCodeAsync(read, token)).Should().Be(CrmErrorCodes.TaskNotFound);
+        var update = await admin.PutAsJsonAsync(
+            PipelineApi.Route(CrmRoutes.TaskById, taskId),
+            new { version = TaskApi.VersionOf(task), title = TaskTitle },
+            token);
+        update.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await CrmApi.ErrorCodeAsync(update, token)).Should().Be(CrmErrorCodes.TaskNotFound);
         (await TaskApi.ListIdsAsync(admin, CrmRoutes.Tasks, "limit=100", token)).Should().NotContain(taskId);
     }
 

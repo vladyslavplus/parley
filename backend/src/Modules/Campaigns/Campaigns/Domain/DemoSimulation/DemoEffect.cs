@@ -5,7 +5,7 @@ using System.Text;
 namespace Parley.Campaigns.Domain.DemoSimulation;
 
 /// <summary>
-/// The documented effect function of the demo campaigns: tau(x) from the segments of <c>ml/configs/crm_uplift_demo.yaml</c>,
+/// The documented effect function of the demo campaigns: tau(x) from the segments of <c>ml/configs/crm_demo_campaign_effect.yaml</c>,
 /// the first matching segment wins, and the outcome rule of the reference module (<c>demo_effect.treated_outcome</c>).
 /// The rules are written out here, in the same order and with the same thresholds; the unit tests pin the values that
 /// <c>ml/tests/test_demo_effect.py</c> computes for the same inputs.

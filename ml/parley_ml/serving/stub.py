@@ -16,7 +16,12 @@ import numpy as np
 import xgboost as xgb
 
 from parley_ml.datasets.checksums import sha256_file, write_json
-from parley_ml.serving.artifacts import MANIFEST_FILE, MANIFEST_SCHEMA_VERSION, UPLIFT_LEARNER, UPLIFT_MODEL_FILE
+from parley_ml.serving.artifacts import (
+    MANIFEST_FILE,
+    MANIFEST_SCHEMA_VERSION,
+    UPLIFT_LEARNER_S,
+    UPLIFT_MODEL_FILE,
+)
 from parley_ml.serving.scoring import UPLIFT_FEATURE_ORDER, feature_matrix, s_layout
 from parley_ml.serving.schemas import UpliftFeatures
 
@@ -119,7 +124,7 @@ def write_stub_uplift(root: Path) -> Path:
         "provenance": PROVENANCE,
         "trained_at": STUB_VERSION_DATE.isoformat(),
         "note": STUB_NOTE,
-        "learner": UPLIFT_LEARNER,
+        "learner": UPLIFT_LEARNER_S,
         "feature_order": list(UPLIFT_FEATURE_ORDER),
         "segment_rules": STUB_RULES,
         "metrics": {"status": "stub, not evaluated"},

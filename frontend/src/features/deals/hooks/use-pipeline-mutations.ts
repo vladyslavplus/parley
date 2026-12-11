@@ -10,6 +10,7 @@ import { backendJson, backendVoid } from "@/lib/api/bff-client";
 import type { Schemas } from "@/lib/api/schemas";
 import { describeError, toApiError } from "@/lib/errors";
 import { showErrorToast, showSuccessToast } from "@/lib/toasts";
+import { BACKEND_PATHS } from "@/constants/routes";
 
 export interface StageInput {
   name: string;
@@ -53,13 +54,13 @@ export function usePipelineMutations() {
 
     try {
       const updated = await backendJson<Pipeline>(
-        "/pipelines/{id}",
+        BACKEND_PATHS.pipelineById,
         {
           method: "PUT",
           body,
           locale,
         },
-        `/pipelines/${encodeURIComponent(id)}`,
+        { id },
       );
 
       await Promise.all([
@@ -102,13 +103,13 @@ export function usePipelineMutations() {
 
     try {
       const created = await backendJson<PipelineStage>(
-        "/pipelines/{id}/stages",
+        BACKEND_PATHS.pipelineStages,
         {
           method: "POST",
           body,
           locale,
         },
-        `/pipelines/${encodeURIComponent(pipelineId)}/stages`,
+        { id: pipelineId },
       );
 
       await Promise.all([
@@ -147,13 +148,13 @@ export function usePipelineMutations() {
 
     try {
       const updated = await backendJson<PipelineStage>(
-        "/pipelines/{id}/stages/{stageId}",
+        BACKEND_PATHS.pipelineStageById,
         {
           method: "PUT",
           body,
           locale,
         },
-        `/pipelines/${encodeURIComponent(pipelineId)}/stages/${encodeURIComponent(stageId)}`,
+        { id: pipelineId, stageId },
       );
 
       await Promise.all([
@@ -185,12 +186,12 @@ export function usePipelineMutations() {
   ): Promise<void> {
     try {
       await backendVoid(
-        "/pipelines/{id}/stages/{stageId}",
+        BACKEND_PATHS.pipelineStageById,
         {
           method: "DELETE",
           locale,
         },
-        `/pipelines/${encodeURIComponent(pipelineId)}/stages/${encodeURIComponent(stageId)}`,
+        { id: pipelineId, stageId },
       );
 
       await Promise.all([
@@ -219,13 +220,13 @@ export function usePipelineMutations() {
 
     try {
       const updated = await backendJson<Pipeline>(
-        "/pipelines/{id}/stages/order",
+        BACKEND_PATHS.pipelineStagesOrder,
         {
           method: "PUT",
           body,
           locale,
         },
-        `/pipelines/${encodeURIComponent(pipelineId)}/stages/order`,
+        { id: pipelineId },
       );
 
       await Promise.all([

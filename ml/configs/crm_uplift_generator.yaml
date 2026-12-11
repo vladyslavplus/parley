@@ -1,0 +1,131 @@
+# Semi-synthetic generator of the crm_uplift benchmark and of the served product model. Read by parley_ml.uplift.crm_generator.
+#
+# Pre-registration: everything in this file (panel, baseline model, effect families, scenario grid, product scenario,
+# seeds) is written before any uplift learner is fit on the generated data. Generator values are never changed after
+# model results were seen: a stronger effect or a simpler family would raise the metrics and say nothing about the
+# models. A change here is a new procedure with a new test-access log.
+#
+# What is real: the covariates (feature schema 1, computed from Online Retail II orders as of T0), the contact set
+# and the baseline outcome Y0 (a purchase in (T0, T0 + outcome window]). What is simulated: the effect of a message.
+#   p0(x) = out-of-fold XGBoost probability of the real outcome (the individual baseline, cross-fitted by customer)
+#   p1(x) = sigmoid(logit p0(x) + delta(x)),  tau(x) = p1(x) - p0(x)
+#   Y1 is coupled to the real Y0: when p1 >= p0 a buyer stays a buyer and a non-buyer converts with probability
+#   (p1 - p0) / (1 - p0); when p1 < p0 a non-buyer stays a non-buyer and a buyer stays with probability p1 / p0. If p0 is
+#   the true baseline, E[Y0 | x] = p0 and the coupling gives E[Y1 | x] = p1 (checked in the unit tests), so tau(x) is the
+#   true individual effect of the simulated world. The observed outcome is Y1 for the treated arm and Y0 for control.
+
+data:
+  demo_export_dir: "artifacts/demo_export"
+  generated_dir: "artifacts/crm_uplift_generator"   # cached panel with baseline probabilities and generator metadata
+
+# Monthly snapshots. Rows are (customer, snapshot). The first T0 is the first month start with at least
+# min_history_days of order history before it (counted from the first order date), so the 365-day features are
+# meaningful. The last T0 is the last month start whose outcome window ends on or before the last order of the data.
+panel:
+  min_history_days: 365
+  outcome_window_days: 30
+  step_months: 1
+  # Population: customers with a purchase before T0 and non-negative value and average value
+  # (parley_ml.features.crm.eligible_contacts). The scoring service validates the same rule.
+
+# Individual baseline p0(x): XGBoost classifier on the real outcome, features -> Y0, cross-fitted by customer. Every
+# row gets the prediction of a model that never saw its customer. Fixed rounds, no tuning against any downstream metric;
+# its out-of-fold AUC and calibration are reported because the baseline is a component of the generator.
+baseline:
+  folds: 5
+  seed: 20261211
+  probability_clip: [0.005, 0.95]
+  rounds: 200
+  xgboost:
+    objective: binary:logistic
+    eval_metric: logloss
+    tree_method: hist
+    device: cpu
+    max_bin: 256
+    max_depth: 3
+    eta: 0.05
+    min_child_weight: 10
+    reg_lambda: 5.0
+    subsample: 0.8
+    colsample_bytree: 0.8
+    nthread: 4
+  calibration_bins: 10
+
+# Effect is a function of the standardized features. Each feature is transformed (log1p: all seven are non-negative
+# by the eligibility rule), standardized with the panel mean and standard deviation (stored in the generated metadata)
+# and clipped to +-z_clip, so heavy tails cannot dominate an effect. has_open_deal is constant in the demo data and is
+# not used.
+effect_features:
+  - recency_days
+  - tenure_days
+  - orders_90d
+  - orders_365d
+  - order_count
+  - value_365d
+  - avg_order_value
+z_clip: 3.0
+
+# Shape of the logit-scale effect delta(x) = intercept + scale * f(z), f standardized to mean 0 and std 1 on the
+# scenario rows. Coefficients come from a seeded RNG per scenario (seed derived from the base seed and the grid cell).
+# The intercept is solved so that the mean true effect equals the target ATE; the scale is solved so that the std of
+# the true effect equals heterogeneity * ATE.
+families:
+  linear:
+    coefficient_sd: 1.0            # w ~ N(0, sd) on every effect feature, f = w . z
+  interaction:
+    pairs: 4                       # random distinct feature pairs, f = sum c_k z_i z_j
+    coefficient_sd: 1.0
+  nonlinear:
+    terms: 4                       # random single-feature terms with a smooth shape: tanh, quadratic or sine
+    coefficient_sd: 1.0
+    shapes: [tanh, quadratic, sine]
+    sine_frequency: 1.5
+  sparse:
+    features: 2                    # only these many features carry the effect, f = w . z
+    coefficient_sd: 1.0
+  mixed_sign:
+    # A region of the feature space with a negative effect ("do not disturb" contacts): f = tanh(sharpness * (u - q)),
+    # u = w . z, q the negative_region_share quantile of u.
+    coefficient_sd: 1.0
+    negative_region_share: 0.30
+    sharpness: 4.0
+
+# How closely a solved scenario must hit its targets (checked in the generator check and in the unit tests).
+tolerance:
+  ate_absolute: 0.0002
+  heterogeneity_relative: 0.02
+
+# Scenario grid: family x ATE x heterogeneity x control share x sample size = 80 cells.
+# ATE is the mean true effect in probability points (0.03 = 3 points). Heterogeneity is std(tau) / ATE.
+# sample.customer_share is the share of customers kept (customers, with all their snapshots).
+grid:
+  families: [linear, interaction, nonlinear, sparse, mixed_sign]
+  ate: [0.01, 0.03]
+  heterogeneity:
+    low: 1.0
+    high: 2.0
+  control_share: [0.50, 0.15]
+  sample:
+    all: 1.0
+    half: 0.5
+
+# The scenario the served product model is trained on, pre-registered before any model was fit. It is a cell of the
+# grid above.
+product:
+  family: mixed_sign
+  ate: 0.03
+  heterogeneity: high
+  control_share: 0.50
+  sample: all
+
+# True labels of the product scenario, used to choose and report the served segment thresholds. Computed from the true
+# effect tau and the baseline p0 of a row: do_not_disturb when tau <= do_not_disturb_tau_at_most; persuadable when
+# tau >= persuadable_tau_at_least; sure_thing when p0 >= sure_thing_p0_at_least (and neither of the above);
+# lost_cause otherwise. The same labels define the "persuadable" class of the AUC metric.
+true_labels:
+  do_not_disturb_tau_at_most: -0.02
+  persuadable_tau_at_least: 0.05
+  sure_thing_p0_at_least: 0.50
+
+seeds:
+  base: 20261212          # per-cell coefficient, customer-sample and arm-assignment seeds derive from it

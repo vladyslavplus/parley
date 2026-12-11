@@ -97,6 +97,11 @@ public static class InsightsOptionRules
             return false;
         }
 
+        if (options.EvaluationCacheSeconds is < InsightsScoringOptions.MinimumEvaluationCacheSeconds or > InsightsScoringOptions.MaximumEvaluationCacheSeconds)
+        {
+            return false;
+        }
+
         return !string.IsNullOrWhiteSpace(options.QueueName);
     }
 

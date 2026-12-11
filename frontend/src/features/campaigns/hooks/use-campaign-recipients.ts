@@ -11,6 +11,7 @@ import {
 } from "@/features/campaigns/recipients/recipients-query";
 import type { CampaignRecipientPage } from "@/features/campaigns/types";
 import { backendJson } from "@/lib/api/bff-client";
+import { BACKEND_PATHS } from "@/constants/routes";
 
 // One keyset page of recipients. The previous page stays on screen while a
 // filter or the page changes, so the table does not flash.
@@ -26,9 +27,9 @@ export function useCampaignRecipients(
     queryKey: queryKeys.campaignRecipients(campaignId, query),
     queryFn: () =>
       backendJson<CampaignRecipientPage>(
-        "/campaigns/{id}/recipients",
+        BACKEND_PATHS.campaignRecipients,
         { locale, query },
-        `/campaigns/${encodeURIComponent(campaignId)}/recipients`,
+        { id: campaignId },
       ),
     enabled,
     placeholderData: keepPreviousData,

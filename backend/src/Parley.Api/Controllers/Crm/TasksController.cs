@@ -6,7 +6,6 @@ using Parley.Api.Localization;
 using Parley.Crm.Features.Tasks.Complete;
 using Parley.Crm.Features.Tasks.Create;
 using Parley.Crm.Features.Tasks.Delete;
-using Parley.Crm.Features.Tasks.Get;
 using Parley.Crm.Features.Tasks.List;
 using Parley.Crm.Features.Tasks.OverdueCount;
 using Parley.Crm.Features.Tasks.Reopen;
@@ -106,17 +105,6 @@ public sealed class TasksController(IMediator mediator, ErrorTextLocalizer error
         var result = await mediator.Send(
             new CountOverdueTasksQuery(q, AssigneeUserId: null, Mine: true, contactId, dealId, companyId, type),
             cancellationToken);
-        return FromResult(result, Ok);
-    }
-
-    [HttpGet(CrmRoutes.TaskById)]
-    [RequiresPermission(Permissions.TasksRead)]
-    [ProducesResponseType<TaskView>(StatusCodes.Status200OK)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> Get(Guid id, CancellationToken cancellationToken)
-    {
-        var result = await mediator.Send(new GetTaskQuery(id), cancellationToken);
         return FromResult(result, Ok);
     }
 

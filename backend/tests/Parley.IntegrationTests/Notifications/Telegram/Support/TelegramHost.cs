@@ -54,7 +54,7 @@ public static class TelegramHost
             ["Telegram:DeliveryWorkerEnabled"] = "false",
             ["Telegram:MinimumChatIntervalMilliseconds"] = "0",
             ["Telegram:MaximumMessagesPerSecond"] = "0",
-            ["Notifications:PublicWebBaseUrl"] = PublicWebBaseUrl,
+            ["Platform:PublicWebBaseUrl"] = PublicWebBaseUrl,
         },
         extraServices: AddFakes);
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
@@ -10,7 +11,8 @@ namespace Parley.Insights.Features.Scoring.Client;
 /// <summary>
 /// Typed HTTP client of the scoring service. Every call carries the shared key and a fresh request id. The retries and the
 /// timeouts come from the standard resilience handler the module registers. Scoring is pure computation, so a retried call
-/// returns the same scores. Calls run from background jobs only: no user request waits on the service.
+/// returns the same scores. Scoring calls run from background jobs only; the model list and evaluation reads are the exception: a
+/// user request waits on one of them, and the handler caches the answer.
 /// </summary>
 public sealed class ScoringServiceClient(HttpClient http, IOptions<InsightsScoringOptions> options)
 {
@@ -26,6 +28,8 @@ public sealed class ScoringServiceClient(HttpClient http, IOptions<InsightsScori
 
     private const string ModelsPath = "models";
 
+    private const string EvaluationPathFormat = "models/{0}/evaluation";
+
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public Task<UpliftScoreResponse> ScoreUpliftAsync(UpliftScoreRequest request, CancellationToken cancellationToken) =>
@@ -36,6 +40,13 @@ public sealed class ScoringServiceClient(HttpClient http, IOptions<InsightsScori
 
     public Task<ScoringModelsResponse> ReadModelsAsync(CancellationToken cancellationToken) =>
         SendAsync<ScoringModelsResponse>(HttpMethod.Get, ModelsPath, body: null, cancellationToken);
+
+    public Task<ModelEvaluationResponse> ReadEvaluationAsync(string version, CancellationToken cancellationToken) =>
+        SendAsync<ModelEvaluationResponse>(
+            HttpMethod.Get,
+            string.Format(CultureInfo.InvariantCulture, EvaluationPathFormat, Uri.EscapeDataString(version)),
+            body: null,
+            cancellationToken);
 
     private async Task<T> SendAsync<T>(HttpMethod method, string path, object? body, CancellationToken cancellationToken)
     {

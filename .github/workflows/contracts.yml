@@ -82,21 +82,15 @@ jobs:
           Database__ConnectionString: Host=127.0.0.1;Port=5432;Database=parley_contract;Username=parley;Password=contract-ci-only
           Telemetry__OtlpEndpoint: http://127.0.0.1:4317
           Auth__SigningKey: contract-ci-signing-key-at-least-32-bytes-long
-          Auth__PublicBaseUrl: http://localhost:3000
+          Platform__PublicWebBaseUrl: http://localhost:3000
+          Platform__ApplyMigrationsOnStartup: "true"
           Email__Host: 127.0.0.1
           Email__Port: 25
           Email__FromAddress: no-reply@parley.test
           Insights__Scoring__BaseUrl: http://127.0.0.1:8090/
-          Notifications__PublicWebBaseUrl: http://localhost:3000
           Campaigns__Send__MessageIdDomain: parley.test
           Campaigns__Send__UnsubscribeTokenKey: contract-ci-unsubscribe-token-key-0123456789
           Campaigns__Send__PublicApiBaseUrl: http://localhost:5000
-          Campaigns__Send__PublicWebBaseUrl: http://localhost:3000
-          IdentityStorage__ApplyMigrationsOnStartup: "true"
-          CrmStorage__ApplyMigrationsOnStartup: "true"
-          CampaignsStorage__ApplyMigrationsOnStartup: "true"
-          InsightsStorage__ApplyMigrationsOnStartup: "true"
-          NotificationsStorage__ApplyMigrationsOnStartup: "true"
         run: |
           dotnet run --project backend/src/Parley.Api --no-build --no-launch-profile > "$RUNNER_TEMP/api.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/api.pid"

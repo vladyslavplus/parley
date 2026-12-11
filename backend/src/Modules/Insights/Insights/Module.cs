@@ -106,11 +106,9 @@ public static class Module
             .Bind(configuration.GetSection(InsightsJobOptions.SectionName))
             .Validate(InsightsOptionRules.JobsAreValid, "Insights:Jobs needs a queue name.")
             .ValidateOnStart();
-        services.AddOptions<InsightsStorageOptions>()
-            .Bind(configuration.GetSection(InsightsStorageOptions.SectionName));
         services.AddOptions<InsightsScoringOptions>()
             .Bind(configuration.GetSection(InsightsScoringOptions.SectionName))
-            .Validate(InsightsOptionRules.ScoringIsValid, "Insights:Scoring needs an absolute http or https base address, valid timeouts, a batch of at most 1000, a rejected share between 0 and 1, a horizon of at most 3650 days and a queue name.")
+            .Validate(InsightsOptionRules.ScoringIsValid, "Insights:Scoring needs an absolute http or https base address, valid timeouts, a batch of at most 1000, an evaluation cache lifetime of 1 to 3600 seconds, a rejected share between 0 and 1, a horizon of at most 3650 days and a queue name.")
             .ValidateOnStart();
     }
 
