@@ -1,9 +1,12 @@
-"""Hyperparameter tuning of the uplift learners on an independent replicate of the crm_uplift generator.
+"""Hyperparameter tuning of the uplift learners on a replicate of the crm_uplift generator.
 
-The replicate has the same generator config with another scenario coefficient seed and another outcome seed, both declared
-in ``configs/crm_uplift_tuning.yaml``. Tuning runs over the product scenario and one representative scenario per effect
-family, for a few repeats. In every repeat the customers are split into a fitting part, an early-stopping part and a
-criterion part; the criterion part is used only to compare candidates.
+The replicate has the same generator config with another seed base and another outcome seed, both declared in
+``configs/crm_uplift_tuning.yaml``. The seed base redraws the effect coefficients and the customer subsamples; the outcome
+seed redraws the treated outcomes. The real Y0, the arm assignment of every cell and the customers of full-sample cells are
+the same as in the evaluation cells, so the replicate is not independent of the benchmark data. The product cell is also
+the mixed_sign representative: it is built twice and counts twice in the tuning mean. Tuning runs over the product scenario
+and one representative scenario per effect family, for a few repeats. In every repeat the customers are split into a
+fitting part, an early-stopping part and a criterion part; the criterion part is used only to compare candidates.
 
 Criteria use observed outcomes only, never the true effect:
 - outcome components (s, t, x_outcome, dr_outcome): pooled log loss of the arm model that matches each row's arm;
@@ -363,7 +366,7 @@ def tune(
     return chosen, summary
 
 
-def run(config_path: Path, root: Path = ML_ROOT, reproduce: bool = False) -> dict[str, Any]:
+def run(config_path: Path, root: Path = ML_ROOT, reproduce: bool = False, reason: str | None = None) -> dict[str, Any]:
     settings = load_tuning_settings(config_path, root)
     check_access(settings.test_access, settings.config_sha256, reproduce)
     if settings.tuned_path.exists() and not reproduce:
@@ -376,6 +379,7 @@ def run(config_path: Path, root: Path = ML_ROOT, reproduce: bool = False) -> dic
             "config_sha256": settings.config_sha256,
             "opened_test_split": False,
         },
+        reason=reason,
     )
     log(settings, f"config {settings.config_sha256[:12]} scenarios={[item.name for item in settings.scenarios]}")
     slices = build_slices(settings)
@@ -402,9 +406,10 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Tune the uplift learners on the crm_uplift generator replicate.")
     parser.add_argument("--config", required=True, type=Path, help="Path to crm_uplift_tuning.yaml")
     parser.add_argument("--reproduce", action="store_true", help="Rerun under the same config and check the frozen file")
+    parser.add_argument("--reason", default=None, help="Reason recorded with this attempt in the test-access log")
     args = parser.parse_args(argv)
     config = args.config if args.config.is_absolute() else ML_ROOT / args.config
-    run(config, reproduce=args.reproduce)
+    run(config, reproduce=args.reproduce, reason=args.reason)
 
 
 if __name__ == "__main__":

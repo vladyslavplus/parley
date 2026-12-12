@@ -2,13 +2,15 @@
 
 > Semi-synthetic benchmark: real covariates, real baseline outcomes, a simulated effect of known size. The numbers compare learners under stated conditions; they are not an effect estimate of any message.
 
+> Disclosure: Attempt 1 did not complete: stopped at 27/80 cells on 2026-12-10 when the working session ended (process killed, no error); resumed on 2026-12-12 with --reproduce from the stored cells; procedure configs unchanged, the only code change in between was the worker start method (spawn), which does not affect results. The access log lists every attempt.
+
 ## Setup
 
-- Procedure hash (benchmark config + generator config): `fbbacd57c9e42e2189bf15ac8720a2488304faab2401121857af67e1d28ffeb1`. Both configs were written and frozen before any learner was fit. Generator values were never changed after model results were seen.
+- Procedure hash (benchmark config + generator config): `fbbacd57c9e42e2189bf15ac8720a2488304faab2401121857af67e1d28ffeb1`. The configs were written and frozen before any learner was fit. Generator values were never changed after model results were seen.
 - Scenarios: 80 cells = families ['linear', 'interaction', 'nonlinear', 'sparse', 'mixed_sign'] x ATE [0.01, 0.03] x heterogeneity {'low': 1.0, 'high': 2.0} (std of the true effect / ATE) x control share [0.5, 0.15] x sample {'all': 1.0, 'half': 0.5} (share of customers kept). The pre-registered product scenario is the cell `mixed_sign__ate0.03__het_high__ctl50__n_all`.
 - Data: monthly panel, 58047 rows of 5630 customers, snapshots 2010-12-01 to 2011-11-01 (12), outcome = real purchase in 30 days, real baseline rate 0.1843.
 - Protocol: 20 repeats of customer-level 5-fold cross-fitting (new split, outcome and booster seeds per repeat; validation share 15% of the training customers stops the boosters; XGBoost with subsample 0.8 and colsample_bytree 0.8). Every row is predicted out of fold in every repeat; metrics use all rows and are averaged over repeats. Learners: `s_learner`, `t_learner`.
-- Intervals: 95 % percentile intervals of 200 customer-level Poisson bootstrap draws (all rows of a customer share one weight), the same draws for every learner, so differences are paired. They cover data sampling given the fitted predictions; the repeat standard deviation in the CSV shows the training variation.
+- Intervals: 95 % percentile intervals of 200 customer-level Poisson bootstrap draws (all rows of a customer share one weight), the same draws for every learner, so differences are paired. They cover customer sampling given the fitted predictions only; the variation between repeat fits is not in them (the repeat standard deviation of each metric is in the cell result files as `repeat_std`).
 - Top share of the policy metrics: 20%. Metrics are per contact (probability points / 100): `pehe` is the root mean squared error of the predicted effect (lower is better), `policy_value_top` the incremental conversions per contact of treating the top share (true effect), `share_of_perfect_gain` the gain of the top share over the mean effect relative to the oracle top share, `spearman_true_effect` the rank correlation with the true effect. All metric keys are in the CSV.
 - Compute: wall time 19.2 min, 182.9 scenario-minutes on 6 workers x 2 threads.
 
@@ -45,9 +47,9 @@ Targets are solved per scenario (tolerance ATE 0.0002 absolute, heterogeneity 2%
 
 ## Primary comparisons (pre-registered, Holm-adjusted; alpha 0.05)
 
-Paired difference `candidate - t_learner` averaged over the scenarios of a family. The p-value is a two-sided normal test of the difference against its customer-bootstrap standard error; the Holm adjustment covers all 10 comparisons of this table. Scenarios of a family share the same customers, so the standard error treats them as independent, which understates it; read borderline results with care.
+Paired difference `candidate - t_learner` averaged over the scenarios of a family. The p-value is a two-sided normal test of the difference against its customer-bootstrap standard error; the Holm adjustment covers all 10 comparisons of this table. The standard error is the spread of the customer-bootstrap draws of the family mean difference; the Result column is conditional on the fitted models (see Limits).
 
-| Family | Candidate | Metric | Difference [95 % interval] | Cells candidate better | p | p (Holm) | Result |
+| Family | Candidate | Metric | Difference [95 % interval] | Cells candidate better | p | p (Holm) | Result (conditional on the fitted models) |
 |---|---|---|---|---|---|---|---|
 | linear | s_learner | pehe | -0.02761 [-0.02786, -0.02732] | 16/16 | 0.0000 | 0.0000 | s_learner better |
 | linear | s_learner | policy_value_top | +0.00087 [+0.00081, +0.00092] | 14/16 | 0.0000 | 0.0000 | s_learner better |
@@ -223,7 +225,8 @@ Paired difference `candidate - t_learner` averaged over the scenarios of a famil
 
 - One population: Online Retail II (UK gift wholesaler, 2009-2011), 5630 customers. Conclusions hold for these conditions, not for every CRM.
 - The true effect is a smooth function of the same eight features the learners see, with the individual baseline taken from a model of the real outcome; the generator treats that baseline as the truth, so the real Y0 is only approximately calibrated to it (see the baseline table).
-- The rows of one customer in different months are correlated; the customer bootstrap respects that. Scenarios of one family share the same customers and baseline, so family-level standard errors are optimistic.
+- The rows of one customer in different months are correlated; the customer bootstrap respects that. Full-sample cells of a family share the customers, the bootstrap seed and the customer index, so their draws form one joint bootstrap, not independent ones; subsampled cells draw other customers and are linked only through the seed.
+- Standard errors, intervals and the Result column are conditional on the fitted models: they cover customer sampling only. The variation between repeat fits (new splits, outcomes and booster seeds) is not in the paired differences, because the per-repeat values are not stored, so the Result column can be too confident. Read results near the threshold with care.
 - Out-of-fold predictions of different folds are pooled for ranking; the folds use different models.
 - Only learners listed in the config are compared; X-, DR- and ensemble learners come in a later block and start a new pre-registered procedure.
 

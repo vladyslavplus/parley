@@ -1,13 +1,19 @@
-"""Test-split access log, shared by the CRM demo pipeline and the Criteo final evaluation.
+"""Test-split access log, shared by the CRM demo pipeline, the crm_uplift benchmarks, tuning and the Criteo final evaluation.
 
-An attempt is appended before the test rows are read. The demo pipeline also checks the config: a rerun is allowed only
-with the same config and an explicit ``reproduce`` request; a changed config is refused, so the test split cannot be
-reused while the procedure is being tuned. The Criteo final evaluation records its own attempt fields through
-``append_attempt``.
+An attempt is appended before the test rows are read. Every attempt records the digest of the uplift and evaluation code
+that ran it (``code_sha256``) and, when given, the reason of the attempt (``--reason`` on the benchmark and tuning CLIs).
+The demo pipeline also checks the config: a rerun is allowed only with the same config and an explicit ``reproduce``
+request; a changed config is refused, so the test split cannot be reused while the procedure is being tuned. The Criteo
+final evaluation records its own attempt fields through ``append_attempt``.
+
+A reason recorded after the fact (for example why an attempt was aborted) is written with the ``annotate`` command:
+
+    uv run --directory ml python -m parley_ml.uplift.test_access annotate --log <path> --attempt <n> --reason <text>
 """
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 from collections.abc import Mapping
@@ -19,6 +25,11 @@ from parley_ml.datasets.checksums import write_json
 ACCESS_SCHEMA_VERSION: Final = 1
 MODE_FIT: Final = "fit"
 MODE_REPRODUCE: Final = "reproduce"
+PACKAGE_ROOT: Final = Path(__file__).resolve().parents[1]
+CODE_DIRECTORIES: Final[tuple[str, ...]] = ("uplift", "evaluation")
+ATTEMPT_FIELD: Final = "attempt"
+REASON_FIELD: Final = "reason"
+CODE_FIELD: Final = "code_sha256"
 
 
 class AccessLogError(ValueError):
@@ -32,6 +43,20 @@ def hash_files(*paths: Path) -> str:
         content = path.read_bytes()
         digest.update(len(content).to_bytes(8, "big"))
         digest.update(content)
+    return digest.hexdigest()
+
+
+def code_sha256(package_root: Path = PACKAGE_ROOT) -> str:
+    """One digest over the sources of the uplift and evaluation packages: relative file names and bytes, sorted."""
+    digest = hashlib.sha256()
+    for directory in CODE_DIRECTORIES:
+        for path in sorted((package_root / directory).rglob("*.py")):
+            name = path.relative_to(package_root).as_posix().encode("utf-8")
+            content = path.read_bytes()
+            digest.update(len(name).to_bytes(8, "big"))
+            digest.update(name)
+            digest.update(len(content).to_bytes(8, "big"))
+            digest.update(content)
     return digest.hexdigest()
 
 
@@ -65,17 +90,20 @@ def check_access(path: Path, config_sha256: str, reproduce: bool) -> None:
         )
 
 
-def append_attempt(path: Path, entry: Mapping[str, Any]) -> int:
+def append_attempt(path: Path, entry: Mapping[str, Any], reason: str | None = None) -> int:
     """Append one attempt before the test rows are read. Returns the attempt number."""
     data = read_access(path)
     number = len(data["attempts"]) + 1
-    data["attempts"].append({"attempt": number, **entry})
+    record: dict[str, Any] = {ATTEMPT_FIELD: number, CODE_FIELD: code_sha256(), **entry}
+    if reason:
+        record[REASON_FIELD] = reason.strip()
+    data["attempts"].append(record)
     _write(path, data)
     return number
 
 
-def record_attempt(path: Path, config_sha256: str, reproduce: bool) -> int:
-    """Append one demo-pipeline attempt, tied to its config. Returns the attempt number."""
+def record_attempt(path: Path, config_sha256: str, reproduce: bool, reason: str | None = None) -> int:
+    """Append one demo-pipeline or benchmark attempt, tied to its config. Returns the attempt number."""
     return append_attempt(
         path,
         {
@@ -83,17 +111,45 @@ def record_attempt(path: Path, config_sha256: str, reproduce: bool) -> int:
             "config_sha256": config_sha256,
             "opened_test_split": True,
         },
+        reason=reason,
     )
 
 
 def update_attempt(path: Path, number: int, fields: Mapping[str, Any]) -> None:
     data = read_access(path)
     for attempt in data["attempts"]:
-        if attempt.get("attempt") == number:
+        if attempt.get(ATTEMPT_FIELD) == number:
             attempt.update(fields)
     _write(path, data)
+
+
+def annotate_attempt(path: Path, number: int, reason: str) -> None:
+    """Record the reason of an existing attempt. Only its reason field changes."""
+    if not reason.strip():
+        raise AccessLogError("an attempt reason must not be empty")
+    data = read_access(path)
+    if not any(attempt.get(ATTEMPT_FIELD) == number for attempt in data["attempts"]):
+        raise AccessLogError(f"{path}: there is no attempt {number}")
+    update_attempt(path, number, {REASON_FIELD: reason.strip()})
 
 
 def _write(path: Path, data: dict[str, Any]) -> None:
     data["openings"] = sum(1 for attempt in data["attempts"] if attempt.get("opened_test_split"))
     write_json(path, data)
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Maintain a test-split access log.")
+    commands = parser.add_subparsers(dest="command", required=True)
+    annotate = commands.add_parser("annotate", help="Record the reason of an existing attempt.")
+    annotate.add_argument("--log", required=True, type=Path, help="Path to the access log JSON")
+    annotate.add_argument("--attempt", required=True, type=int, help="Attempt number in the log")
+    annotate.add_argument("--reason", required=True, help="Why the attempt stopped or was aborted")
+    args = parser.parse_args(argv)
+    if args.command == "annotate":
+        annotate_attempt(args.log, args.attempt, args.reason)
+        print(f"recorded the reason of attempt {args.attempt} in {args.log}")
+
+
+if __name__ == "__main__":
+    main()

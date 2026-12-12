@@ -62,7 +62,7 @@
           "type": "string"
         },
         "uplift": {
-          "description": "p_treated minus p_control.",
+          "description": "The learner's effect estimate; equals p_treated minus p_control only for the S and T learners.",
           "title": "Uplift",
           "type": "number"
         }

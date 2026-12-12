@@ -610,7 +610,7 @@ class LearnerSpec:
 
 
 def spec_from_name(name: str) -> LearnerSpec:
-    """A plain served learner name, with shared settings and no calibration (the legacy config form)."""
+    """A plain served-name entry: the served learner with shared settings and no calibration."""
     return LearnerSpec(id=name, learner=name)
 
 

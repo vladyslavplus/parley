@@ -279,15 +279,22 @@ def require_tuned(settings: BenchmarkSettings) -> None:
         )
 
 
-def run(config_path: Path, root: Path = ML_ROOT, reproduce: bool = False, only: list[str] | None = None) -> dict[str, Any]:
-    """Run (or resume) the whole grid and write the report. ``only`` limits the cells to those ids (smoke runs)."""
+def run(
+    config_path: Path,
+    root: Path = ML_ROOT,
+    reproduce: bool = False,
+    only: list[str] | None = None,
+    reason: str | None = None,
+) -> dict[str, Any]:
+    """Run (or resume) the whole grid and write the report. ``only`` limits the cells to those ids (smoke runs); ``reason``
+    is recorded with the attempt in the access log."""
     from parley_ml.uplift.benchmark_report import write_report  # noqa: PLC0415 (report code imports this module)
 
     settings = load_benchmark_settings(config_path, root)
     require_tuned(settings)
     started = time.time()
     check_access(settings.test_access, settings.config_sha256, reproduce)
-    attempt = record_attempt(settings.test_access, settings.config_sha256, reproduce)
+    attempt = record_attempt(settings.test_access, settings.config_sha256, reproduce, reason=reason)
     base = load_or_build_base(settings.generator)
     cells = settings.generator.cells()
     if only is not None:
@@ -332,9 +339,10 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--config", required=True, type=Path, help="Path to crm_uplift_benchmark.yaml")
     parser.add_argument("--reproduce", action="store_true", help="Rerun or resume under the same config (recorded in the log)")
     parser.add_argument("--only", nargs="*", default=None, help="Cell ids to run (smoke runs); default is the whole grid")
+    parser.add_argument("--reason", default=None, help="Reason recorded with this attempt in the test-access log")
     args = parser.parse_args(argv)
     config = args.config if args.config.is_absolute() else ML_ROOT / args.config
-    run(config, reproduce=args.reproduce, only=args.only)
+    run(config, reproduce=args.reproduce, only=args.only, reason=args.reason)
 
 
 if __name__ == "__main__":

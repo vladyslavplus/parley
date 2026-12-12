@@ -649,7 +649,12 @@ def render_report(
         f"- Splits (rows; customers never cross a split): {split_counts}. `validation_model` stops the boosters; "
         "`validation_selection` chooses the segment thresholds; the test customers are fixed once.",
         f"- Learner `{name}`: {_learner_text(fitted)}; rounds kept {fitted.rounds}, early stopping on `validation_model` "
-        "logloss; hyperparameters are those of the benchmark config.",
+        "(logloss for the classifiers, rmse for the X and DR regressors); "
+        + (
+            "tuned overrides of the shared booster settings of the benchmark config."
+            if fitted.spec.tuned
+            else "the shared booster settings of the benchmark config."
+        ),
         "- Thresholds chosen on `validation_selection` only: "
         + ", ".join(f"{key} = {value:g}" for key, value in rules.items())
         + f" (validation macro F1 {selection['macro_f1']:.4f}; do-not-disturb {dnd_text}"

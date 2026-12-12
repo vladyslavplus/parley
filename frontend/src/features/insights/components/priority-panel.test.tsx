@@ -43,7 +43,7 @@ vi.mock("@/features/insights/hooks/use-scoring", () => ({
   useContactScores: () => ({
     isPending: false,
     data: {
-      scores: [{ kind: "uplift", pTreated: 0.3, pControl: 0.2 }],
+      scores: [{ kind: "uplift", value: 0.1, pTreated: 0.3, pControl: 0.2 }],
     },
   }),
   useScoringModels: () => ({

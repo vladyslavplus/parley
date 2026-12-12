@@ -250,7 +250,7 @@
       },
       "xLearner": {
         "label": "X-learner",
-        "hint": "Predicts each group's response, then models the effect for each group. The two estimates are weighted by group size."
+        "hint": "Predicts each group's response, then models the effect for each group. The two estimates are weighted toward the one that uses the larger group's model."
       },
       "drLearner": {
         "label": "DR-learner",
@@ -262,11 +262,11 @@
       },
       "sLearnerIsotonic": {
         "label": "S-learner, calibrated",
-        "hint": "The S-learner with its probabilities adjusted to match the rates seen in the data (isotonic calibration)."
+        "hint": "The S-learner with its probabilities adjusted to match the rates seen in the data (isotonic calibration). Experimental: worse than the uncalibrated learner in the benchmark."
       },
       "tLearnerIsotonic": {
         "label": "T-learner, calibrated",
-        "hint": "The T-learner with its probabilities adjusted to match the rates seen in the data (isotonic calibration)."
+        "hint": "The T-learner with its probabilities adjusted to match the rates seen in the data (isotonic calibration). Experimental: worse than the uncalibrated learner in the benchmark."
       }
     },
     "serviceDefault": "Service default",

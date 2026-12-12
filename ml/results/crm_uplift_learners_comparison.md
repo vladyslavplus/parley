@@ -47,5 +47,4 @@
 - Rule: the learner with the highest mean `policy_value_top` over the repeats is the best. Learners whose mean is within 0.002 of the best are equally good, and the simplest of them is chosen; the simplicity order is s_learner < t_learner < x_learner < dr_learner < ensemble, an uncalibrated learner before its calibrated version (a tie with no simplicity order goes to the learner listed first in the demo config). Every other learner is reported as a paired difference to the chosen one (other minus chosen) with a 95% two-sided t interval.
 - Mean `policy_value_top`: s_learner 0.0191, t_learner 0.0180, x_learner 0.0185, dr_learner 0.0182, ensemble 0.0187, s_learner_isotonic 0.0183, t_learner_isotonic 0.0177.
 - Decision: **s_learner**. Written to `default_learners.crm_uplift` in `serving.yaml`.
-
-- Rows are `validation_selection` of the product scenario of the semi-synthetic generator (real covariates, simulated treated outcomes). The numbers compare the learners on a known simulated effect; they are not an effect estimate.
+- margin not decisive: s_learner has the highest mean and beats every other learner on the paired interval.

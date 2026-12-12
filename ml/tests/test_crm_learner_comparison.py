@@ -1,3 +1,4 @@
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -10,6 +11,7 @@ from parley_ml.uplift.compare_crm_demo import (
     ComparisonSettings,
     choose_learner,
     load_comparison_settings,
+    margin_note,
     paired_difference,
     set_served_default,
     summarize_comparison,
@@ -163,3 +165,17 @@ def test_the_real_comparison_config_is_valid_and_decides_on_policy_value() -> No
     assert settings.primary_metric == "policy_value_top"
     assert settings.evaluation_split == "validation_selection"
     assert settings.repeats >= 10
+
+
+def test_when_every_learner_is_within_the_margin_the_note_says_which_learner_beats_the_others(tmp_path: Path) -> None:
+    settings = replace(_settings(tmp_path), margin=0.01)
+    rows = _seed_rows({UPLIFT_LEARNER_S: T_VALUES, UPLIFT_LEARNER_T: [value + 0.0005 for value in T_VALUES]})
+    summary = summarize_comparison(settings, (UPLIFT_LEARNER_S, UPLIFT_LEARNER_T), rows)
+
+    note = margin_note(settings, rows, summary)
+
+    assert note is not None
+    assert note.startswith(f"margin not decisive: {UPLIFT_LEARNER_T} has the highest mean")
+    assert "beats every other learner on the paired interval" in note
+    wide = replace(settings, margin=0.0)
+    assert margin_note(wide, rows, summary) is None

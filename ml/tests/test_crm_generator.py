@@ -3,6 +3,7 @@ the expected treated outcome, arms follow the holdout rule, scenarios are determ
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -191,3 +192,19 @@ def test_true_labels_follow_the_configured_thresholds(generator: GeneratorConfig
     segments = true_segments(tau, p0, labels)
 
     assert segments.tolist() == ["do_not_disturb", "sure_thing", "lost_cause", "persuadable"]
+
+
+def test_a_replicate_seed_base_redraws_the_effects_but_keeps_the_arms_and_the_real_outcome(
+    base: GeneratorBase, generator: GeneratorConfig
+) -> None:
+    """The tuning replicate changes only the seed base and the outcome seed. Documents that the arm assignment and the real
+    Y0 of a cell stay shared with the evaluation cells, and that the true effect is redrawn."""
+    cell = Cell("linear", 0.03, "high", 0.50, "all")
+    replicate = replace(generator, seed_base=generator.seed_base + 1)
+    evaluation = build_scenario(base, generator, cell).frame
+    tuning = build_scenario(base, replicate, cell).frame
+
+    assert tuning["arm"].tolist() == evaluation["arm"].tolist()
+    assert tuning["y0"].equals(evaluation["y0"])
+    assert tuning["customer_ref"].equals(evaluation["customer_ref"])
+    assert not np.allclose(tuning["tau"], evaluation["tau"])

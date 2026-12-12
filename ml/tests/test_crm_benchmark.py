@@ -4,6 +4,7 @@ the paired, Holm-adjusted comparison table."""
 from __future__ import annotations
 
 import copy
+from dataclasses import replace
 import json
 from pathlib import Path
 from typing import Any
@@ -14,7 +15,7 @@ import yaml
 from parley_ml.evaluation.uplift_suite import METRIC_KEYS
 from parley_ml.serving.settings import ML_ROOT
 from parley_ml.uplift.benchmark import evaluate_cell, load_benchmark_settings, load_cell_result, run
-from parley_ml.uplift.benchmark_report import paired, primary_comparisons, render_report
+from parley_ml.uplift.benchmark_report import _incomplete_attempt_notes, paired, primary_comparisons, render_report
 from parley_ml.uplift.crm_generator import Cell, load_or_build_base
 from parley_ml.uplift.test_access import AccessLogError, hash_files
 
@@ -97,3 +98,18 @@ def test_primary_comparisons_are_paired_and_holm_adjusted(tiny_setup: dict[str, 
     assert all(not row["significant"] for row in rows if row["family"] == "sparse")
     text = render_report(settings, load_or_build_base(settings.generator).metadata, results, 1.0)
     assert "s_learner better" in text and "no difference shown" in text
+
+
+def test_the_disclosure_is_built_from_the_reason_of_each_incomplete_attempt(tmp_path: Path, tiny_setup: dict[str, Path]) -> None:
+    settings = load_benchmark_settings(tiny_setup["benchmark"], tiny_setup["root"])
+    log = tmp_path / "access.json"
+    incomplete = {"attempt": 1, "config_sha256": settings.config_sha256, "opened_test_split": True, "reason": "stopped: a bug."}
+    completed = {"attempt": 2, "config_sha256": settings.config_sha256, "opened_test_split": True, "outcome": "completed"}
+
+    log.write_text(json.dumps({"schema_version": 1, "attempts": [incomplete, completed]}), encoding="utf-8")
+    assert _incomplete_attempt_notes(replace(settings, test_access=log)) == [
+        "Attempt 1 did not complete: stopped: a bug. The access log lists every attempt."
+    ]
+
+    log.write_text(json.dumps({"schema_version": 1, "attempts": [completed]}), encoding="utf-8")
+    assert _incomplete_attempt_notes(replace(settings, test_access=log)) == []

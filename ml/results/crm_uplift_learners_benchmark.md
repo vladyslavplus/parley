@@ -2,7 +2,7 @@
 
 > Semi-synthetic benchmark: real covariates, real baseline outcomes, a simulated effect of known size. The numbers compare learners under stated conditions; they are not an effect estimate of any message.
 
-> Disclosure: First attempt aborted at 3/80 cells because of a scoring bug in the protocol code: the uplift of X, DR and the ensemble was taken as the arm difference instead of their effect model. Procedure unchanged; the cells of the aborted attempt were deleted and every cell is recomputed. The access log lists both attempts.
+> Disclosure: Attempt 1 did not complete: aborted at 3/80 cells: the protocol scored X/DR/ensemble by the arm difference instead of learner.score; fixed before the rerun; procedure configs unchanged. The access log lists every attempt.
 
 ## Setup
 
@@ -10,9 +10,11 @@
 - Scenarios: 80 cells = families ['linear', 'interaction', 'nonlinear', 'sparse', 'mixed_sign'] x ATE [0.01, 0.03] x heterogeneity {'low': 1.0, 'high': 2.0} (std of the true effect / ATE) x control share [0.5, 0.15] x sample {'all': 1.0, 'half': 0.5} (share of customers kept). The pre-registered product scenario is the cell `mixed_sign__ate0.03__het_high__ctl50__n_all`.
 - Data: monthly panel, 58047 rows of 5630 customers, snapshots 2010-12-01 to 2011-11-01 (12), outcome = real purchase in 30 days, real baseline rate 0.1843.
 - Protocol: 10 repeats of customer-level 5-fold cross-fitting (new split, outcome and booster seeds per repeat; validation share 15% of the training customers stops the boosters; XGBoost with subsample 0.8 and colsample_bytree 0.8). Every row is predicted out of fold in every repeat; metrics use all rows and are averaged over repeats. Learners: `s_learner`, `t_learner`, `x_learner`, `dr_learner`, `ensemble`, `s_learner_isotonic`, `t_learner_isotonic`.
-- Intervals: 95 % percentile intervals of 200 customer-level Poisson bootstrap draws (all rows of a customer share one weight), the same draws for every learner, so differences are paired. They cover data sampling given the fitted predictions; the repeat standard deviation in the CSV shows the training variation.
+- Intervals: 95 % percentile intervals of 200 customer-level Poisson bootstrap draws (all rows of a customer share one weight), the same draws for every learner, so differences are paired. They cover customer sampling given the fitted predictions only; the variation between repeat fits is not in them (the repeat standard deviation of each metric is in the cell result files as `repeat_std`).
 - Top share of the policy metrics: 20%. Metrics are per contact (probability points / 100): `pehe` is the root mean squared error of the predicted effect (lower is better), `policy_value_top` the incremental conversions per contact of treating the top share (true effect), `share_of_perfect_gain` the gain of the top share over the mean effect relative to the oracle top share, `spearman_true_effect` the rank correlation with the true effect. All metric keys are in the CSV.
 - Compute: wall time 173.1 min, 997.7 scenario-minutes on 6 workers x 2 threads.
+- Tuned settings: `x_outcome` and `dr_outcome` equal the T-learner's, so the ensemble averages S, T, X and DR over one set of arm models in effect, not four independent ones.
+- Rounds cap: a tuned eta of 0.02 with max_rounds 500 can nearly hit the cap; the demo reports list the rounds each product learner kept, and a count near the cap means the cap binds.
 
 ## Baseline model p0 (component of the generator)
 
@@ -47,9 +49,9 @@ Targets are solved per scenario (tolerance ATE 0.0002 absolute, heterogeneity 2%
 
 ## Primary comparisons (pre-registered, Holm-adjusted; alpha 0.05)
 
-Paired difference `candidate - t_learner` averaged over the scenarios of a family. The p-value is a two-sided normal test of the difference against its customer-bootstrap standard error; the Holm adjustment covers all 60 comparisons of this table. Scenarios of a family share the same customers, so the standard error treats them as independent, which understates it; read borderline results with care.
+Paired difference `candidate - t_learner` averaged over the scenarios of a family. The p-value is a two-sided normal test of the difference against its customer-bootstrap standard error; the Holm adjustment covers all 60 comparisons of this table. The standard error is the spread of the customer-bootstrap draws of the family mean difference; the Result column is conditional on the fitted models (see Limits).
 
-| Family | Candidate | Metric | Difference [95 % interval] | Cells candidate better | p | p (Holm) | Result |
+| Family | Candidate | Metric | Difference [95 % interval] | Cells candidate better | p | p (Holm) | Result (conditional on the fitted models) |
 |---|---|---|---|---|---|---|---|
 | linear | s_learner | pehe | -0.02588 [-0.02610, -0.02561] | 16/16 | 0.0000 | 0.0000 | s_learner better |
 | linear | s_learner | policy_value_top | +0.00101 [+0.00096, +0.00106] | 13/16 | 0.0000 | 0.0000 | s_learner better |
@@ -386,12 +388,18 @@ Paired difference `candidate - t_learner` averaged over the scenarios of a famil
 | 0.03 | high | 0.15 | all | 0.0427 [0.0420, 0.0433] | 0.0520 [0.0511, 0.0529] | 0.0437 [0.0431, 0.0444] | 0.0453 [0.0447, 0.0459] | 0.0403 [0.0397, 0.0409] | 0.0612 [0.0604, 0.0620] | 0.0700 [0.0690, 0.0711] | 0.0157 [0.0153, 0.0161] | 0.0165 [0.0161, 0.0171] | 0.0162 [0.0158, 0.0168] | 0.0143 [0.0140, 0.0148] | 0.0170 [0.0166, 0.0176] | 0.0133 [0.0130, 0.0137] | 0.0152 [0.0148, 0.0157] | 0.6100 [0.6035, 0.6174] | 0.6600 [0.6443, 0.6714] | 0.6434 [0.6351, 0.6521] | 0.5249 [0.5165, 0.5352] | 0.6923 [0.6850, 0.6996] | 0.4562 [0.4500, 0.4634] | 0.5776 [0.5636, 0.5897] | 0.7634 [0.7565, 0.7694] | 0.7047 [0.6963, 0.7107] | 0.7079 [0.7022, 0.7136] | 0.6394 [0.6314, 0.6475] | 0.7662 [0.7617, 0.7713] | 0.4921 [0.4849, 0.4983] | 0.5963 [0.5889, 0.6021] |
 | 0.03 | high | 0.15 | half | 0.0472 [0.0460, 0.0485] | 0.0631 [0.0618, 0.0646] | 0.0503 [0.0492, 0.0516] | 0.0514 [0.0504, 0.0527] | 0.0471 [0.0460, 0.0484] | 0.0729 [0.0714, 0.0747] | 0.0829 [0.0812, 0.0847] | 0.0176 [0.0165, 0.0185] | 0.0161 [0.0152, 0.0168] | 0.0167 [0.0156, 0.0175] | 0.0160 [0.0151, 0.0168] | 0.0171 [0.0161, 0.0179] | 0.0141 [0.0133, 0.0149] | 0.0154 [0.0145, 0.0160] | 0.7590 [0.7438, 0.7757] | 0.6607 [0.6401, 0.6761] | 0.6989 [0.6815, 0.7142] | 0.6561 [0.6390, 0.6707] | 0.7300 [0.7131, 0.7450] | 0.5322 [0.5151, 0.5524] | 0.6139 [0.5977, 0.6280] | 0.7293 [0.7173, 0.7407] | 0.6337 [0.6214, 0.6445] | 0.6521 [0.6403, 0.6634] | 0.6325 [0.6196, 0.6424] | 0.7060 [0.6956, 0.7158] | 0.4305 [0.4172, 0.4422] | 0.5054 [0.4932, 0.5172] |
 
+## Isotonic calibration
+
+Isotonic calibration is experimental and worse in this benchmark. Each per-arm isotonic map is a step function with tens of knots, fitted on about 1-3.5k validation rows per arm. The difference of two independently fitted step maps adds quantization noise of about 0.015-0.02 PEHE whatever the ATE. For S it replaces a small real contrast with map noise, which destroys the ranking. An independent check on i.i.d. synthetic data with the repo's own classes reproduced the pattern (control share 50 %: T PEHE 0.048 to 0.061, S 0.028 to 0.049; Spearman S 0.95 to 0.65). The better uplift scale expected in the roadmap did not appear: each isotonic learner is worse than its uncalibrated base on both primary metrics in every family. Arms, rows, direction, clipping and serving parity were checked; the loss comes from the estimator, not from the wiring.
+
 ## Limits
 
 - One population: Online Retail II (UK gift wholesaler, 2009-2011), 5630 customers. Conclusions hold for these conditions, not for every CRM.
 - The true effect is a smooth function of the same eight features the learners see, with the individual baseline taken from a model of the real outcome; the generator treats that baseline as the truth, so the real Y0 is only approximately calibrated to it (see the baseline table).
-- The rows of one customer in different months are correlated; the customer bootstrap respects that. Scenarios of one family share the same customers and baseline, so family-level standard errors are optimistic.
+- The rows of one customer in different months are correlated; the customer bootstrap respects that. Full-sample cells of a family share the customers, the bootstrap seed and the customer index, so their draws form one joint bootstrap, not independent ones; subsampled cells draw other customers and are linked only through the seed.
+- Standard errors, intervals and the Result column are conditional on the fitted models: they cover customer sampling only. The variation between repeat fits (new splits, outcomes and booster seeds) is not in the paired differences, because the per-repeat values are not stored, so the Result column can be too confident. Read results near the threshold with care.
 - Out-of-fold predictions of different folds are pooled for ranking; the folds use different models.
+- The tuned hyperparameters were chosen on a replicate of the generator that redraws the effect coefficients, the customer subsamples and the treated outcomes (another seed base and outcome seed). The real Y0 and the arm assignment of every cell, and the customers of full-sample cells, are shared with these evaluation cells. The product cell is also the mixed_sign representative and counts twice in the tuning mean. Tuning criteria use observed outcomes only, never the true effect.
 - Only the learners listed in the config are compared, with the settings the config states (shared or tuned). A calibrated learner differs from its base only by the isotonic map of its arm probabilities, fitted on the validation rows that also stop the boosters (a small overlap, accepted and stated here).
 
 ## Reproduce

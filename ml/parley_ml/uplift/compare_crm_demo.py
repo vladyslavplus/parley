@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -261,6 +262,37 @@ def _rule_text(settings: ComparisonSettings) -> str:
     )
 
 
+def margin_note(settings: ComparisonSettings, repeat_rows: list[dict[str, Any]], summary: dict[str, Any]) -> str | None:
+    """When every learner is within the margin of the best mean, the margin decides nothing: say which learner is best and
+    which paired intervals separate it from the others. Returns None when the margin does not cover all learners."""
+    order: list[str] = summary["order"]
+    means: dict[str, float] = summary["primary_means"]
+    best = max(order, key=lambda name: means[name])
+    if not all(means[best] - means[name] <= settings.margin for name in order):
+        return None
+    primary = settings.primary_metric
+    beaten, not_separated = [], []
+    for name in order:
+        if name == best:
+            continue
+        # Higher is better: the best learner beats ``name`` when ``name`` minus the best has an interval entirely below 0.
+        item = paired_difference(
+            [row[name]["metrics"][primary] for row in repeat_rows],
+            [row[best]["metrics"][primary] for row in repeat_rows],
+            settings.confidence,
+        )
+        (beaten if item["ci_high"] < 0.0 else not_separated).append(name)
+    if not not_separated:
+        return (
+            f"margin not decisive: {best} has the highest mean and beats every other learner on the paired interval."
+        )
+    beats = ", ".join(beaten) if beaten else "no other learner"
+    return (
+        f"margin not decisive: {best} has the highest mean; on the paired interval it beats {beats}, and it does not "
+        f"separate from {', '.join(not_separated)}."
+    )
+
+
 def render_report(settings: ComparisonSettings, repeat_rows: list[dict[str, Any]], summary: dict[str, Any]) -> str:
     order: list[str] = summary["order"]
     chosen: str = summary["decision"]
@@ -313,10 +345,11 @@ def render_report(settings: ComparisonSettings, repeat_rows: list[dict[str, Any]
         + ", ".join(f"{name} {summary['primary_means'][name]:.4f}" for name in order)
         + ".",
         f"- Decision: **{chosen}**. Written to `default_learners.{settings.served_model}` in `{settings.serving_config.name}`.",
-        "",
-        f"- {NOTE}",
-        "",
     ]
+    note = margin_note(settings, repeat_rows, summary)
+    if note is not None:
+        lines.append(f"- {note}")
+    lines.append("")
     return "\n".join(lines)
 
 
@@ -362,11 +395,26 @@ def set_served_default(path: Path, model: str, learner: str) -> None:
         path.write_text(updated, encoding="utf-8", newline="\n")
 
 
+def render_stored(config_path: Path, root: Path = ML_ROOT) -> Path:
+    """Re-render the md from the stored result file. Fits nothing and leaves the serving config alone."""
+    settings = load_comparison_settings(config_path, root)
+    stored = json.loads(settings.results_json.read_text(encoding="utf-8"))
+    summary = {key: stored[key] for key in ("order", "decision", "primary_means", "differences_to_chosen", "learners")}
+    settings.results_md.write_text(render_report(settings, stored["repeats"], summary), encoding="utf-8", newline="\n")
+    return settings.results_md
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Compare the uplift learners of the crm_uplift demo on validation rows.")
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG, help="Path to the comparison config")
+    parser.add_argument(
+        "--render-stored", action="store_true", help="Only re-render the md from the stored result file (no fit, no serving write)"
+    )
     args = parser.parse_args(argv)
     config = args.config if args.config.is_absolute() else ML_ROOT / args.config
+    if args.render_stored:
+        print(f"{LOG_PREFIX} rendered {render_stored(config)}", flush=True)
+        return
     result = run(config)
     print(f"{LOG_PREFIX} done decision={result['decision']}", flush=True)
 

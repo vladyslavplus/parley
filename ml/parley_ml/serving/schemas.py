@@ -121,7 +121,9 @@ class UpliftScoreRequest(_Strict):
 
 class UpliftScore(_Strict):
     subject_id: str
-    uplift: float = Field(description="p_treated minus p_control.")
+    uplift: float = Field(
+        description="The learner's effect estimate; equals p_treated minus p_control only for the S and T learners."
+    )
     p_treated: float = Field(ge=0, le=1)
     p_control: float = Field(ge=0, le=1)
     segment: Literal["persuadable", "sure_thing", "lost_cause", "do_not_disturb"]

@@ -4,6 +4,13 @@ Training fits the isotonic map with scikit-learn; the stored table is two arrays
 serving applies it with ``np.interp``, which reproduces scikit-learn's ``predict`` (linear interpolation between thresholds,
 clipped at the ends). The fit uses the validation rows of one arm, the same rows that stop the boosters; that overlap is
 small (a monotone map with few steps) and is documented in the benchmark report.
+
+Experimental, and worse in the benchmark. Each per-arm map is a step function with tens of knots, fitted on about 1-3.5k
+validation rows per arm. The uplift is the difference of two independently fitted step maps, so it carries quantization
+noise of about 0.015-0.02 PEHE whatever the ATE. For the S-learner that noise replaces a small real contrast and destroys
+the ranking. An independent check on i.i.d. synthetic data with these classes reproduced the pattern (control share 50 %:
+T PEHE 0.048 to 0.061, S 0.028 to 0.049; Spearman S 0.95 to 0.65). The arms, rows, direction, clipping and serving parity
+were checked and are correct; the loss comes from the estimator.
 """
 
 from __future__ import annotations
