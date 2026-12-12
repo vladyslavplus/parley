@@ -31,6 +31,8 @@ class SplitArrays:
     features: np.ndarray  # float32, shape (rows, features)
     treatment: np.ndarray  # int8
     labels: dict[str, np.ndarray]  # outcome name -> int8
+    # Customer id per row. Needed only by learners that cross-fit inside a split (customer-level folds); None elsewhere.
+    customers: np.ndarray | None = None
 
     @property
     def rows(self) -> int:

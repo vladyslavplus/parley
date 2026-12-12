@@ -18,7 +18,7 @@ namespace Parley.Insights.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("insights")
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "vector");
@@ -104,8 +104,8 @@ namespace Parley.Insights.Migrations
                         .HasColumnName("kind");
 
                     b.Property<string>("Learner")
-                        .HasMaxLength(16)
-                        .HasColumnType("character varying(16)")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
                         .HasColumnName("learner");
 
                     b.Property<string>("Metrics")

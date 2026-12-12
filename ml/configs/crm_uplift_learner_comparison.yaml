@@ -1,18 +1,18 @@
 # Choice of the served learner of the semi-synthetic crm_uplift product model. Read by parley_ml.uplift.compare_crm_demo.
 # Validation rows only: the test split of the product model is never read here.
 #
-# Rule, fixed on 2026-12-10, before the benchmark grid and the product training were run. Disclosure: a 2-repeat smoke run of
-# the benchmark code on the product cell had been looked at (it only timed the pipeline; both candidate metrics, pehe and
-# policy_value_top, pointed to the same learner there, so the choice between them was not informed by it):
-# the learner with the highest mean of the primary metric over the validation repeats is chosen. Ties go to the learner
+# Rule for the learner block (configs/crm_uplift_learners_benchmark.yaml), fixed before the block's product training and
+# this comparison were run. The learner with the highest mean of the primary metric over the validation repeats is the
+# best. Learners whose mean is within `decision.margin` of the best are equally good; among them the simplest by
+# `decision.simplicity` is chosen (uncalibrated before calibrated). A tie with no simplicity order goes to the learner
 # listed first in the demo config. The primary metric is `policy_value_top`: the true incremental conversions per contact
 # when the top share by predicted uplift is treated. It is the quantity the served segments and campaign targeting act
 # on (a ranking used to pick whom to contact), it is higher-is-better like the rule needs, and it is one of the two
-# primary metrics of the benchmark (configs/crm_uplift_benchmark.yaml). PEHE rewards the accuracy of effect sizes and
-# is reported as a secondary metric; the product decision is made on the ranking value.
+# primary metrics of the benchmark. PEHE rewards the accuracy of effect sizes and is reported as a secondary metric; the
+# product decision is made on the ranking value.
 
-# The learners compared are model.learners of this demo config. The scenario, booster settings and splits come from it,
-# so every learner sees exactly the rows and hyperparameters of the served model.
+# The learners compared are model.learners of the demo config (the learner block). The scenario, booster settings and
+# splits come from it, so every learner sees exactly the rows and hyperparameters of the served model.
 demo_config: "configs/crm_uplift_demo.yaml"
 
 # Rows that score the learners. validation_model stops the boosters, so the comparison scores validation_selection,
@@ -28,7 +28,19 @@ secondary_metrics: ["pehe", "share_of_perfect_gain", "spearman_true_effect", "qi
 decision:
   # Paired differences (other learner minus chosen) over the repeats, with a two-sided t interval.
   confidence: 0.95
+  # Pre-declared equivalence margin on the primary metric (policy_value_top, true incremental conversions per contact):
+  # 0.002 is 0.2 conversions per 100 contacts. Learners within it of the best mean are equally good.
+  margin: 0.002
+  # Simplest first, by learner family (s_learner, t_learner, x_learner, dr_learner, ensemble). Ties within the margin go to
+  # the simpler family, and an uncalibrated spec before its calibrated twin.
+  simplicity: [s_learner, t_learner, x_learner, dr_learner, ensemble]
+
+# The chosen learner (a served learner name, the spec id) is written to default_learners of this model in the serving
+# config. Only that line changes.
+serving:
+  config: "configs/serving.yaml"
+  model: crm_uplift
 
 output:
-  results_md: "results/crm_uplift_learner_comparison.md"
-  results_json: "artifacts/crm_uplift_learner_comparison.json"
+  results_md: "results/crm_uplift_learners_comparison.md"
+  results_json: "artifacts/crm_uplift_learners_comparison.json"

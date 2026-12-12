@@ -1,0 +1,79 @@
+# Hyperparameter tuning of the uplift learners. Read by parley_ml.uplift.tuning.
+#
+# Tuning uses an independent replicate of the crm_uplift generator, never the benchmark or product outcomes. The replicate
+# is the same generator config (configs/crm_uplift_generator.yaml, not changed) with another seed base, which drives the
+# per-cell coefficients, customer samples and arm assignment, and another outcome seed. Its cached base panel is shared,
+# because the base panel does not depend on the seed base.
+#
+# Criteria are observable only: validation log loss of the arm models for outcome components, and validation mean squared
+# error of the effect regressors against the imputed effect (X) or the doubly robust pseudo-outcome (DR). The true effect is
+# never a criterion. Every repeat splits customers into fit, stop and criterion parts; the criterion part only ranks the
+# candidates.
+#
+# The result is written once to output.tuned_params. Its hash enters the procedure hash of the next benchmark and product
+# training. Command (from ml/):
+#   uv run --directory ml --group train python -m parley_ml.uplift.tuning --config configs/crm_uplift_tuning.yaml
+# A changed config is refused. The same config needs --reproduce to rerun, and the rerun must reproduce the frozen file.
+
+generator_config: "configs/crm_uplift_generator.yaml"
+
+replicate:
+  seed_base: 20262201       # replaces seeds.base of the generator config for the tuning replicate only
+  outcome_seed: 20262202
+
+# Scenarios: the product scenario, plus one representative scenario per effect family (same ATE, heterogeneity, control
+# share and sample for every family, so the family is the only varying factor).
+scenarios:
+  product: true
+  families: [linear, interaction, nonlinear, sparse, mixed_sign]
+  representative:
+    ate: 0.03
+    heterogeneity: high
+    control_share: 0.50
+    sample: all
+
+repeats: 2
+repeat_stride: 1000
+
+split:
+  seed: 20262203
+  stop_share: 0.20          # early stopping customers, per repeat
+  criterion_share: 0.25     # criterion customers (candidate ranking only), per repeat
+
+learners:
+  # Shared booster settings, as in the benchmark config. Tuned component values override them.
+  xgboost:
+    objective: binary:logistic
+    eval_metric: logloss
+    tree_method: hist
+    device: cpu
+    max_bin: 256
+    max_depth: 3
+    eta: 0.1
+    subsample: 0.8
+    colsample_bytree: 0.8
+  regression:
+    objective: reg:squarederror
+    eval_metric: rmse
+  early_stopping_rounds: 30
+  max_rounds: 500
+  seed: 20262204
+  nthread: 2
+  internal_folds: 2         # DR cross-fitting folds during tuning
+
+search:
+  seed: 20262205
+  candidates: 8            # seeded draws, plus the shared settings as candidate 0
+  # Search space. Rounds are not searched: early stopping chooses them.
+  space:
+    max_depth: [2, 3, 4, 5, 6]
+    eta: [0.02, 0.05, 0.1, 0.2]
+    min_child_weight: [1, 5, 20]
+    subsample: [0.6, 0.8, 1.0]
+    colsample_bytree: [0.6, 0.8, 1.0]
+    lambda: [0.5, 1.0, 5.0, 20.0]
+
+output:
+  tuned_params: "configs/crm_uplift_tuned_params.yaml"
+  test_access: "artifacts/crm_uplift_tuning_test_access.json"
+  log: "artifacts/logs/crm_uplift_tuning.log"

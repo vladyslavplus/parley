@@ -52,18 +52,19 @@ from parley_ml.serving.artifacts import (
     EVALUATION_FILE,
     MANIFEST_FILE,
     MANIFEST_SCHEMA_VERSION,
-    UPLIFT_CONTROL_FILE,
+    UPLIFT_CALIBRATION_FILE,
+    UPLIFT_LEARNER_DR,
+    UPLIFT_LEARNER_ENSEMBLE,
     UPLIFT_LEARNER_FILES,
     UPLIFT_LEARNER_S,
     UPLIFT_LEARNER_T,
+    UPLIFT_LEARNER_X,
     UPLIFT_LEARNERS,
-    UPLIFT_MODEL_FILE,
-    UPLIFT_TREATED_FILE,
 )
 from parley_ml.serving.scoring import segment_of as served_segment
 from parley_ml.serving.settings import ML_ROOT
 from parley_ml.serving.stub import refuse_stub_in_artifact_root
-from parley_ml.uplift.benchmark import BenchmarkSettings, load_benchmark_settings
+from parley_ml.uplift.benchmark import BenchmarkSettings, load_benchmark_settings, require_tuned
 from parley_ml.uplift.crm_generator import (
     ARM_COLUMN,
     OUTCOME_COLUMN,
@@ -78,8 +79,17 @@ from parley_ml.uplift.crm_generator import (
     with_outcomes,
 )
 from parley_ml.uplift.crm_panel import CUSTOMER_COLUMN
-from parley_ml.uplift.crm_protocol import booster_settings, fit_learner, predict_arms, scored_rows
-from parley_ml.uplift.learners import SLearner, TLearner
+from parley_ml.uplift.crm_protocol import booster_settings, fit_learner, learner_scores, predict_arms, scored_rows
+from parley_ml.uplift.learners import (
+    BOOSTER_FILE_BY_KEY,
+    CALIBRATION_NONE,
+    LearnerSpec,
+    SLearner,
+    TLearner,
+    UpliftLearner,
+    bind_tuned,
+    learner_spec,
+)
 from parley_ml.uplift.test_access import check_access, hash_files, record_attempt, update_attempt
 
 MODEL_NAME: Final = "crm_uplift"
@@ -105,13 +115,12 @@ DND: Final = "do_not_disturb"
 LEARNER_DESCRIPTIONS: Final[dict[str, str]] = {
     UPLIFT_LEARNER_S: "S-learner, one XGBoost booster over the treatment flag and the 8 features",
     UPLIFT_LEARNER_T: "T-learner, one XGBoost booster per arm over the 8 features",
+    UPLIFT_LEARNER_X: "X-learner, arm outcome boosters and two imputed-effect boosters over the 8 features",
+    UPLIFT_LEARNER_DR: "DR-learner, arm outcome boosters cross-fitted by customer and a booster on the doubly robust pseudo-outcome",
+    UPLIFT_LEARNER_ENSEMBLE: "ensemble, the mean uplift of the S-, T-, X- and DR-learners",
 }
-# Booster key in the learner (``models``) to the artifact file that holds it. Each learner's files are checked
-# against UPLIFT_LEARNER_FILES before the manifest is written.
-BOOSTER_FILES: Final[dict[str, str]] = {
-    "s": UPLIFT_MODEL_FILE,
-    "treated": UPLIFT_TREATED_FILE,
-    "control": UPLIFT_CONTROL_FILE,
+CALIBRATION_DESCRIPTIONS: Final[dict[str, str]] = {
+    "isotonic": "isotonic calibration of each arm probability, fitted on the validation rows of that arm",
 }
 LEARNER_PLACEHOLDER: Final = "{learner}"
 SERVED_DEFAULT_NOTE: Final = (
@@ -137,7 +146,7 @@ REPORT_METRIC_LABELS: Final[dict[str, str]] = {
 class TrainSettings:
     root: Path
     benchmark: BenchmarkSettings
-    learners: tuple[str, ...]
+    specs: tuple[LearnerSpec, ...]  # one artifact per spec; tuned specs are bound to the frozen parameters in run()
     model_seed: int
     nthread: int
     test_share: float
@@ -168,11 +177,16 @@ class TrainSettings:
 
 @dataclass(frozen=True)
 class FittedLearner:
-    name: str
-    learner: SLearner | TLearner
+    spec: LearnerSpec
+    model: UpliftLearner
     rounds: dict[str, int]  # boosting rounds kept per booster key
     rules: dict[str, float]  # segment thresholds chosen on validation_selection
     selection: dict[str, Any]  # diagnostics of that choice
+
+    @property
+    def name(self) -> str:
+        """The learner id: what reports and the evaluation file name (``t_learner_isotonic``)."""
+        return self.spec.id
 
 
 def _learner_template(raw: Any, key: str) -> str:
@@ -182,13 +196,14 @@ def _learner_template(raw: Any, key: str) -> str:
     return template
 
 
-def _learners(raw: Any) -> tuple[str, ...]:
+def _specs(raw: Any) -> tuple[LearnerSpec, ...]:
     if not isinstance(raw, list) or not raw:
         raise ValueError("model.learners must list at least one learner")
-    names = tuple(str(name) for name in raw)
-    if len(set(names)) != len(names) or any(name not in UPLIFT_LEARNERS for name in names):
-        raise ValueError(f"model.learners must be distinct names from {list(UPLIFT_LEARNERS)}")
-    return names
+    specs = tuple(learner_spec(item) for item in raw)
+    ids = [spec.id for spec in specs]
+    if len(set(ids)) != len(ids):
+        raise ValueError("model.learners must hold distinct learner ids")
+    return specs
 
 
 def load_train_settings(config_path: Path, root: Path = ML_ROOT) -> TrainSettings:
@@ -207,7 +222,7 @@ def load_train_settings(config_path: Path, root: Path = ML_ROOT) -> TrainSetting
     return TrainSettings(
         root=root,
         benchmark=benchmark,
-        learners=_learners(raw["model"]["learners"]),
+        specs=_specs(raw["model"]["learners"]),
         model_seed=int(raw["model"]["seed"]),
         nthread=int(raw["model"]["nthread"]),
         test_share=test_share,
@@ -226,9 +241,16 @@ def load_train_settings(config_path: Path, root: Path = ML_ROOT) -> TrainSetting
         artifact_root=root / str(artifact["root"]),
         results_md_template=_learner_template(artifact["results_md"], "results_md"),
         test_access_template=_learner_template(artifact["test_access"], "test_access"),
-        config_sha256=hash_files(config_path, benchmark_path, benchmark.generator_path),
+        config_sha256=hash_files(
+            config_path, benchmark_path, benchmark.generator_path, *_existing(benchmark.tuned_path)
+        ),
         config_path=config_path,
     )
+
+
+def _existing(path: Path | None) -> list[Path]:
+    """The path as a one-item list when the file exists, else nothing (a file hashed only once it is frozen)."""
+    return [path] if path is not None and path.exists() else []
 
 
 def product_booster(settings: TrainSettings, seed: int | None = None):
@@ -239,6 +261,7 @@ def product_booster(settings: TrainSettings, seed: int | None = None):
         settings.nthread,
         bench.early_stopping_rounds,
         bench.max_rounds,
+        bench.regression,
     )
 
 
@@ -355,19 +378,20 @@ def segment_precision(true_labels: np.ndarray, predicted: np.ndarray, label: str
 
 
 def fit_and_select(
-    settings: TrainSettings, name: str, frame: pd.DataFrame, splits: np.ndarray, true_labels: np.ndarray
+    settings: TrainSettings, spec: LearnerSpec, frame: pd.DataFrame, splits: np.ndarray, true_labels: np.ndarray
 ) -> FittedLearner:
-    """Fit one learner on train rows, then choose its thresholds on validation_selection. No test rows are read."""
-    learner, rounds = fit_learner(
-        name, frame.loc[splits == SPLIT_TRAIN], frame.loc[splits == SPLIT_VALIDATION_MODEL], product_booster(settings)
+    """Fit one learner spec on train rows, then choose its thresholds on validation_selection. No test rows are read."""
+    model, rounds = fit_learner(
+        spec, frame.loc[splits == SPLIT_TRAIN], frame.loc[splits == SPLIT_VALIDATION_MODEL], product_booster(settings)
     )
     selected = splits == SPLIT_VALIDATION_SELECTION
-    p_treated, p_control = predict_arms(learner, frame.loc[selected])
+    _, p_control = predict_arms(model, frame.loc[selected])
+    uplift = learner_scores(model, frame.loc[selected])
     rules, selection = choose_segment_rules(
-        p_treated - p_control, p_control, true_labels[selected], settings.grids, settings.dnd_precision_floor
+        uplift, p_control, true_labels[selected], settings.grids, settings.dnd_precision_floor
     )
-    print(f"{CHECK_PREFIX} {name} validation thresholds={rules} diagnostics={selection}", flush=True)
-    return FittedLearner(name=name, learner=learner, rounds=rounds, rules=rules, selection=selection)
+    print(f"{CHECK_PREFIX} {spec.id} validation thresholds={rules} diagnostics={selection}", flush=True)
+    return FittedLearner(spec=spec, model=model, rounds=rounds, rules=rules, selection=selection)
 
 
 def _reference_metrics(prepared_rows: Any, settings: TrainSettings) -> dict[str, dict[str, float]]:
@@ -395,8 +419,9 @@ def evaluate_test(
     """Contract metrics, curves and deciles of the test split. Only called after every choice is frozen."""
     bench = settings.benchmark
     labels = bench.generator.labels
-    p_treated, p_control = predict_arms(fitted.learner, test_frame)
-    rows = scored_rows(test_frame, p_treated, p_control, propensity, labels.persuadable_tau_at_least)
+    uplift = learner_scores(fitted.model, test_frame)
+    p_treated, p_control = predict_arms(fitted.model, test_frame)
+    rows = scored_rows(test_frame, uplift, p_treated, p_control, propensity, labels.persuadable_tau_at_least)
     prepared = PreparedScores(rows, bench.top_share, bench.grid_points)
     unique, index = np.unique(test_frame[CUSTOMER_COLUMN].to_numpy(), return_inverse=True)
     weights = customer_weights(index, unique.shape[0], settings.bootstrap_replicates, settings.bootstrap_seed)
@@ -430,7 +455,7 @@ def evaluate_test(
         "curves": prepared.curves(),
         "deciles": deciles,
         "p_control": p_control,
-        "uplift": p_treated - p_control,
+        "uplift": uplift,
         "references": _reference_metrics(rows, settings),
     }
 
@@ -477,21 +502,25 @@ def write_artifact(
     directory = settings.artifact_root / version
     directory.mkdir(parents=True, exist_ok=True)
     files: dict[str, str] = {}
-    for key, booster in fitted.learner.models.items():
-        model_path = directory / BOOSTER_FILES[key]
+    for key, booster in fitted.model.models.items():
+        model_path = directory / BOOSTER_FILE_BY_KEY[key]
         # Early stopping keeps the best iteration; slicing drops the rounds after it so the service scores the same model.
         booster.booster[: booster.rounds].save_model(model_path)
-        files[BOOSTER_FILES[key]] = sha256_file(model_path)
-    if sorted(files) != sorted(UPLIFT_LEARNER_FILES[fitted.name]):
-        expected = sorted(UPLIFT_LEARNER_FILES[fitted.name])
-        raise RuntimeError(f"learner {fitted.name} wrote {sorted(files)}, expected {expected}")
+        files[BOOSTER_FILE_BY_KEY[key]] = sha256_file(model_path)
+    if fitted.spec.calibrated:
+        tables = fitted.model.tables  # type: ignore[attr-defined]  # only a calibrated learner has tables
+        write_json(directory / UPLIFT_CALIBRATION_FILE, {arm: table.to_json() for arm, table in tables.items()})
+        files[UPLIFT_CALIBRATION_FILE] = sha256_file(directory / UPLIFT_CALIBRATION_FILE)
+    expected = set(UPLIFT_LEARNER_FILES[fitted.name])
+    if set(files) - {EVALUATION_FILE} != expected:
+        raise RuntimeError(f"learner {fitted.name} wrote {sorted(files)}, expected {sorted(expected)}")
 
     payload = evaluation_payload(version, fitted, evaluation, len(evaluation["rows"].score))
     write_json(directory / EVALUATION_FILE, payload)
     files[EVALUATION_FILE] = sha256_file(directory / EVALUATION_FILE)
 
     effect = scenario.effect
-    manifest = {
+    manifest: dict[str, Any] = {
         "schema_version": MANIFEST_SCHEMA_VERSION,
         "model_name": MODEL_NAME,
         "version": version,
@@ -500,7 +529,10 @@ def write_artifact(
         "provenance": PROVENANCE,
         "trained_at": settings.trained_at.isoformat(),
         "label": LABEL,
+        # The served name is the spec id: a calibrated and an uncalibrated model never share one.
         "learner": fitted.name,
+        "learner_family": fitted.spec.learner,
+        "calibration": fitted.spec.calibration,
         "feature_order": list(FEATURE_FIELDS),
         "segment_rules": fitted.rules,
         "metrics": {
@@ -538,6 +570,13 @@ def write_artifact(
         "rounds": fitted.rounds,
         "seed": settings.model_seed,
     }
+    treated_share = getattr(fitted.model, "treated_share", None)
+    if treated_share is not None:
+        # The constant propensity of the X and DR uplift (randomized assignment); the ensemble takes it from its X member.
+        manifest["treated_share"] = treated_share
+    if fitted.spec.learner == UPLIFT_LEARNER_ENSEMBLE:
+        # The member components of the ensemble, each with its own files in this directory (see UPLIFT_LEARNER_FILES).
+        manifest["members"] = [member.family for member in fitted.model.members]
     write_json(directory / MANIFEST_FILE, _plain(manifest))
     return directory
 
@@ -609,7 +648,7 @@ def render_report(
         f"{baseline['expected_calibration_error']:.4f}.",
         f"- Splits (rows; customers never cross a split): {split_counts}. `validation_model` stops the boosters; "
         "`validation_selection` chooses the segment thresholds; the test customers are fixed once.",
-        f"- Learner `{name}`: {LEARNER_DESCRIPTIONS[name]}; rounds kept {fitted.rounds}, early stopping on `validation_model` "
+        f"- Learner `{name}`: {_learner_text(fitted)}; rounds kept {fitted.rounds}, early stopping on `validation_model` "
         "logloss; hyperparameters are those of the benchmark config.",
         "- Thresholds chosen on `validation_selection` only: "
         + ", ".join(f"{key} = {value:g}" for key, value in rules.items())
@@ -712,6 +751,15 @@ def _signed(value: float | None) -> str:
     return "n/a" if value is None else f"{value:+.4f}"
 
 
+def _learner_text(fitted: FittedLearner) -> str:
+    text = LEARNER_DESCRIPTIONS[fitted.spec.learner]
+    if fitted.spec.calibrated:
+        text += f"; {CALIBRATION_DESCRIPTIONS[fitted.spec.calibration]}"
+    if fitted.spec.tuned:
+        text += "; tuned hyperparameters of the frozen tuned-parameters file"
+    return text
+
+
 def run(config_path: Path, root: Path = ML_ROOT, reproduce: bool = False) -> dict[str, dict[str, Any]]:
     """Train every learner of the config. Returns one result per learner name."""
     settings = load_train_settings(config_path, root)
@@ -732,7 +780,9 @@ def run(config_path: Path, root: Path = ML_ROOT, reproduce: bool = False) -> dic
 
     # Every learner is fit and its thresholds frozen before any test split is opened. Every access log is checked
     # before the first opening, so a refused log cannot leave one learner opened and another not.
-    fitted = [fit_and_select(settings, name, frame, splits, true_labels) for name in settings.learners]
+    require_tuned(bench)
+    specs = [bind_tuned(spec, bench.tuned_params) for spec in settings.specs]
+    fitted = [fit_and_select(settings, spec, frame, splits, true_labels) for spec in specs]
     for item in fitted:
         check_access(settings.test_access_path(item.name), settings.config_sha256, reproduce)
     results: dict[str, dict[str, Any]] = {}

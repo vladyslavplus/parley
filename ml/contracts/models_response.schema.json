@@ -39,7 +39,7 @@
               "type": "null"
             }
           ],
-          "description": "Uplift learner named by the manifest: s_learner or t_learner. Null for clv and for an unreadable manifest.",
+          "description": "Uplift learner named by the manifest, one of the served learner names. Null for clv and for an unreadable manifest.",
           "title": "Learner"
         },
         "metrics": {

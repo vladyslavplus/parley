@@ -4,29 +4,29 @@
 
 ## Setup
 
-- Artifact: `crm_uplift-20261210-2e6f6a5` (provenance `semi_synthetic`, learner `s_learner`, scenario `product`). It is a candidate for the served `crm_uplift` model; the artifact root is generated and git-ignored.
+- Artifact: `crm_uplift-20261210-0135b6c` (provenance `semi_synthetic`, learner `s_learner`, scenario `product`). It is a candidate for the served `crm_uplift` model; the artifact root is generated and git-ignored.
 - Served default: `default_learners` in `configs/serving.yaml` names the learner the API uses when a request omits the version. This report does not choose it. The learner comparison chooses it on validation rows (`results/crm_uplift_learner_comparison.md`).
 - Scenario `mixed_sign__ate0.03__het_high__ctl50__n_all`: family `mixed_sign`, target ATE 0.03, heterogeneity (std of the true effect / ATE) 2, control share 0.5, all customers. Achieved on these rows: ATE 0.0300, std of the true effect 0.0600, true effect from -0.298 to 0.108, 33.4% of rows with a negative effect.
 - Panel: 58047 rows of 5630 customers, monthly snapshots 2010-12-01 to 2011-11-01. Outcome: a real purchase within 30 days (baseline rate 0.1843), the treated outcome is simulated and coupled to it.
 - Baseline model p0 (generator component, out-of-fold by customer): AUC 0.7988, log loss 0.3776 (prevalence only 0.4778), expected calibration error 0.0037.
 - Splits (rows; customers never cross a split): {'train': 34911, 'validation_model': 5762, 'validation_selection': 5851, 'test': 11523}. `validation_model` stops the boosters; `validation_selection` chooses the segment thresholds; the test customers are fixed once.
-- Learner `s_learner`: S-learner, one XGBoost booster over the treatment flag and the 8 features; rounds kept {'s': 136}, early stopping on `validation_model` logloss; hyperparameters are those of the benchmark config.
-- Thresholds chosen on `validation_selection` only: do_not_disturb_uplift_below = -0.01, persuadable_uplift_at_least = 0.03, sure_thing_control_rate_at_least = 0.5 (validation macro F1 0.7511; do-not-disturb enabled at -0.01, validation precision 0.74 on 1077 rows).
+- Learner `s_learner`: S-learner, one XGBoost booster over the treatment flag and the 8 features; tuned hyperparameters of the frozen tuned-parameters file; rounds kept {'s': 481}, early stopping on `validation_model` logloss; hyperparameters are those of the benchmark config.
+- Thresholds chosen on `validation_selection` only: do_not_disturb_uplift_below = -0.01, persuadable_uplift_at_least = 0.02, sure_thing_control_rate_at_least = 0.6 (validation macro F1 0.7730; do-not-disturb enabled at -0.01, validation precision 0.75 on 1181 rows).
 
 ## Test split (opened once per learner after every choice was frozen; top share 20%)
 
 | Metric | Model [95 % interval] | Perfect score | Random mean |
 |---|---|---|---|
-| Share of the perfect gain in the top 20% | 0.9616 [0.9534, 0.9685] | 1.0000 | -0.0011 |
-| Spearman correlation with the true effect | 0.8952 [0.8837, 0.9033] | 1.0000 | 0.0004 |
-| Root PEHE (predicted vs true effect, lower is better) | 0.0338 [0.0325, 0.0353] | 0.0000 | 0.0749 |
-| ATE bias (mean predicted minus mean true effect) | 0.0006 [-0.0006, 0.0019] | 0.0000 | 0.0006 |
-| Policy value of the top 20% (true conversions per contact) | 0.0195 [0.0175, 0.0214] | 0.0200 | 0.0058 |
-| Qini on expected outcomes (area over random) | 0.0144 [0.0141, 0.0148] | 0.0167 | 0.0000 |
-| Qini on observed outcomes (area over random) | 0.0163 [0.0110, 0.0213] | 0.0197 | -0.0001 |
-| AUUC on observed outcomes (per contact) | 0.0279 [0.0186, 0.0374] | 0.0312 | 0.0159 |
-| DR policy value of the top 20% (observed outcomes) | 0.0168 [0.0094, 0.0257] | 0.0207 | 0.0048 |
-| AUC persuadable vs rest | 0.9774 [0.9739, 0.9809] | 1.0000 | 0.5001 |
+| Share of the perfect gain in the top 20% | 0.9451 [0.9359, 0.9523] | 1.0000 | -0.0006 |
+| Spearman correlation with the true effect | 0.8964 [0.8863, 0.9040] | 1.0000 | 0.0006 |
+| Root PEHE (predicted vs true effect, lower is better) | 0.0343 [0.0330, 0.0357] | 0.0000 | 0.0764 |
+| ATE bias (mean predicted minus mean true effect) | 0.0012 [-0.0001, 0.0025] | 0.0000 | 0.0012 |
+| Policy value of the top 20% (true conversions per contact) | 0.0193 [0.0173, 0.0211] | 0.0200 | 0.0058 |
+| Qini on expected outcomes (area over random) | 0.0145 [0.0142, 0.0148] | 0.0167 | 0.0000 |
+| Qini on observed outcomes (area over random) | 0.0165 [0.0115, 0.0214] | 0.0197 | -0.0002 |
+| AUUC on observed outcomes (per contact) | 0.0281 [0.0187, 0.0376] | 0.0312 | 0.0159 |
+| DR policy value of the top 20% (observed outcomes) | 0.0171 [0.0092, 0.0256] | 0.0209 | 0.0048 |
+| AUC persuadable vs rest | 0.9809 [0.9776, 0.9836] | 1.0000 | 0.5002 |
 
 - Rows: 11523. The perfect score ranks by the true effect; a random ranking shuffles the model's own predictions over the rows (mean of 50 draws). A model value near the random mean is noise.
 - Intervals: percentile intervals of 500 customer-level Poisson bootstrap draws (all rows of a customer share one weight). They cover test-customer sampling only, not training variation or the outcome draw; the benchmark report measures those.
@@ -36,16 +36,16 @@
 
 | Decile | Rows | Predicted uplift | True uplift | Observed uplift [95 % interval] |
 |---|---|---|---|---|
-| 1 | 1153 | +0.1133 | +0.1010 | +0.0994 [+0.0398, +0.1560] |
-| 2 | 1152 | +0.0866 | +0.0938 | +0.0734 [+0.0215, +0.1270] |
-| 3 | 1152 | +0.0643 | +0.0790 | +0.0857 [+0.0289, +0.1343] |
-| 4 | 1153 | +0.0451 | +0.0607 | +0.0262 [-0.0246, +0.0831] |
-| 5 | 1152 | +0.0284 | +0.0396 | +0.0236 [-0.0228, +0.0743] |
-| 6 | 1152 | +0.0138 | +0.0203 | +0.0256 [-0.0146, +0.0657] |
-| 7 | 1153 | -0.0005 | -0.0077 | +0.0079 [-0.0260, +0.0409] |
-| 8 | 1152 | -0.0095 | -0.0227 | -0.0224 [-0.0393, -0.0046] |
-| 9 | 1152 | -0.0141 | -0.0265 | -0.0392 [-0.0607, -0.0194] |
-| 10 | 1152 | -0.0293 | -0.0454 | -0.0295 [-0.0525, -0.0082] |
+| 1 | 1153 | +0.1234 | +0.1011 | +0.1233 [+0.0638, +0.1815] |
+| 2 | 1152 | +0.0894 | +0.0914 | +0.0548 [+0.0008, +0.1101] |
+| 3 | 1152 | +0.0646 | +0.0786 | +0.0887 [+0.0366, +0.1434] |
+| 4 | 1153 | +0.0434 | +0.0608 | +0.0410 [-0.0091, +0.0955] |
+| 5 | 1152 | +0.0262 | +0.0429 | +0.0174 [-0.0306, +0.0650] |
+| 6 | 1152 | +0.0121 | +0.0244 | +0.0237 [-0.0189, +0.0703] |
+| 7 | 1153 | -0.0002 | -0.0072 | -0.0117 [-0.0436, +0.0180] |
+| 8 | 1152 | -0.0099 | -0.0273 | -0.0103 [-0.0283, +0.0055] |
+| 9 | 1152 | -0.0150 | -0.0282 | -0.0413 [-0.0581, -0.0227] |
+| 10 | 1152 | -0.0302 | -0.0442 | -0.0301 [-0.0500, -0.0083] |
 
 ## Segment labels on test (frozen thresholds)
 
@@ -53,14 +53,14 @@ True labels come from the true effect and baseline (`true_labels` in the generat
 
 | True segment | persuadable | sure_thing | lost_cause | do_not_disturb |
 |---|---|---|---|---|
-| persuadable | 4703 | 51 | 489 | 26 |
-| sure_thing | 46 | 138 | 0 | 0 |
-| lost_cause | 221 | 0 | 2015 | 598 |
-| do_not_disturb | 78 | 0 | 1048 | 2110 |
+| persuadable | 5032 | 11 | 212 | 14 |
+| sure_thing | 66 | 118 | 0 | 0 |
+| lost_cause | 399 | 0 | 1799 | 636 |
+| do_not_disturb | 138 | 0 | 860 | 2238 |
 
-- Macro F1 over the four labels: 0.7474.
-- Do-not-disturb precision on test: 0.77 on 2734 served rows.
-- Mean true effect of the customers served in each segment (test): persuadable 0.0804, sure_thing 0.0396, lost_cause 0.0049, do_not_disturb -0.0343.
+- Macro F1 over the four labels: 0.7596.
+- Do-not-disturb precision on test: 0.77 on 2888 served rows.
+- Mean true effect of the customers served in each segment (test): persuadable 0.0758, sure_thing 0.0308, lost_cause 0.0017, do_not_disturb -0.0343.
 
 ## Limits
 
@@ -77,4 +77,4 @@ True labels come from the true effect and baseline (`true_labels` in the generat
 uv run --directory ml --group train python -m parley_ml.uplift.train_crm_demo --config configs/crm_uplift_demo.yaml
 ```
 
-A rerun of these configs needs `--reproduce` (same inputs, same artifact bytes) and is recorded in the test access log at `artifacts/crm_uplift_product_test_access_s_learner.json`. Changed configs are refused, so the test split cannot be reused while the procedure is being tuned.
+A rerun of these configs needs `--reproduce` (same inputs, same artifact bytes) and is recorded in the test access log at `artifacts/crm_uplift_product_learners_test_access_s_learner.json`. Changed configs are refused, so the test split cannot be reused while the procedure is being tuned.

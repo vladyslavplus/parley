@@ -18,9 +18,14 @@ from parley_ml.serving.artifacts import (
     EVALUATION_FILE,
     MANIFEST_FILE,
     UPLIFT_CONTROL_FILE,
+    UPLIFT_CALIBRATION_FILE,
+    UPLIFT_LEARNER_DR,
+    UPLIFT_LEARNER_ENSEMBLE,
     UPLIFT_LEARNER_FILES,
     UPLIFT_LEARNER_S,
+    UPLIFT_LEARNER_S_ISOTONIC,
     UPLIFT_LEARNER_T,
+    UPLIFT_LEARNER_X,
     UPLIFT_MODEL_FILE,
     UPLIFT_TREATED_FILE,
     load_registry,
@@ -44,7 +49,15 @@ from parley_ml.uplift.train_crm_demo import (
 )
 
 KEY = "test-key-not-a-secret"
-LEARNERS = (UPLIFT_LEARNER_S, UPLIFT_LEARNER_T)
+LEARNERS = (UPLIFT_LEARNER_S, UPLIFT_LEARNER_T)  # the two whose serving path is checked against the saved boosters
+TRAINED = (
+    UPLIFT_LEARNER_S,
+    UPLIFT_LEARNER_T,
+    UPLIFT_LEARNER_X,
+    UPLIFT_LEARNER_DR,
+    UPLIFT_LEARNER_ENSEMBLE,
+    UPLIFT_LEARNER_S_ISOTONIC,
+)  # every tiny artifact
 
 
 @pytest.fixture(scope="module")
@@ -54,16 +67,26 @@ def trained(tiny_setup: dict[str, Path]) -> dict[str, Any]:
     return {**tiny_setup, "results": results}
 
 
-def test_the_real_demo_config_trains_the_product_scenario_with_the_benchmark_settings() -> None:
+def test_the_real_demo_config_trains_the_product_scenario_with_the_learner_block_settings() -> None:
     settings = load_train_settings(ML_ROOT / "configs" / "crm_uplift_demo.yaml")
 
-    assert settings.learners == (UPLIFT_LEARNER_T, UPLIFT_LEARNER_S)
+    assert [spec.id for spec in settings.specs] == [
+        "s_learner",
+        "t_learner",
+        "x_learner",
+        "dr_learner",
+        "ensemble",
+        "s_learner_isotonic",
+        "t_learner_isotonic",
+    ]
     assert settings.benchmark.generator.product.family == "mixed_sign"
-    assert settings.test_access_path("t_learner").name == "crm_uplift_product_test_access_t_learner.json"
+    assert settings.test_access_path("t_learner").name == "crm_uplift_product_learners_test_access_t_learner.json"
+    tuned = ML_ROOT / "configs" / "crm_uplift_tuned_params.yaml"
     assert settings.config_sha256 == hash_files(
         ML_ROOT / "configs" / "crm_uplift_demo.yaml",
-        ML_ROOT / "configs" / "crm_uplift_benchmark.yaml",
+        ML_ROOT / "configs" / "crm_uplift_learners_benchmark.yaml",
         ML_ROOT / "configs" / "crm_uplift_generator.yaml",
+        *([tuned] if tuned.exists() else []),
     )
 
 
@@ -84,7 +107,7 @@ def test_splits_are_by_customer_and_the_test_customers_do_not_move_with_the_spli
 
 def test_training_writes_a_labeled_artifact_per_learner_with_a_contract_evaluation(trained: dict[str, Any]) -> None:
     versions = {}
-    for learner in LEARNERS:
+    for learner in TRAINED:
         result = trained["results"][learner]
         directory: Path = result["artifact"]
         manifest = json.loads((directory / MANIFEST_FILE).read_text(encoding="utf-8"))
@@ -95,6 +118,17 @@ def test_training_writes_a_labeled_artifact_per_learner_with_a_contract_evaluati
         assert manifest["schema_version"] == 2
         assert manifest["provenance"] == "semi_synthetic"
         assert manifest["learner"] == learner
+        assert manifest["calibration"] == ("isotonic" if learner.endswith("_isotonic") else "none")
+        if learner == UPLIFT_LEARNER_X:
+            assert 0.0 < manifest["treated_share"] < 1.0  # the constant propensity of the X uplift
+        if learner == UPLIFT_LEARNER_ENSEMBLE:
+            assert manifest["members"] == ["s", "t", "x", "dr"]
+            assert set(UPLIFT_LEARNER_FILES[learner]) <= set(manifest["files"])
+        if learner == UPLIFT_LEARNER_S_ISOTONIC:
+            calibration = directory / UPLIFT_CALIBRATION_FILE
+            tables = json.loads(calibration.read_text(encoding="utf-8"))
+            assert set(tables) == {"treated", "control"}
+            assert manifest["files"][UPLIFT_CALIBRATION_FILE] == hashlib.sha256(calibration.read_bytes()).hexdigest()
         assert "not an effect estimate" in manifest["label"]
         assert manifest["feature_order"] == list(FEATURE_FIELDS)
         assert set(manifest["segment_rules"]) == {
@@ -130,7 +164,7 @@ def test_each_learner_booster_keeps_the_rounds_its_manifest_records(trained: dic
 
 
 def test_each_report_names_its_learner_and_states_known_effect_metrics_with_intervals(trained: dict[str, Any]) -> None:
-    for learner in LEARNERS:
+    for learner in TRAINED:
         report = (trained["root"] / f"report_{learner}.md").read_text(encoding="utf-8")
 
         assert report.startswith(f"# CRM uplift demo ({learner}): pipeline validation")
@@ -187,7 +221,7 @@ def test_the_service_serves_each_new_artifact_and_its_evaluation(trained: dict[s
 
 def test_a_rerun_of_the_same_configs_gives_the_same_artifact_bytes_and_needs_reproduce(trained: dict[str, Any]) -> None:
     config_sha = load_train_settings(trained["demo"], trained["root"]).config_sha256
-    for learner in LEARNERS:
+    for learner in TRAINED:
         with pytest.raises(AccessLogError, match="--reproduce"):
             check_access(trained["root"] / f"test_access_{learner}.json", config_sha, reproduce=False)
         with pytest.raises(AccessLogError, match="different configuration"):
@@ -195,7 +229,7 @@ def test_a_rerun_of_the_same_configs_gives_the_same_artifact_bytes_and_needs_rep
 
     again = run(trained["demo"], root=trained["root"], reproduce=True)
 
-    for learner in LEARNERS:
+    for learner in TRAINED:
         first = trained["results"][learner]
         names = (*UPLIFT_LEARNER_FILES[learner], EVALUATION_FILE, MANIFEST_FILE)
         before = {name: hashlib.sha256((first["artifact"] / name).read_bytes()).hexdigest() for name in names}

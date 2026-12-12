@@ -4,6 +4,7 @@ comparisons, baseline quality and the generator check. Reads the per-scenario re
 from __future__ import annotations
 
 import csv
+import json
 from collections import defaultdict
 from typing import TYPE_CHECKING, Any, Final
 
@@ -135,6 +136,50 @@ def write_csv(settings: "BenchmarkSettings", results: list[dict[str, Any]]) -> N
                 writer.writerow(row)
 
 
+LEGACY_LEARNERS: Final[tuple[str, ...]] = ("s_learner", "t_learner")
+
+
+def _hashed_files(settings: "BenchmarkSettings") -> str:
+    if settings.tuned_path is not None:
+        return "benchmark config + generator config + tuned parameters"
+    return "benchmark config + generator config"
+
+
+def _config_name(settings: "BenchmarkSettings") -> str:
+    try:
+        return settings.config_path.relative_to(settings.root).as_posix()
+    except ValueError:
+        return settings.config_path.name
+
+
+def _scope_note(settings: "BenchmarkSettings") -> str:
+    if tuple(settings.learners) == LEGACY_LEARNERS:
+        return (
+            "- Only learners listed in the config are compared; X-, DR- and ensemble learners come in a later block and start a "
+            "new pre-registered procedure."
+        )
+    return (
+        "- Only the learners listed in the config are compared, with the settings the config states (shared or tuned). "
+        "A calibrated learner differs from its base only by the isotonic map of its arm probabilities, fitted on the "
+        "validation rows that also stop the boosters (a small overlap, accepted and stated here)."
+    )
+
+
+ABORTED_ATTEMPT_NOTE: Final = (
+    "First attempt aborted at 3/80 cells because of a scoring bug in the protocol code: the uplift of X, DR and the "
+    "ensemble was taken as the arm difference instead of their effect model. Procedure unchanged; the cells of the aborted "
+    "attempt were deleted and every cell is recomputed. The access log lists both attempts."
+)
+
+
+def _aborted_attempts(settings: "BenchmarkSettings") -> int:
+    """Attempts in the test-access log that never completed (opened the test split, then stopped)."""
+    if not settings.test_access.exists():
+        return 0
+    log = json.loads(settings.test_access.read_text(encoding="utf-8"))
+    return sum(1 for attempt in log.get("attempts", []) if attempt.get("outcome") != "completed")
+
+
 def render_report(
     settings: "BenchmarkSettings", metadata: dict[str, Any], results: list[dict[str, Any]], wall_seconds: float
 ) -> str:
@@ -149,9 +194,13 @@ def render_report(
         "",
         f"> {NOTE}",
         "",
+    ]
+    if _aborted_attempts(settings):
+        lines += [f"> Disclosure: {ABORTED_ATTEMPT_NOTE}", ""]
+    lines += [
         "## Setup",
         "",
-        f"- Procedure hash (benchmark config + generator config): `{settings.config_sha256}`. Both configs were written and "
+        f"- Procedure hash ({_hashed_files(settings)}): `{settings.config_sha256}`. The configs were written and "
         "frozen before any learner was fit. Generator values were never changed after model results were seen.",
         f"- Scenarios: {len(results)} cells = families {list(generator.grid_families)} x ATE {list(generator.grid_ates)} x "
         f"heterogeneity {generator.heterogeneity_levels} (std of the true effect / ATE) x control share "
@@ -305,13 +354,12 @@ def render_report(
         "- The rows of one customer in different months are correlated; the customer bootstrap respects that. Scenarios of "
         "one family share the same customers and baseline, so family-level standard errors are optimistic.",
         "- Out-of-fold predictions of different folds are pooled for ranking; the folds use different models.",
-        "- Only learners listed in the config are compared; X-, DR- and ensemble learners come in a later block and start a "
-        "new pre-registered procedure.",
+        _scope_note(settings),
         "",
         "## Reproduce",
         "",
         "```bash",
-        "uv run --directory ml --group train python -m parley_ml.uplift.benchmark --config configs/crm_uplift_benchmark.yaml",
+        f"uv run --directory ml --group train python -m parley_ml.uplift.benchmark --config {_config_name(settings)}",
         "```",
         "",
         "A rerun or a resume under the same configs needs `--reproduce` and is recorded in the test-access log; changed "

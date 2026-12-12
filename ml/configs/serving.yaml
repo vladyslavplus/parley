@@ -2,6 +2,8 @@
 # PARLEY_ML_KEY: shared key checked on every score and model endpoint (required).
 # PARLEY_ML_ARTIFACTS_DIR: directory with one sub-directory per model version (defaults to artifacts/models).
 max_batch_size: 1000
-# Learner served for each model when a request omits model_version: s_learner or t_learner.
+# Learner served for each model when a request omits model_version: one of the served uplift learner names
+# (s_learner, t_learner, x_learner, dr_learner, ensemble, s_learner_isotonic, t_learner_isotonic). Written by
+# parley_ml.uplift.compare_crm_demo from the learner comparison decision.
 default_learners:
   crm_uplift: s_learner

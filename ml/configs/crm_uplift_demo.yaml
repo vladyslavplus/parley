@@ -6,16 +6,25 @@
 # separate file (configs/crm_demo_campaign_effect.yaml) and plays no role here.
 #
 # Everything below is fixed before any model was fit on the product scenario. The test split is opened once per learner
-# (access log below); learner hyperparameters, early stopping and the booster budget are those of the benchmark config.
+# (access log below). Hyperparameters are the frozen tuned parameters of configs/crm_uplift_tuned_params.yaml; early
+# stopping and the booster budget are those of the learner-block benchmark config.
 
-# The benchmark config names the generator config and holds the booster settings, top share and grid of the metrics.
-benchmark_config: "configs/crm_uplift_benchmark.yaml"
+# The learners benchmark config names the generator config and holds the booster settings, top share and grid of the metrics.
+benchmark_config: "configs/crm_uplift_learners_benchmark.yaml"
 scenario: product
 
-# Learners trained in every run on identical rows. The served learner is chosen by configs/crm_uplift_learner_comparison.yaml
-# on validation rows and named in configs/serving.yaml.
+# Learner specs trained in every run on identical rows: the same block as the learners benchmark. The served learner is
+# chosen by configs/crm_uplift_learner_comparison.yaml on validation rows and named in configs/serving.yaml. Each spec gets
+# its own artifact and access log, named by its id.
 model:
-  learners: [t_learner, s_learner]
+  learners:
+    - {id: s_learner, learner: s_learner, calibration: none, tuned: true}
+    - {id: t_learner, learner: t_learner, calibration: none, tuned: true}
+    - {id: x_learner, learner: x_learner, calibration: none, tuned: true}
+    - {id: dr_learner, learner: dr_learner, calibration: none, tuned: true, internal_folds: 2}
+    - {id: ensemble, learner: ensemble, calibration: none, tuned: true, internal_folds: 2}
+    - {id: s_learner_isotonic, learner: s_learner, calibration: isotonic, tuned: true}
+    - {id: t_learner_isotonic, learner: t_learner, calibration: isotonic, tuned: true}
   seed: 20261401
   nthread: 4
 
@@ -53,7 +62,7 @@ artifact:
   root: "artifacts/models"
   # Date in the version name and manifest. Fixed in config so the same run gives the same name.
   trained_at: "2026-12-10"
-  # One report and one access log per learner ({learner} is replaced by the learner name).
+  # One report and one access log per learner spec ({learner} is replaced by the spec id).
   results_md: "results/crm_uplift_demo_{learner}.md"
   # Appended before the test split is read. A rerun with the same configs needs --reproduce; changed configs are refused.
-  test_access: "artifacts/crm_uplift_product_test_access_{learner}.json"
+  test_access: "artifacts/crm_uplift_product_learners_test_access_{learner}.json"

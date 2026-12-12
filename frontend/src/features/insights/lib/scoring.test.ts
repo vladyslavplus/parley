@@ -3,10 +3,12 @@ import { describe, expect, it } from "vitest";
 import en from "../../../../messages/en/insights.json";
 import uk from "../../../../messages/uk/insights.json";
 import {
+  LEARNER_KEYS,
   ML_STATUS_KEYS,
   PROVENANCE_KEYS,
   SCORING_ERROR_KEYS,
   isScoringRunFinished,
+  learnerKeyOf,
   mlStatusKey,
   provenanceOf,
   runDisabledReason,
@@ -58,6 +60,32 @@ describe("scoring error explanations", () => {
     expect(Object.keys(SCORING_ERROR_KEYS)).toHaveLength(
       BACKEND_SCORING_CODES.length,
     );
+  });
+});
+
+describe("uplift learner labels", () => {
+  it("labels every served learner in both locales and nothing else", () => {
+    for (const [learner, key] of Object.entries(LEARNER_KEYS)) {
+      expect(learnerKeyOf(learner), learner).toBe(key);
+      expect(
+        lookup(en, `scoring.learners.${key}.label`),
+        `en ${learner}`,
+      ).toBeTruthy();
+      expect(
+        lookup(en, `scoring.learners.${key}.hint`),
+        `en ${learner}`,
+      ).toBeTruthy();
+      expect(
+        lookup(uk, `scoring.learners.${key}.label`),
+        `uk ${learner}`,
+      ).toBeTruthy();
+      expect(
+        lookup(uk, `scoring.learners.${key}.hint`),
+        `uk ${learner}`,
+      ).toBeTruthy();
+    }
+    expect(learnerKeyOf("unknown_learner")).toBeNull();
+    expect(learnerKeyOf(null)).toBeNull();
   });
 });
 

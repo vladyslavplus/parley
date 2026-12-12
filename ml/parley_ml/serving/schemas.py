@@ -73,7 +73,8 @@ class ModelEntry(_Strict):
     )
     learner: str | None = Field(
         description=(
-            "Uplift learner named by the manifest: s_learner or t_learner. Null for clv and for an unreadable manifest."
+            "Uplift learner named by the manifest, one of the served learner names. Null for clv and for an unreadable "
+            "manifest."
         )
     )
     is_default: bool = Field(
@@ -249,7 +250,7 @@ class ModelEvaluation(_Strict):
     """What a trained uplift artifact knows about its own quality, measured on a held-out split of semi-synthetic data."""
 
     model_version: str
-    learner: str = Field(description="Uplift learner of the model: s_learner or t_learner.")
+    learner: str = Field(description="Uplift learner of the model, one of the served learner names.")
     split: str = Field(description="Split the numbers were measured on, for example test.")
     rows: int = Field(ge=1, description="Rows of the split.")
     data_kind: Literal["semi_synthetic"]

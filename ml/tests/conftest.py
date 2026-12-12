@@ -14,9 +14,13 @@ import pytest
 import yaml
 
 from parley_ml.serving.settings import ML_ROOT
+from parley_ml.uplift.learners import COMPONENTS
+from parley_ml.uplift.tuned_params import tuned_params_text
 
 CONFIGS = ML_ROOT / "configs"
 TINY_CUSTOMERS = 400
+# Learner specs of the tiny product model: S, T, X, DR, ensemble and a calibrated S (every write path of the artifacts).
+TINY_DEMO_LEARNERS = ("s_learner", "t_learner", "x_learner", "dr_learner", "ensemble", "s_learner_isotonic")
 
 
 def write_tiny_export(root: Path, customers: int = TINY_CUSTOMERS, seed: int = 7) -> Path:
@@ -84,9 +88,38 @@ def tiny_benchmark_config(root: Path, generator: Path) -> Path:
     return _dump(root / "benchmark_config.yaml", raw)
 
 
+def tiny_tuned_params(root: Path) -> Path:
+    """A frozen tuned-parameters file for every component, with two overrides so the tuned path is exercised."""
+    components = {name: {"max_depth": 2, "eta": 0.3} for name in COMPONENTS}
+    path = root / "tuned_params.yaml"
+    path.write_text(tuned_params_text(components, "0" * 64), encoding="utf-8", newline="\n")
+    return path
+
+
+def tiny_learners_benchmark_config(root: Path, generator: Path, tuned: Path) -> Path:
+    raw: dict[str, Any] = yaml.safe_load((CONFIGS / "crm_uplift_learners_benchmark.yaml").read_text(encoding="utf-8"))
+    raw["generator_config"] = str(generator)
+    raw["tuned_params"] = str(tuned)
+    raw["protocol"]["folds"] = 3
+    raw["protocol"]["repeats"] = 2
+    raw["evaluation"]["bootstrap_replicates"] = 20
+    raw["learners"]["max_rounds"] = 40
+    raw["learners"]["early_stopping_rounds"] = 5
+    raw["parallel"].update({"workers": 2, "nthread": 1})
+    raw["output"] = {
+        "scenarios_dir": str(root / "learners_benchmark"),
+        "results_md": str(root / "learners_benchmark.md"),
+        "results_csv": str(root / "learners_benchmark.csv"),
+        "log": str(root / "learners_benchmark.log"),
+        "test_access": str(root / "learners_benchmark_access.json"),
+    }
+    return _dump(root / "learners_benchmark_config.yaml", raw)
+
+
 def tiny_demo_config(root: Path, benchmark: Path) -> Path:
     raw: dict[str, Any] = yaml.safe_load((CONFIGS / "crm_uplift_demo.yaml").read_text(encoding="utf-8"))
     raw["benchmark_config"] = str(benchmark)
+    raw["model"]["learners"] = [item for item in raw["model"]["learners"] if item["id"] in TINY_DEMO_LEARNERS]
     raw["model"]["nthread"] = 2
     raw["evaluation"]["bootstrap_replicates"] = 20
     raw["evaluation"]["random_reference_draws"] = 5
@@ -102,5 +135,15 @@ def tiny_setup(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
     export = write_tiny_export(root)
     generator = tiny_generator_config(root, export)
     benchmark = tiny_benchmark_config(root, generator)
-    demo = tiny_demo_config(root, benchmark)
-    return {"root": root, "export": export, "generator": generator, "benchmark": benchmark, "demo": demo}
+    tuned = tiny_tuned_params(root)
+    learners_benchmark = tiny_learners_benchmark_config(root, generator, tuned)
+    demo = tiny_demo_config(root, learners_benchmark)
+    return {
+        "root": root,
+        "export": export,
+        "generator": generator,
+        "benchmark": benchmark,
+        "tuned": tuned,
+        "learners_benchmark": learners_benchmark,
+        "demo": demo,
+    }

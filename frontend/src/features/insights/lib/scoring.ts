@@ -19,6 +19,11 @@ export type ProvenanceCode = keyof typeof PROVENANCE_KEYS;
 export const LEARNER_KEYS = {
   s_learner: "sLearner",
   t_learner: "tLearner",
+  x_learner: "xLearner",
+  dr_learner: "drLearner",
+  ensemble: "ensemble",
+  s_learner_isotonic: "sLearnerIsotonic",
+  t_learner_isotonic: "tLearnerIsotonic",
 } as const;
 
 export type LearnerKey = (typeof LEARNER_KEYS)[keyof typeof LEARNER_KEYS];
