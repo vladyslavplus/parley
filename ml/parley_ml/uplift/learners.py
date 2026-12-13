@@ -50,14 +50,18 @@ FAMILY_X: Final = "x"
 FAMILY_DR: Final = "dr"
 FAMILY_ENSEMBLE: Final = "ensemble"
 _NATIVE_ONLY_KEYS: Final = ("max_bin",)
+PREDICT_CHUNK_ROWS: Final = 2_000_000
 
 # Component names: the tuned overrides of a learner are keyed by these, and each learner reads only its own.
+COMPONENT_RESPONSE: Final = "response"
 COMPONENT_S: Final = "s"
 COMPONENT_T: Final = "t"
 COMPONENT_X_OUTCOME: Final = "x_outcome"
 COMPONENT_X_EFFECT: Final = "x_effect"
 COMPONENT_DR_OUTCOME: Final = "dr_outcome"
 COMPONENT_DR_EFFECT: Final = "dr_effect"
+# The components of the uplift learners. The response model is tuned as a component too, but it is not an uplift learner, so it
+# stays out of this tuple (the frozen tuned-parameters file of the crm_uplift product carries exactly these six).
 COMPONENTS: Final[tuple[str, ...]] = (
     COMPONENT_S,
     COMPONENT_T,
@@ -129,9 +133,15 @@ class BoosterSettings:
 class FittedBooster:
     booster: xgb.Booster
     rounds: int  # boosting rounds kept: best iteration + 1, or every round when early stopping is off
+    hit_max_rounds: bool = False  # early stopping did not end the fit before max_rounds: the round cap set the rounds
 
     def predict(self, features: np.ndarray) -> np.ndarray:
-        return self.booster.predict(xgb.DMatrix(features), iteration_range=(0, self.rounds))
+        """Predictions of the kept rounds, in row chunks so a large matrix never becomes one DMatrix copy."""
+        parts = [
+            self.booster.predict(xgb.DMatrix(features[start : start + PREDICT_CHUNK_ROWS]), iteration_range=(0, self.rounds))
+            for start in range(0, features.shape[0], PREDICT_CHUNK_ROWS)
+        ]
+        return np.concatenate(parts) if parts else np.empty(0, dtype=np.float32)
 
 
 def fit_booster(
@@ -160,7 +170,10 @@ def fit_booster(
     )
     best = booster.attr("best_iteration")
     rounds = int(best) + 1 if best is not None else booster.num_boosted_rounds()
-    return FittedBooster(booster=booster, rounds=rounds)
+    # Early stopping keeps the rounds it trained: the cap was reached when every allowed round was built, whether or not the
+    # kept rounds (best iteration + 1) are fewer than the cap.
+    hit = early is not None and booster.num_boosted_rounds() >= settings.max_rounds
+    return FittedBooster(booster=booster, rounds=rounds, hit_max_rounds=hit)
 
 
 def _component(settings: BoosterSettings, overrides: Overrides, component: str, regression: bool = False) -> BoosterSettings:
@@ -174,7 +187,7 @@ def _component(settings: BoosterSettings, overrides: Overrides, component: str, 
     return replace(settings, params=params)
 
 
-def _fit_arm_models(
+def fit_arm_models(
     features: np.ndarray,
     treatment: np.ndarray,
     outcome: np.ndarray,
@@ -237,11 +250,16 @@ def dr_pseudo_outcome(outcome: np.ndarray, treatment: np.ndarray, mu1: np.ndarra
 
 
 class ResponseLearner:
-    """P(outcome | x), trained on treated rows only. Ranks by response, not by uplift."""
+    """P(outcome | x), trained on treated rows only. Ranks by response, not by uplift.
+
+    It is the reference of the comparisons, not an uplift model: its score is the response probability, and both arms
+    carry that same probability, so the policy-value terms have a valid (if uninformative) baseline.
+    """
 
     family: Final = FAMILY_RESPONSE
 
-    def __init__(self) -> None:
+    def __init__(self, overrides: Overrides | None = None) -> None:
+        self.overrides: dict[str, Mapping[str, Any]] = dict(overrides or {})
         self.models: dict[str, FittedBooster] = {}
 
     def fit(self, train: SplitArrays, val: SplitArrays, outcome: str, settings: BoosterSettings) -> dict[str, int]:
@@ -252,12 +270,16 @@ class ResponseLearner:
             train.outcome(outcome)[treated],
             val.features[treated_val],
             val.outcome(outcome)[treated_val],
-            settings,
+            _component(settings, self.overrides, COMPONENT_RESPONSE),
         )
         return {"response": self.models["response"].rounds}
 
     def score(self, features: np.ndarray) -> np.ndarray:
         return self.models["response"].predict(features)
+
+    def predict_arms(self, features: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        probability = self.score(features)
+        return probability, probability
 
 
 class SLearner:
@@ -346,7 +368,7 @@ class XLearner:
         effect_settings = _component(settings, self.overrides, COMPONENT_X_EFFECT, regression=True)
         y_train = train.outcome(outcome).astype(np.float64)
         y_val = val.outcome(outcome).astype(np.float64)
-        treated_model, control_model = _fit_arm_models(
+        treated_model, control_model = fit_arm_models(
             train.features, train.treatment, y_train, val, y_val, outcome_settings
         )
         self.models[_X_MU_TREATED] = treated_model
@@ -421,12 +443,12 @@ class DRLearner:
         y_train = train.outcome(outcome).astype(np.float64)
         y_val = val.outcome(outcome).astype(np.float64)
 
-        treated_model, control_model = _fit_arm_models(train.features, train.treatment, y_train, val, y_val, outcome_settings)
+        treated_model, control_model = fit_arm_models(train.features, train.treatment, y_train, val, y_val, outcome_settings)
         self.models[_DR_MU_TREATED] = treated_model
         self.models[_DR_MU_CONTROL] = control_model
 
         def fit_arms(rows: np.ndarray) -> ArmPredictor:
-            fold_treated, fold_control = _fit_arm_models(
+            fold_treated, fold_control = fit_arm_models(
                 train.features[rows], train.treatment[rows], y_train[rows], val, y_val, outcome_settings
             )
             return lambda features: (fold_treated.predict(features), fold_control.predict(features))

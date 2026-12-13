@@ -274,31 +274,33 @@ def pooled_logloss(observed: np.ndarray, probability: np.ndarray) -> float:
     return float(-np.mean(labels * np.log(clipped) + (1.0 - labels) * np.log(1.0 - clipped)))
 
 
-def _arm_logloss(learner: SLearner | TLearner | XLearner | DRLearner, criterion: SplitArrays) -> float:
+def arm_logloss(
+    learner: SLearner | TLearner | XLearner | DRLearner, criterion: SplitArrays, outcome: str = OUTCOME
+) -> float:
     """Log loss of the arm model that matches each criterion row's observed arm."""
     p_treated, p_control = learner.predict_arms(criterion.features)
     predicted = np.where(criterion.treatment == 1, p_treated, p_control)
-    return pooled_logloss(criterion.outcome(OUTCOME), predicted)
+    return pooled_logloss(criterion.outcome(outcome), predicted)
 
 
-def _imputed_effect_mse(learner: XLearner, criterion: SplitArrays) -> float:
+def imputed_effect_mse(learner: XLearner, criterion: SplitArrays, outcome: str = OUTCOME) -> float:
     """Mean squared error of tau1 (treated rows) and tau0 (control rows) against the imputed effects of the criterion rows."""
     tau_treated, tau_control = learner.effects(criterion.features)
     mu_treated, mu_control = learner.predict_arms(criterion.features)
-    observed = criterion.outcome(OUTCOME).astype(np.float64)
+    observed = criterion.outcome(outcome).astype(np.float64)
     treated = criterion.treatment == 1
     predicted = np.where(treated, tau_treated, tau_control)
     imputed = np.where(treated, observed - mu_control, mu_treated - observed)
     return float(np.mean((predicted - imputed) ** 2))
 
 
-def _pseudo_outcome_mse(learner: DRLearner, criterion: SplitArrays) -> float:
+def pseudo_outcome_mse(learner: DRLearner, criterion: SplitArrays, outcome: str = OUTCOME) -> float:
     """Mean squared error of the effect regressor against the doubly robust pseudo-outcome of the criterion rows."""
     mu_treated, mu_control = learner.predict_arms(criterion.features)
     if learner.treated_share is None:
         raise RuntimeError("the DR-learner has not been fitted")
     pseudo = dr_pseudo_outcome(
-        criterion.outcome(OUTCOME).astype(np.float64), criterion.treatment, mu_treated, mu_control, learner.treated_share
+        criterion.outcome(outcome).astype(np.float64), criterion.treatment, mu_treated, mu_control, learner.treated_share
     )
     return float(np.mean((learner.score(criterion.features) - pseudo) ** 2))
 
@@ -315,29 +317,29 @@ def component_criterion(
     if component == COMPONENT_S:
         learner: SLearner | TLearner | XLearner | DRLearner = SLearner({COMPONENT_S: params})
         learner.fit(fit, stop, OUTCOME, booster)
-        return _arm_logloss(learner, criterion)
+        return arm_logloss(learner, criterion)
     if component == COMPONENT_T:
         learner = TLearner({COMPONENT_T: params})
         learner.fit(fit, stop, OUTCOME, booster)
-        return _arm_logloss(learner, criterion)
+        return arm_logloss(learner, criterion)
     if component == COMPONENT_X_OUTCOME:
         x_learner = XLearner({COMPONENT_X_OUTCOME: params})
         x_learner.fit(fit, stop, OUTCOME, booster)
-        return _arm_logloss(x_learner, criterion)
+        return arm_logloss(x_learner, criterion)
     if component == COMPONENT_DR_OUTCOME:
         dr_learner = DRLearner({COMPONENT_DR_OUTCOME: params}, settings.internal_folds)
         dr_learner.fit(fit, stop, OUTCOME, booster)
-        return _arm_logloss(dr_learner, criterion)
+        return arm_logloss(dr_learner, criterion)
     if component == COMPONENT_X_EFFECT:
         x_effect = XLearner({COMPONENT_X_OUTCOME: chosen[COMPONENT_X_OUTCOME], COMPONENT_X_EFFECT: params})
         x_effect.fit(fit, stop, OUTCOME, booster)
-        return _imputed_effect_mse(x_effect, criterion)
+        return imputed_effect_mse(x_effect, criterion)
     if component == COMPONENT_DR_EFFECT:
         dr_effect = DRLearner(
             {COMPONENT_DR_OUTCOME: chosen[COMPONENT_DR_OUTCOME], COMPONENT_DR_EFFECT: params}, settings.internal_folds
         )
         dr_effect.fit(fit, stop, OUTCOME, booster)
-        return _pseudo_outcome_mse(dr_effect, criterion)
+        return pseudo_outcome_mse(dr_effect, criterion)
     raise ValueError(f"unknown component {component!r}")
 
 

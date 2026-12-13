@@ -90,16 +90,16 @@ def _prefix_sums(sample: RankedSample, weights: np.ndarray | None) -> dict[str, 
     return {name: np.concatenate([[0.0], np.cumsum(values)]) for name, values in arrays.items()}
 
 
-def _cumulative_at(
+def _locate(
     cum_w: np.ndarray,
-    cum_values: np.ndarray,
     group_ends: np.ndarray,
     targets: np.ndarray,
-) -> np.ndarray:
-    """Cumulative value at each target weight. Targets inside a tie group take that group's rows pro rata.
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Where each target weight falls: (share of its tie group taken, prefix index where that group starts, prefix index where
+    it ends). Targets inside a tie group take that group's rows pro rata; targets beyond the total are clipped.
 
-    ``cum_w`` and ``cum_values`` are prefix sums with a leading zero (length n + 1). ``group_ends`` holds the prefix
-    index where each tie group ends. Targets beyond the total are clipped to the total.
+    ``cum_w`` is the prefix sum of the weights with a leading zero (length n + 1); ``group_ends`` holds the prefix index where
+    each tie group ends. The group arrays depend on the sample only, so one call serves every prefix sum of the same weights.
     """
     starts = np.concatenate([[0], group_ends[:-1]])
     end_w = cum_w[group_ends]
@@ -115,20 +115,30 @@ def _cumulative_at(
     whole_row = (targets >= end_w[group] - 1e-12 * (1.0 + np.abs(end_w[group]))).astype(float)
     share = np.where(single_row, whole_row, np.clip(pro_rata, 0.0, 1.0))
     share = np.clip(share, 0.0, 1.0)
-    first = cum_values[starts[group]]
-    last = cum_values[group_ends[group]]
-    return first + share * (last - first)
+    return share, starts[group], group_ends[group]
+
+
+def _cumulative_at(
+    cum_w: np.ndarray,
+    cum_values: np.ndarray,
+    group_ends: np.ndarray,
+    targets: np.ndarray,
+) -> np.ndarray:
+    """Cumulative value at each target weight (see :func:`_locate`)."""
+    share, first, last = _locate(cum_w, group_ends, targets)
+    first_value = cum_values[first]
+    return first_value + share * (cum_values[last] - first_value)
 
 
 def _joint_counts(sample: RankedSample, weights: np.ndarray | None, fractions: np.ndarray) -> dict[str, np.ndarray]:
-    """Weighted totals of the top ``fraction`` of the joint ranking, for each fraction (tie-aware)."""
+    """Weighted totals of the top ``fraction`` of the joint ranking, for each fraction (tie-aware).
+
+    The prefix sums and the tie-group positions are computed once per call, whatever the number of fractions.
+    """
     sums = _prefix_sums(sample, weights)
-    total = sums["w"][-1]
-    targets = np.asarray(fractions, dtype=float) * total
-    return {
-        name: _cumulative_at(sums["w"], values, sample.group_ends, targets)
-        for name, values in sums.items()
-    }
+    targets = np.asarray(fractions, dtype=float) * sums["w"][-1]
+    share, first, last = _locate(sums["w"], sample.group_ends, targets)
+    return {name: values[first] + share * (values[last] - values[first]) for name, values in sums.items()}
 
 
 def joint_counts(sample: RankedSample, weights: np.ndarray | None, fractions: np.ndarray) -> dict[str, np.ndarray]:
@@ -187,6 +197,28 @@ def auuc(sample: RankedSample, points: int = DEFAULT_GRID_POINTS, weights: np.nd
     uplift = np.nan_to_num(_uplift(counts["nt"], counts["nc"], counts["yt"], counts["yc"]))
     gain = uplift * (counts["nt"] + counts["nc"])
     return float(np.sum(gain) / (points + 1))
+
+
+def curve_metrics(
+    sample: RankedSample, points: int, k: float, weights: np.ndarray | None = None
+) -> dict[str, float]:
+    """The Qini coefficient, the AUUC and uplift@k of one sample from a single pass over the prefix sums.
+
+    Each value equals the one of :func:`qini_coefficient`, :func:`auuc` and :func:`uplift_at_k` with the same arguments. Keys:
+    ``qini_coefficient``, ``auuc``, ``uplift_at_k``.
+    """
+    grid = uniform_grid(points)
+    counts = _joint_counts(sample, weights, np.concatenate([grid, [k]]))
+    nt, nc, yt, yc = counts["nt"], counts["nc"], counts["yt"], counts["yc"]
+    head = slice(0, points)  # the grid; its last point is fraction 1.0, the whole population
+    with np.errstate(divide="ignore", invalid="ignore"):
+        model = np.nan_to_num(yt[head] - yc[head] * nt[head] / nc[head])
+        total = yt[points - 1] - yc[points - 1] * nt[points - 1] / nc[points - 1]
+        qini = float(np.sum(model - grid * total) / (points + 1))
+        uplift = np.nan_to_num(_uplift(nt[head], nc[head], yt[head], yc[head]))
+        auuc_value = float(np.sum(uplift * (nt[head] + nc[head])) / (points + 1))
+        uplift_k = float(_uplift(nt[points], nc[points], yt[points], yc[points]))
+    return {"qini_coefficient": qini, "auuc": auuc_value, "uplift_at_k": uplift_k}
 
 
 def separate_relative_auuc(

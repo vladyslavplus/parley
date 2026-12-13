@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +24,9 @@ def sha256_bytes(payload: bytes) -> str:
 
 
 def write_json(path: Path, payload: dict[str, Any]) -> None:
+    """Write JSON atomically: a temporary sibling file, then an atomic replace, so an interrupted write never leaves a torn file."""
     path.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(payload, indent=2, ensure_ascii=True, sort_keys=False)
-    path.write_text(text + "\n", encoding="utf-8", newline="\n")
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(text + "\n", encoding="utf-8", newline="\n")
+    os.replace(temporary, path)
