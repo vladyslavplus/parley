@@ -248,7 +248,7 @@
       "type": "array"
     },
     "learner": {
-      "description": "Uplift learner of the model: s_learner or t_learner.",
+      "description": "Uplift learner of the model, one of the served learner names.",
       "title": "Learner",
       "type": "string"
     },

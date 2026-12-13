@@ -247,6 +247,26 @@
       "tLearner": {
         "label": "T-learner",
         "hint": "Two models: one trained with the email flag, one without. Uplift is the difference between them."
+      },
+      "xLearner": {
+        "label": "X-learner",
+        "hint": "Predicts each group's response, then models the effect for each group. The two estimates are weighted toward the one that uses the larger group's model."
+      },
+      "drLearner": {
+        "label": "DR-learner",
+        "hint": "Corrects the group models with each contact's real outcome, then learns the effect from the corrected values."
+      },
+      "ensemble": {
+        "label": "Ensemble",
+        "hint": "The average of the S-, T-, X- and DR-learners. Uplift is the mean of their uplifts."
+      },
+      "sLearnerIsotonic": {
+        "label": "S-learner, calibrated",
+        "hint": "The S-learner with its probabilities adjusted to match the rates seen in the data (isotonic calibration). Experimental: worse than the uncalibrated learner in the benchmark."
+      },
+      "tLearnerIsotonic": {
+        "label": "T-learner, calibrated",
+        "hint": "The T-learner with its probabilities adjusted to match the rates seen in the data (isotonic calibration). Experimental: worse than the uncalibrated learner in the benchmark."
       }
     },
     "serviceDefault": "Service default",

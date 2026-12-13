@@ -209,9 +209,9 @@ def _score_uplift(model: ModelInfo, raw_items: list[Any]) -> tuple[list[UpliftSc
     scores_by_index: dict[int, UpliftScore] = {}
     if valid:
         features: list[UpliftFeatures] = [item.features for _, item in valid]
-        p_treated, p_control = predict_uplift(payload, feature_matrix(features))
+        uplift_values, p_treated, p_control = predict_uplift(payload, feature_matrix(features))
         for position, (index, item) in enumerate(valid):
-            uplift = float(p_treated[position] - p_control[position])
+            uplift = float(uplift_values[position])
             scores_by_index[index] = UpliftScore(
                 subject_id=str(item.subject_id),
                 uplift=uplift,

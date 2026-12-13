@@ -20,6 +20,8 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -31,9 +33,12 @@ from scipy.stats import t as student_t
 
 from parley_ml.datasets.checksums import write_json
 from parley_ml.evaluation.uplift_suite import METRIC_DIRECTION, METRIC_KEYS, PreparedScores
+from parley_ml.serving.artifacts import UPLIFT_LEARNERS
 from parley_ml.serving.settings import ML_ROOT
 from parley_ml.uplift.crm_generator import build_scenario, load_or_build_base, with_outcomes
-from parley_ml.uplift.crm_protocol import fit_learner, predict_arms, scored_rows
+from parley_ml.uplift.crm_protocol import fit_learner, learner_scores, predict_arms, scored_rows
+from parley_ml.uplift.benchmark import require_tuned
+from parley_ml.uplift.learners import LearnerSpec, bind_tuned
 from parley_ml.uplift.train_crm_demo import (
     SPLIT_TEST,
     SPLIT_TRAIN,
@@ -61,12 +66,16 @@ class ComparisonError(ValueError):
 @dataclass(frozen=True)
 class ComparisonSettings:
     demo_config: Path
+    serving_config: Path  # the decision is written to default_learners of this file
+    served_model: str
     evaluation_split: str
     repeats: int
     repeat_stride: int
     primary_metric: str
     secondary_metrics: tuple[str, ...]
     confidence: float
+    margin: float  # pre-declared: learners whose mean is within this of the best are equally good
+    simplicity: tuple[str, ...]  # served learner names, simplest first
     results_md: Path
     results_json: Path
     config_sha256: str
@@ -83,6 +92,7 @@ def load_comparison_settings(config_path: Path, root: Path = ML_ROOT) -> Compari
     demo_config = root / str(raw["demo_config"])
     decision = raw["decision"]
     output = raw["output"]
+    serving = raw["serving"]
     settings = ComparisonSettings(
         demo_config=demo_config,
         evaluation_split=str(raw["evaluation_split"]),
@@ -91,6 +101,10 @@ def load_comparison_settings(config_path: Path, root: Path = ML_ROOT) -> Compari
         primary_metric=str(raw["primary_metric"]),
         secondary_metrics=tuple(str(name) for name in raw["secondary_metrics"]),
         confidence=float(decision["confidence"]),
+        margin=float(decision["margin"]),
+        simplicity=tuple(str(name) for name in decision["simplicity"]),
+        serving_config=root / str(serving["config"]),
+        served_model=str(serving["model"]),
         results_md=root / str(output["results_md"]),
         results_json=root / str(output["results_json"]),
         config_sha256=hashlib.sha256(raw_bytes).hexdigest(),
@@ -102,18 +116,37 @@ def load_comparison_settings(config_path: Path, root: Path = ML_ROOT) -> Compari
         raise ValueError(f"comparison metrics must come from {list(METRIC_KEYS)}")
     if METRIC_DIRECTION[settings.primary_metric] != 1:
         raise ValueError("the primary metric must be a higher-is-better metric: the highest mean wins")
+    if settings.margin < 0.0 or not np.isfinite(settings.margin):
+        raise ValueError("decision.margin must be a finite non-negative number")
+    if len(set(settings.simplicity)) != len(settings.simplicity) or any(
+        name not in UPLIFT_LEARNERS for name in settings.simplicity
+    ):
+        raise ValueError(f"decision.simplicity must list distinct served learners from {list(UPLIFT_LEARNERS)}")
     return settings
 
 
-def choose_learner(means: Mapping[str, float], order: Sequence[str]) -> str:
-    """The learner with the highest mean. A tie keeps the learner listed first in ``order``."""
+def complexity_key(spec: LearnerSpec, simplicity: Sequence[str]) -> tuple[int, int]:
+    """Rank of a learner in the declared simplicity order, then uncalibrated before calibrated."""
+    if spec.learner not in simplicity:
+        raise ComparisonError(f"learner {spec.id} has no place in decision.simplicity")
+    return simplicity.index(spec.learner), int(spec.calibrated)
+
+
+def choose_learner(
+    means: Mapping[str, float],
+    order: Sequence[str],
+    margin: float = 0.0,
+    complexity: Mapping[str, tuple[int, int]] | None = None,
+) -> str:
+    """The learner with the highest mean. Learners within ``margin`` of that best are equally good; among them the simplest
+    by ``complexity`` wins. Without ``complexity`` a tie keeps the learner listed first in ``order``."""
     if not all(np.isfinite(means[name]) for name in order):
         raise ComparisonError(f"primary means must be finite to decide: {dict(means)}")
-    chosen = order[0]
-    for name in order[1:]:
-        if means[name] > means[chosen]:
-            chosen = name
-    return chosen
+    best = max(means[name] for name in order)
+    within = [name for name in order if best - means[name] <= margin]
+    if complexity is None:
+        return next(name for name in order if means[name] == best)
+    return min(within, key=lambda name: (complexity[name], order.index(name)))
 
 
 def paired_difference(
@@ -150,7 +183,7 @@ def _stat(values: list[float]) -> dict[str, float]:
     return {"mean": float(np.mean(array)), "min": float(np.min(array)), "max": float(np.max(array))}
 
 
-def evaluate_repeats(settings: ComparisonSettings, train: TrainSettings) -> list[dict[str, Any]]:
+def evaluate_repeats(settings: ComparisonSettings, train: TrainSettings, specs: Sequence[LearnerSpec]) -> list[dict[str, Any]]:
     generator = train.benchmark.generator
     base = load_or_build_base(generator)
     scenario = build_scenario(base, generator, generator.product)
@@ -163,31 +196,35 @@ def evaluate_repeats(settings: ComparisonSettings, train: TrainSettings) -> list
         scored = frame.loc[splits == settings.evaluation_split]
         boosters = product_booster(train, train.model_seed + shift)
         entry: dict[str, Any] = {"repeat": index}
-        for name in train.learners:
+        for spec in specs:
             learner, rounds = fit_learner(
-                name, frame.loc[splits == SPLIT_TRAIN], frame.loc[splits == SPLIT_VALIDATION_MODEL], boosters
+                spec, frame.loc[splits == SPLIT_TRAIN], frame.loc[splits == SPLIT_VALIDATION_MODEL], boosters
             )
+            uplift = learner_scores(learner, scored)
             p_treated, p_control = predict_arms(learner, scored)
             prepared = PreparedScores(
-                scored_rows(scored, p_treated, p_control, propensity, generator.labels.persuadable_tau_at_least),
+                scored_rows(scored, uplift, p_treated, p_control, propensity, generator.labels.persuadable_tau_at_least),
                 train.benchmark.top_share,
                 train.benchmark.grid_points,
             )
             point = prepared.metrics()
-            entry[name] = {"rounds": rounds, "metrics": {key: point[key] for key in settings.metrics}}
+            entry[spec.id] = {"rounds": rounds, "metrics": {key: point[key] for key in settings.metrics}}
         rows.append(entry)
         primary_name = settings.primary_metric
-        values = " ".join(f"{name}={entry[name]['metrics'][primary_name]:.5f}" for name in train.learners)
+        values = " ".join(f"{spec.id}={entry[spec.id]['metrics'][primary_name]:.5f}" for spec in specs)
         print(f"{LOG_PREFIX} repeat {index} {primary_name} {values}", flush=True)
     return rows
 
 
 def summarize_comparison(
-    settings: ComparisonSettings, order: Sequence[str], repeat_rows: list[dict[str, Any]]
+    settings: ComparisonSettings,
+    order: Sequence[str],
+    repeat_rows: list[dict[str, Any]],
+    complexity: Mapping[str, tuple[int, int]] | None = None,
 ) -> dict[str, Any]:
     primary = settings.primary_metric
     means = {name: float(np.mean([row[name]["metrics"][primary] for row in repeat_rows])) for name in order}
-    chosen = choose_learner(means, order)
+    chosen = choose_learner(means, order, settings.margin, complexity)
     differences = {
         name: paired_difference(
             [row[name]["metrics"][primary] for row in repeat_rows],
@@ -217,9 +254,42 @@ def summarize_comparison(
 
 def _rule_text(settings: ComparisonSettings) -> str:
     return (
-        f"the learner with the highest mean `{settings.primary_metric}` over the repeats is chosen (ties go to the "
-        f"learner listed first in the demo config). Every other learner is reported as a paired difference to the chosen "
-        f"one (other minus chosen) with a {settings.confidence:.0%} two-sided t interval."
+        f"the learner with the highest mean `{settings.primary_metric}` over the repeats is the best. Learners whose mean "
+        f"is within {settings.margin:g} of the best are equally good, and the simplest of them is chosen; the simplicity "
+        f"order is {' < '.join(settings.simplicity)}, an uncalibrated learner before its calibrated version (a tie with no "
+        "simplicity order goes to the learner listed first in the demo config). Every other learner is reported as a paired "
+        f"difference to the chosen one (other minus chosen) with a {settings.confidence:.0%} two-sided t interval."
+    )
+
+
+def margin_note(settings: ComparisonSettings, repeat_rows: list[dict[str, Any]], summary: dict[str, Any]) -> str | None:
+    """When every learner is within the margin of the best mean, the margin decides nothing: say which learner is best and
+    which paired intervals separate it from the others. Returns None when the margin does not cover all learners."""
+    order: list[str] = summary["order"]
+    means: dict[str, float] = summary["primary_means"]
+    best = max(order, key=lambda name: means[name])
+    if not all(means[best] - means[name] <= settings.margin for name in order):
+        return None
+    primary = settings.primary_metric
+    beaten, not_separated = [], []
+    for name in order:
+        if name == best:
+            continue
+        # Higher is better: the best learner beats ``name`` when ``name`` minus the best has an interval entirely below 0.
+        item = paired_difference(
+            [row[name]["metrics"][primary] for row in repeat_rows],
+            [row[best]["metrics"][primary] for row in repeat_rows],
+            settings.confidence,
+        )
+        (beaten if item["ci_high"] < 0.0 else not_separated).append(name)
+    if not not_separated:
+        return (
+            f"margin not decisive: {best} has the highest mean and beats every other learner on the paired interval."
+        )
+    beats = ", ".join(beaten) if beaten else "no other learner"
+    return (
+        f"margin not decisive: {best} has the highest mean; on the paired interval it beats {beats}, and it does not "
+        f"separate from {', '.join(not_separated)}."
     )
 
 
@@ -274,19 +344,24 @@ def render_report(settings: ComparisonSettings, repeat_rows: list[dict[str, Any]
         f"- Mean `{settings.primary_metric}`: "
         + ", ".join(f"{name} {summary['primary_means'][name]:.4f}" for name in order)
         + ".",
-        f"- Decision: **{chosen}**. Set `default_learners.crm_uplift` in `configs/serving.yaml` to match.",
-        "",
-        f"- {NOTE}",
-        "",
+        f"- Decision: **{chosen}**. Written to `default_learners.{settings.served_model}` in `{settings.serving_config.name}`.",
     ]
+    note = margin_note(settings, repeat_rows, summary)
+    if note is not None:
+        lines.append(f"- {note}")
+    lines.append("")
     return "\n".join(lines)
 
 
 def run(config_path: Path, root: Path = ML_ROOT) -> dict[str, Any]:
     settings = load_comparison_settings(config_path, root)
     train = load_train_settings(settings.demo_config, root)
-    repeat_rows = evaluate_repeats(settings, train)
-    summary = summarize_comparison(settings, train.learners, repeat_rows)
+    require_tuned(train.benchmark)
+    specs = [bind_tuned(spec, train.benchmark.tuned_params) for spec in train.specs]
+    order = [spec.id for spec in specs]
+    complexity = {spec.id: complexity_key(spec, settings.simplicity) for spec in specs}
+    repeat_rows = evaluate_repeats(settings, train, specs)
+    summary = summarize_comparison(settings, order, repeat_rows, complexity)
     result = {
         "evaluation_split": settings.evaluation_split,
         "primary_metric": settings.primary_metric,
@@ -300,14 +375,46 @@ def run(config_path: Path, root: Path = ML_ROOT) -> dict[str, Any]:
     write_json(settings.results_json, result)
     settings.results_md.parent.mkdir(parents=True, exist_ok=True)
     settings.results_md.write_text(render_report(settings, repeat_rows, summary), encoding="utf-8", newline="\n")
+    set_served_default(settings.serving_config, settings.served_model, summary["decision"])
     return result
+
+
+def set_served_default(path: Path, model: str, learner: str) -> None:
+    """Write the chosen learner into the single ``default_learners`` line of the model in the serving config.
+
+    Only that line changes; the rest of the file (comments included) is kept byte for byte.
+    """
+    if learner not in UPLIFT_LEARNERS:
+        raise ComparisonError(f"the decision {learner!r} is not a served learner")
+    text = path.read_text(encoding="utf-8")
+    pattern = re.compile(rf"^(  {re.escape(model)}: )[^\r\n]*$", re.MULTILINE)
+    updated, count = pattern.subn(lambda match: f"{match.group(1)}{learner}", text)
+    if count != 1:
+        raise ComparisonError(f"{path} must hold exactly one default_learners entry for {model!r}, found {count}")
+    if updated != text:
+        path.write_text(updated, encoding="utf-8", newline="\n")
+
+
+def render_stored(config_path: Path, root: Path = ML_ROOT) -> Path:
+    """Re-render the md from the stored result file. Fits nothing and leaves the serving config alone."""
+    settings = load_comparison_settings(config_path, root)
+    stored = json.loads(settings.results_json.read_text(encoding="utf-8"))
+    summary = {key: stored[key] for key in ("order", "decision", "primary_means", "differences_to_chosen", "learners")}
+    settings.results_md.write_text(render_report(settings, stored["repeats"], summary), encoding="utf-8", newline="\n")
+    return settings.results_md
 
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Compare the uplift learners of the crm_uplift demo on validation rows.")
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG, help="Path to the comparison config")
+    parser.add_argument(
+        "--render-stored", action="store_true", help="Only re-render the md from the stored result file (no fit, no serving write)"
+    )
     args = parser.parse_args(argv)
     config = args.config if args.config.is_absolute() else ML_ROOT / args.config
+    if args.render_stored:
+        print(f"{LOG_PREFIX} rendered {render_stored(config)}", flush=True)
+        return
     result = run(config)
     print(f"{LOG_PREFIX} done decision={result['decision']}", flush=True)
 

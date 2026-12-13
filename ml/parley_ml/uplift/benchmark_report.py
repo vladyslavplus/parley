@@ -3,14 +3,19 @@ comparisons, baseline quality and the generator check. Reads the per-scenario re
 
 from __future__ import annotations
 
+import argparse
 import csv
+import json
 from collections import defaultdict
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
 
 import numpy as np
 
 from parley_ml.evaluation.multiplicity import holm_adjust, normal_two_sided_p
 from parley_ml.evaluation.uplift_suite import METRIC_DIRECTION, METRIC_KEYS, percentile_interval
+from parley_ml.serving.settings import ML_ROOT
+from parley_ml.uplift.crm_generator import load_or_build_base
 
 if TYPE_CHECKING:
     from parley_ml.uplift.benchmark import BenchmarkSettings
@@ -135,6 +140,108 @@ def write_csv(settings: "BenchmarkSettings", results: list[dict[str, Any]]) -> N
                 writer.writerow(row)
 
 
+S_AND_T_LEARNERS: Final[tuple[str, ...]] = ("s_learner", "t_learner")
+
+
+def _hashed_files(settings: "BenchmarkSettings") -> str:
+    if settings.tuned_path is not None:
+        return "benchmark config + generator config + tuned parameters"
+    return "benchmark config + generator config"
+
+
+def _config_name(settings: "BenchmarkSettings") -> str:
+    try:
+        return settings.config_path.relative_to(settings.root).as_posix()
+    except ValueError:
+        return settings.config_path.name
+
+
+def _scope_note(settings: "BenchmarkSettings") -> str:
+    if tuple(settings.learners) == S_AND_T_LEARNERS:
+        return (
+            "- Only learners listed in the config are compared; X-, DR- and ensemble learners come in a later block and start a "
+            "new pre-registered procedure."
+        )
+    return (
+        "- Only the learners listed in the config are compared, with the settings the config states (shared or tuned). "
+        "A calibrated learner differs from its base only by the isotonic map of its arm probabilities, fitted on the "
+        "validation rows that also stop the boosters (a small overlap, accepted and stated here)."
+    )
+
+
+def _incomplete_attempt_notes(settings: "BenchmarkSettings") -> list[str]:
+    """One disclosure per attempt of the test-access log that never completed, built from its recorded reason."""
+    if not settings.test_access.exists():
+        return []
+    log = json.loads(settings.test_access.read_text(encoding="utf-8"))
+    notes = []
+    for attempt in log.get("attempts", []):
+        if attempt.get("outcome") == "completed":
+            continue
+        number = attempt.get("attempt")
+        reason = str(attempt.get("reason", "")).strip()
+        if reason:
+            notes.append(f"Attempt {number} did not complete: {reason.rstrip('.')}. The access log lists every attempt.")
+        else:
+            notes.append(f"Attempt {number} did not complete and has no recorded reason in the access log.")
+    return notes
+
+
+def _tuning_note(settings: "BenchmarkSettings") -> list[str]:
+    """Limit on the tuned parameters, which were chosen on a replicate of the generator that shares parts of this grid."""
+    if settings.tuned_path is None:
+        return []
+    return [
+        "- The tuned hyperparameters were chosen on a replicate of the generator that redraws the effect coefficients, the "
+        "customer subsamples and the treated outcomes (another seed base and outcome seed). The real Y0 and the arm "
+        "assignment of every cell, and the customers of full-sample cells, are shared with these evaluation cells. The product "
+        "cell is also the mixed_sign representative and counts twice in the tuning mean. Tuning criteria use observed "
+        "outcomes only, never the true effect.",
+    ]
+
+
+SMALL_ETA: Final = 0.02
+
+
+def _tuned_notes(settings: "BenchmarkSettings") -> list[str]:
+    """Setup notes on the frozen settings: outcome components that copy the T-learner's, and the rounds cap."""
+    if settings.tuned_params is None:
+        return []
+    tuned = settings.tuned_params
+    shared = [name for name in ("x_outcome", "dr_outcome") if tuned.get(name) == tuned.get("t")]
+    notes = []
+    if shared:
+        names = " and ".join(f"`{name}`" for name in shared)
+        notes.append(
+            f"- Tuned settings: {names} equal the T-learner's, so the ensemble averages S, T, X and DR over one set of arm "
+            "models in effect, not four independent ones."
+        )
+    if float(tuned.get("s", {}).get("eta", SMALL_ETA)) <= SMALL_ETA:
+        notes.append(
+            f"- Rounds cap: a tuned eta of {SMALL_ETA:g} with max_rounds {settings.max_rounds} can nearly hit the cap; "
+            "the demo reports list the rounds each product learner kept, and a count near the cap means the cap binds."
+        )
+    return notes
+
+
+ISOTONIC_NOTE: Final = (
+    "Isotonic calibration is experimental and worse in this benchmark. Each per-arm isotonic map is a step function with "
+    "tens of knots, fitted on about 1-3.5k validation rows per arm. The difference of two independently fitted step maps "
+    "adds quantization noise of about 0.015-0.02 PEHE whatever the ATE. For S it replaces a small real contrast with map "
+    "noise, which destroys the ranking. An independent check on i.i.d. synthetic data with the repo's own classes reproduced "
+    "the pattern (control share 50 %: T PEHE 0.048 to 0.061, S 0.028 to 0.049; Spearman S 0.95 to 0.65). The better uplift "
+    "scale expected in the roadmap did not appear: each isotonic learner is worse than its uncalibrated base on both primary "
+    "metrics in every family. Arms, rows, direction, clipping and serving parity were checked; the loss comes from the "
+    "estimator, not from the wiring."
+)
+
+
+def _isotonic_section(settings: "BenchmarkSettings") -> list[str]:
+    if not any(spec.calibrated for spec in settings.specs):
+        return []
+    return ["## Isotonic calibration", "", ISOTONIC_NOTE, ""]
+
+
 def render_report(
     settings: "BenchmarkSettings", metadata: dict[str, Any], results: list[dict[str, Any]], wall_seconds: float
 ) -> str:
@@ -149,9 +256,13 @@ def render_report(
         "",
         f"> {NOTE}",
         "",
+    ]
+    for note in _incomplete_attempt_notes(settings):
+        lines += [f"> Disclosure: {note}", ""]
+    lines += [
         "## Setup",
         "",
-        f"- Procedure hash (benchmark config + generator config): `{settings.config_sha256}`. Both configs were written and "
+        f"- Procedure hash ({_hashed_files(settings)}): `{settings.config_sha256}`. The configs were written and "
         "frozen before any learner was fit. Generator values were never changed after model results were seen.",
         f"- Scenarios: {len(results)} cells = families {list(generator.grid_families)} x ATE {list(generator.grid_ates)} x "
         f"heterogeneity {generator.heterogeneity_levels} (std of the true effect / ATE) x control share "
@@ -167,7 +278,8 @@ def render_report(
         f"all rows and are averaged over repeats. Learners: {', '.join(f'`{name}`' for name in learners)}.",
         f"- Intervals: 95 % percentile intervals of {settings.bootstrap_replicates} customer-level Poisson bootstrap draws "
         "(all rows of a customer share one weight), the same draws for every learner, so differences are paired. They cover "
-        "data sampling given the fitted predictions; the repeat standard deviation in the CSV shows the training variation.",
+        "customer sampling given the fitted predictions only; the variation between repeat fits is not in them (the repeat "
+        "standard deviation of each metric is in the cell result files as `repeat_std`).",
         f"- Top share of the policy metrics: {settings.top_share:.0%}. Metrics are per contact (probability points / 100): "
         "`pehe` is the root mean squared error of the predicted effect (lower is better), `policy_value_top` the incremental "
         "conversions per contact of treating the top share (true effect), `share_of_perfect_gain` the gain of the top share "
@@ -175,6 +287,7 @@ def render_report(
         "effect. All metric keys are in the CSV.",
         f"- Compute: wall time {wall_seconds / 60:.1f} min, {cell_seconds / 60:.1f} scenario-minutes on "
         f"{settings.workers} workers x {settings.nthread} threads.",
+        *_tuned_notes(settings),
         "",
         "## Baseline model p0 (component of the generator)",
         "",
@@ -221,10 +334,10 @@ def render_report(
         "",
         f"Paired difference `candidate - {settings.baseline_learner}` averaged over the scenarios of a family. The p-value "
         "is a two-sided normal test of the difference against its customer-bootstrap standard error; the Holm adjustment "
-        f"covers all {len(comparisons)} comparisons of this table. Scenarios of a family share the same customers, so the "
-        "standard error treats them as independent, which understates it; read borderline results with care.",
+        f"covers all {len(comparisons)} comparisons of this table. The standard error is the spread of the customer-bootstrap "
+        "draws of the family mean difference; the Result column is conditional on the fitted models (see Limits).",
         "",
-        "| Family | Candidate | Metric | Difference [95 % interval] | Cells candidate better | p | p (Holm) | Result |",
+        "| Family | Candidate | Metric | Difference [95 % interval] | Cells candidate better | p | p (Holm) | Result (conditional on the fitted models) |",
         "|---|---|---|---|---|---|---|---|",
     ]
     for row in comparisons:
@@ -294,6 +407,7 @@ def render_report(
                     row.append(_interval({"mean": metric["mean"], "ci_low": metric["ci_low"], "ci_high": metric["ci_high"]}, 4))
             lines.append("| " + " | ".join(row) + " |")
         lines.append("")
+    lines += _isotonic_section(settings)
     lines += [
         "## Limits",
         "",
@@ -302,16 +416,21 @@ def render_report(
         "- The true effect is a smooth function of the same eight features the learners see, with the individual baseline "
         "taken from a model of the real outcome; the generator treats that baseline as the truth, so the real Y0 is only "
         "approximately calibrated to it (see the baseline table).",
-        "- The rows of one customer in different months are correlated; the customer bootstrap respects that. Scenarios of "
-        "one family share the same customers and baseline, so family-level standard errors are optimistic.",
+        "- The rows of one customer in different months are correlated; the customer bootstrap respects that. Full-sample "
+        "cells of a family share the customers, the bootstrap seed and the customer index, so their draws form one joint "
+        "bootstrap, not independent ones; subsampled cells draw other customers and are linked only through the seed.",
+        "- Standard errors, intervals and the Result column are conditional on the fitted models: they cover customer "
+        "sampling only. The variation between repeat fits (new splits, outcomes and booster seeds) is not in the paired "
+        "differences, because the per-repeat values are not stored, so the Result column can be too confident. Read results "
+        "near the threshold with care.",
         "- Out-of-fold predictions of different folds are pooled for ranking; the folds use different models.",
-        "- Only learners listed in the config are compared; X-, DR- and ensemble learners come in a later block and start a "
-        "new pre-registered procedure.",
+        *_tuning_note(settings),
+        _scope_note(settings),
         "",
         "## Reproduce",
         "",
         "```bash",
-        "uv run --directory ml --group train python -m parley_ml.uplift.benchmark --config configs/crm_uplift_benchmark.yaml",
+        f"uv run --directory ml --group train python -m parley_ml.uplift.benchmark --config {_config_name(settings)}",
         "```",
         "",
         "A rerun or a resume under the same configs needs `--reproduce` and is recorded in the test-access log; changed "
@@ -327,3 +446,40 @@ def write_report(
     settings.results_md.parent.mkdir(parents=True, exist_ok=True)
     settings.results_md.write_text(render_report(settings, metadata, results, wall_seconds), encoding="utf-8", newline="\n")
     write_csv(settings, results)
+
+
+def stored_wall_seconds(settings: "BenchmarkSettings") -> float:
+    """Wall time of the last completed attempt in the access log: the run that wrote the stored cell results."""
+    log = json.loads(settings.test_access.read_text(encoding="utf-8"))
+    completed = [attempt for attempt in log.get("attempts", []) if attempt.get("outcome") == "completed"]
+    if not completed:
+        raise ValueError(f"{settings.test_access} has no completed attempt to take the wall time from")
+    return float(completed[-1]["wall_seconds"])
+
+
+def render_stored(config_path: Path, root: Path = ML_ROOT) -> Path:
+    """Re-render the md and csv from the stored cell results. Fits nothing and writes no access-log entry."""
+    from parley_ml.uplift.benchmark import load_benchmark_settings, load_cell_result  # noqa: PLC0415 (imports this module)
+
+    settings = load_benchmark_settings(config_path, root)
+    base = load_or_build_base(settings.generator)
+    results = []
+    for cell in settings.generator.cells():
+        item = load_cell_result(settings, cell)
+        if item is None:
+            raise FileNotFoundError(f"no stored result of {cell.cell_id} under this config in {settings.scenarios_dir}")
+        results.append(item)
+    write_report(settings, base.metadata, results, stored_wall_seconds(settings))
+    return settings.results_md
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Re-render the crm_uplift benchmark report from stored cell results (no fit).")
+    parser.add_argument("--config", required=True, type=Path, help="Path to the benchmark YAML")
+    args = parser.parse_args(argv)
+    config = args.config if args.config.is_absolute() else ML_ROOT / args.config
+    print(f"rendered {render_stored(config)}")
+
+
+if __name__ == "__main__":
+    main()

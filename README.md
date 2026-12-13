@@ -247,7 +247,10 @@ uv run --directory ml python -m parley_ml.uplift.train_grid --config configs/upl
 uv run --directory ml python -m parley_ml.uplift.evaluate --config configs/uplift_final.yaml --verify-saved-models
 uv run --directory ml python -m parley_ml.uplift.evaluate --config configs/uplift_final.yaml --render-only
 uv run --directory ml python -m parley_ml.uplift.evaluate --config configs/uplift_final.yaml --compare-reproduction
+uv run --directory ml --group train python scripts/criteo_extras.py
 ```
+
+The extra Criteo analyses (EDA, baseline ladder, importance, error slices; train and validation only) read the frozen RQ1 artifacts and write `ml/results/criteo_extras/extras.json`.
 
 RQ2 (BG/NBD and Gamma-Gamma CLV on the clean Online Retail II data):
 

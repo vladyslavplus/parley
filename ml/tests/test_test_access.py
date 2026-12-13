@@ -6,7 +6,14 @@ from pathlib import Path
 
 import pytest
 
-from parley_ml.uplift.test_access import AccessLogError, check_access, read_access, record_attempt
+from parley_ml.uplift.test_access import (
+    AccessLogError,
+    annotate_attempt,
+    check_access,
+    code_sha256,
+    read_access,
+    record_attempt,
+)
 
 CONFIG = "a" * 64
 OTHER = "b" * 64
@@ -43,3 +50,16 @@ def test_a_changed_config_cannot_reuse_the_test_split(tmp_path: Path) -> None:
 
     with pytest.raises(AccessLogError, match="different configuration"):
         check_access(path, OTHER, reproduce=True)
+
+
+def test_an_attempt_records_the_code_it_ran_and_its_reason_can_be_annotated_later(tmp_path: Path) -> None:
+    path = tmp_path / "test_access.json"
+    record_attempt(path, CONFIG, reproduce=False)
+
+    annotate_attempt(path, 1, "  aborted at 3/80 cells  ")
+    data = read_access(path)
+
+    assert data["attempts"][0]["reason"] == "aborted at 3/80 cells"
+    assert data["attempts"][0]["code_sha256"] == code_sha256()
+    with pytest.raises(AccessLogError, match="no attempt 2"):
+        annotate_attempt(path, 2, "unknown")

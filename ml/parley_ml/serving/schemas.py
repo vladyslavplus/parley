@@ -73,7 +73,8 @@ class ModelEntry(_Strict):
     )
     learner: str | None = Field(
         description=(
-            "Uplift learner named by the manifest: s_learner or t_learner. Null for clv and for an unreadable manifest."
+            "Uplift learner named by the manifest, one of the served learner names. Null for clv and for an unreadable "
+            "manifest."
         )
     )
     is_default: bool = Field(
@@ -120,7 +121,9 @@ class UpliftScoreRequest(_Strict):
 
 class UpliftScore(_Strict):
     subject_id: str
-    uplift: float = Field(description="p_treated minus p_control.")
+    uplift: float = Field(
+        description="The learner's effect estimate; equals p_treated minus p_control only for the S and T learners."
+    )
     p_treated: float = Field(ge=0, le=1)
     p_control: float = Field(ge=0, le=1)
     segment: Literal["persuadable", "sure_thing", "lost_cause", "do_not_disturb"]
@@ -249,7 +252,7 @@ class ModelEvaluation(_Strict):
     """What a trained uplift artifact knows about its own quality, measured on a held-out split of semi-synthetic data."""
 
     model_version: str
-    learner: str = Field(description="Uplift learner of the model: s_learner or t_learner.")
+    learner: str = Field(description="Uplift learner of the model, one of the served learner names.")
     split: str = Field(description="Split the numbers were measured on, for example test.")
     rows: int = Field(ge=1, description="Rows of the split.")
     data_kind: Literal["semi_synthetic"]

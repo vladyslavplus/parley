@@ -1,0 +1,88 @@
+# Benchmark of the uplift learner block on the crm_uplift generator grid. Read by parley_ml.uplift.benchmark.
+#
+# Pre-registration: the protocol, learners, primary comparisons, metrics and seeds below are fixed before any learner of
+# this block is fit on the generated data. The generator config (configs/crm_uplift_generator.yaml) is the one of the
+# previous benchmark and is not changed. The tuned hyperparameters (configs/crm_uplift_tuned_params.yaml) are frozen by
+# parley_ml.uplift.tuning before this benchmark runs; their hash goes into the procedure hash below.
+# A run needs --reproduce on a rerun, and a changed procedure is refused (test-access log at output.test_access).
+#
+# Protocol size: 10 repeats keeps the run near 3 hours on the grid. This was fixed before any fit.
+#
+# Running benchmark (configs/crm_uplift_benchmark.yaml, s_learner and t_learner with shared settings) keeps its own
+# config, outputs and access log; nothing here touches it.
+
+generator_config: "configs/crm_uplift_generator.yaml"
+# Frozen by parley_ml.uplift.tuning (configs/crm_uplift_tuning.yaml). Hashed with this file and the generator config.
+tuned_params: "configs/crm_uplift_tuned_params.yaml"
+
+learners:
+  # Learner specs: id (what reports name), learner (served name), calibration (none | isotonic; isotonic only for S and T),
+  # tuned (take the frozen parameters of the learner's components; false would mean shared settings), internal_folds
+  # (customer-level folds of the DR cross-fitting, DR and ensemble only).
+  names:
+    - {id: s_learner, learner: s_learner, calibration: none, tuned: true}
+    - {id: t_learner, learner: t_learner, calibration: none, tuned: true}
+    - {id: x_learner, learner: x_learner, calibration: none, tuned: true}
+    - {id: dr_learner, learner: dr_learner, calibration: none, tuned: true, internal_folds: 2}
+    - {id: ensemble, learner: ensemble, calibration: none, tuned: true, internal_folds: 2}
+    - {id: s_learner_isotonic, learner: s_learner, calibration: isotonic, tuned: true}
+    - {id: t_learner_isotonic, learner: t_learner, calibration: isotonic, tuned: true}
+  # Shared booster settings: the tuned component parameters override them. subsample and colsample_bytree below 1 make the
+  # seed change the fit, so repeats vary the training and not only the split. nthread is set from parallel.nthread.
+  xgboost:
+    objective: binary:logistic
+    eval_metric: logloss
+    tree_method: hist
+    device: cpu
+    max_bin: 256
+    max_depth: 3
+    eta: 0.1
+    subsample: 0.8
+    colsample_bytree: 0.8
+  # The regressors of the X and DR learners: the shared settings above, with this objective and metric.
+  regression:
+    objective: reg:squarederror
+    eval_metric: rmse
+  early_stopping_rounds: 30
+  max_rounds: 500
+
+# Repeated customer-level K-fold cross-fitting. In every repeat all customers are dealt into `folds` folds (new split
+# seed per repeat); each fold is predicted by learners fitted on the other folds, so every row has one out-of-fold
+# prediction per repeat and the metrics use all rows. Inside each training part a validation share of its customers
+# early-stops the boosters; the held-out fold is never used for fitting or stopping. Every repeat also draws new
+# outcomes (outcome seed) and new booster seeds.
+protocol:
+  folds: 5
+  repeats: 10
+  validation_share: 0.15
+  split_seed: 20262101
+  outcome_seed: 20262102
+  model_seed: 20262103
+  repeat_stride: 1000
+
+# The pre-registered primary comparisons: every other learner against the baseline, on pehe and policy_value_top, per family
+# of scenarios, Holm-adjusted across the whole list. Everything else is descriptive.
+comparisons:
+  baseline: t_learner
+  candidates: [s_learner, x_learner, dr_learner, ensemble, s_learner_isotonic, t_learner_isotonic]
+  metrics: [pehe, policy_value_top]
+  by: family
+  alpha: 0.05
+
+evaluation:
+  top_share: 0.20                 # treated share of the policy metrics and of the share of perfect gain
+  grid_points: 100                # Qini and AUUC grid
+  bootstrap_replicates: 200       # customer-level Poisson bootstrap, shared by all learners (paired)
+  bootstrap_seed: 20262104
+
+parallel:
+  workers: 6                      # scenarios in parallel (process pool)
+  nthread: 2                      # XGBoost threads per booster
+
+output:
+  scenarios_dir: "artifacts/crm_uplift_learners_benchmark"
+  results_md: "results/crm_uplift_learners_benchmark.md"
+  results_csv: "results/crm_uplift_learners_benchmark_scenarios.csv"
+  log: "artifacts/logs/crm_uplift_learners_benchmark.log"
+  # Appended before the first fit. A rerun with the same configs needs --reproduce; changed configs are refused.
+  test_access: "artifacts/crm_uplift_learners_benchmark_test_access.json"

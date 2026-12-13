@@ -49,12 +49,14 @@ from parley_ml.uplift.crm_generator import (
 )
 from parley_ml.uplift.crm_panel import CUSTOMER_COLUMN
 from parley_ml.uplift.crm_protocol import booster_settings, cross_fit, scored_rows
-from parley_ml.uplift.learners import UPLIFT_LEARNER_FAMILIES
+from parley_ml.uplift.learners import LearnerSpec, bind_tuned, learner_spec
 from parley_ml.uplift.test_access import check_access, hash_files, record_attempt, update_attempt
+from parley_ml.uplift.tuned_params import load_tuned_params
 
 LOG_PREFIX: Final = "[crm_uplift benchmark]"
 SCHEMA_VERSION: Final = 1
 WORKER_START_METHOD: Final = "spawn"
+TUNED_PARAMS_KEY: Final = "tuned_params"
 
 
 @dataclass(frozen=True)
@@ -63,8 +65,12 @@ class BenchmarkSettings:
     config_path: Path
     generator_path: Path
     generator: GeneratorConfig
-    learners: tuple[str, ...]
+    learners: tuple[str, ...]  # ids of the specs, in config order
+    specs: tuple[LearnerSpec, ...]  # bound to the tuned parameters when the file exists
     booster_params: dict[str, Any]
+    regression: dict[str, Any] | None  # objective and metric of the regressors; None when the config has none
+    tuned_path: Path | None  # frozen tuned parameters file, when the config names one
+    tuned_params: dict[str, dict[str, Any]] | None  # None until the file exists
     early_stopping_rounds: int
     max_rounds: int
     folds: int
@@ -98,10 +104,10 @@ def load_benchmark_settings(config_path: Path, root: Path = ML_ROOT) -> Benchmar
     learners, protocol = raw["learners"], raw["protocol"]
     comparisons, evaluation = raw["comparisons"], raw["evaluation"]
     parallel, output = raw["parallel"], raw["output"]
-    names = tuple(str(name) for name in learners["names"])
-    unknown = [name for name in names if name not in UPLIFT_LEARNER_FAMILIES]
-    if unknown or len(set(names)) != len(names):
-        raise ValueError(f"learners.names must be distinct names from {list(UPLIFT_LEARNER_FAMILIES)}")
+    specs = tuple(learner_spec(item) for item in learners["names"])
+    names = tuple(spec.id for spec in specs)
+    if len(set(names)) != len(names):
+        raise ValueError("learners.names must hold distinct learner ids")
     baseline = str(comparisons["baseline"])
     candidates = tuple(str(name) for name in comparisons["candidates"])
     if baseline not in names or any(name not in names for name in candidates) or baseline in candidates:
@@ -111,13 +117,22 @@ def load_benchmark_settings(config_path: Path, root: Path = ML_ROOT) -> Benchmar
         raise ValueError(f"comparisons.metrics must come from {list(METRIC_KEYS)}")
     if str(comparisons["by"]) != "family":
         raise ValueError("comparisons.by supports 'family' only")
+    tuned_path = root / str(raw[TUNED_PARAMS_KEY]) if raw.get(TUNED_PARAMS_KEY) else None
+    tuned = load_tuned_params(tuned_path) if tuned_path is not None and tuned_path.exists() else None
+    regression = learners.get("regression")
+    hashed = [config_path, generator_path] + ([tuned_path] if tuned_path is not None and tuned_path.exists() else [])
     return BenchmarkSettings(
         root=root,
         config_path=config_path,
         generator_path=generator_path,
         generator=load_generator_config(generator_path, root),
         learners=names,
+        # Tuned specs stay unbound until the frozen file exists; run() refuses to start without it.
+        specs=tuple(bind_tuned(spec, tuned) if tuned is not None else spec for spec in specs),
         booster_params=dict(learners["xgboost"]),
+        regression=None if regression is None else dict(regression),
+        tuned_path=tuned_path,
+        tuned_params=tuned,
         early_stopping_rounds=int(learners["early_stopping_rounds"]),
         max_rounds=int(learners["max_rounds"]),
         folds=int(protocol["folds"]),
@@ -142,7 +157,7 @@ def load_benchmark_settings(config_path: Path, root: Path = ML_ROOT) -> Benchmar
         results_csv=root / str(output["results_csv"]),
         log_path=root / str(output["log"]),
         test_access=root / str(output["test_access"]),
-        config_sha256=hash_files(config_path, generator_path),
+        config_sha256=hash_files(*hashed),
     )
 
 
@@ -170,11 +185,12 @@ def evaluate_cell(settings: BenchmarkSettings, base: GeneratorBase, cell: Cell) 
             settings.nthread,
             settings.early_stopping_rounds,
             settings.max_rounds,
+            settings.regression,
         )
-        predictions = cross_fit(frame, names, boosters, settings.folds, settings.validation_share, settings.split_seed + shift)
+        predictions = cross_fit(frame, settings.specs, boosters, settings.folds, settings.validation_share, settings.split_seed + shift)
         for name in names:
-            p_treated, p_control = predictions[name]
-            rows = scored_rows(frame, p_treated, p_control, propensity, labels.persuadable_tau_at_least)
+            uplift, p_treated, p_control = predictions[name]
+            rows = scored_rows(frame, uplift, p_treated, p_control, propensity, labels.persuadable_tau_at_least)
             prepared = PreparedScores(rows, settings.top_share, settings.grid_points)
             point = prepared.metrics()
             for key in METRIC_KEYS:
@@ -254,14 +270,31 @@ def log(settings: BenchmarkSettings, message: str) -> None:
         handle.write(line + "\n")
 
 
-def run(config_path: Path, root: Path = ML_ROOT, reproduce: bool = False, only: list[str] | None = None) -> dict[str, Any]:
-    """Run (or resume) the whole grid and write the report. ``only`` limits the cells to those ids (smoke runs)."""
+def require_tuned(settings: BenchmarkSettings) -> None:
+    """Refuse a run whose learners need the frozen tuned parameters while that file does not exist yet."""
+    if settings.tuned_params is None and any(spec.tuned for spec in settings.specs):
+        raise FileNotFoundError(
+            f"learners {[spec.id for spec in settings.specs if spec.tuned]} need the tuned parameters; run "
+            "parley_ml.uplift.tuning first to write the frozen file"
+        )
+
+
+def run(
+    config_path: Path,
+    root: Path = ML_ROOT,
+    reproduce: bool = False,
+    only: list[str] | None = None,
+    reason: str | None = None,
+) -> dict[str, Any]:
+    """Run (or resume) the whole grid and write the report. ``only`` limits the cells to those ids (smoke runs); ``reason``
+    is recorded with the attempt in the access log."""
     from parley_ml.uplift.benchmark_report import write_report  # noqa: PLC0415 (report code imports this module)
 
     settings = load_benchmark_settings(config_path, root)
+    require_tuned(settings)
     started = time.time()
     check_access(settings.test_access, settings.config_sha256, reproduce)
-    attempt = record_attempt(settings.test_access, settings.config_sha256, reproduce)
+    attempt = record_attempt(settings.test_access, settings.config_sha256, reproduce, reason=reason)
     base = load_or_build_base(settings.generator)
     cells = settings.generator.cells()
     if only is not None:
@@ -306,9 +339,10 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--config", required=True, type=Path, help="Path to crm_uplift_benchmark.yaml")
     parser.add_argument("--reproduce", action="store_true", help="Rerun or resume under the same config (recorded in the log)")
     parser.add_argument("--only", nargs="*", default=None, help="Cell ids to run (smoke runs); default is the whole grid")
+    parser.add_argument("--reason", default=None, help="Reason recorded with this attempt in the test-access log")
     args = parser.parse_args(argv)
     config = args.config if args.config.is_absolute() else ML_ROOT / args.config
-    run(config, reproduce=args.reproduce, only=args.only)
+    run(config, reproduce=args.reproduce, only=args.only, reason=args.reason)
 
 
 if __name__ == "__main__":

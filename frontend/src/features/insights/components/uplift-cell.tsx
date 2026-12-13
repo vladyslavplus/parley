@@ -12,9 +12,10 @@ import {
 } from "@/features/insights/lib/score-format";
 import { cn } from "@/lib/utils";
 
-// The uplift of a row in percentage points. A click shows what it is made of:
-// the model's chance of a response without contact and with it. The scores are
-// read when the popover opens and share the contact record's cache.
+// The uplift of a row in percentage points. A click shows the served uplift
+// (the learner's effect estimate) and, as context only, the model's chance of a
+// response without contact and with it. The scores are read when the popover
+// opens and share the contact record's cache.
 export function UpliftCell({
   contactId,
   displayName,
@@ -81,11 +82,14 @@ function Chances({ contactId }: { contactId: string }) {
   const score = query.data.scores.find((item) => item.kind === "uplift");
   const treated = score?.pTreated;
   const control = score?.pControl;
+  const uplift = score?.value;
   if (
     treated === null ||
     treated === undefined ||
     control === null ||
-    control === undefined
+    control === undefined ||
+    uplift === null ||
+    uplift === undefined
   ) {
     return <p className="text-muted-foreground">{t("none")}</p>;
   }
@@ -111,7 +115,7 @@ function Chances({ contactId }: { contactId: string }) {
       </dl>
       <p className="text-muted-foreground">
         {t("change", {
-          points: formatPoints((withContact - without) * 100, locale, true),
+          points: formatPoints(Number(uplift) * 100, locale, true),
         })}
       </p>
     </div>
