@@ -26,7 +26,7 @@ which is the expected value under a random order inside the group. The result do
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Callable, Final
+from typing import Callable, Final
 
 import numpy as np
 
@@ -302,17 +302,3 @@ def bootstrap(
         for name, value in values.items():
             draws.setdefault(name, []).append(float(value))
     return {name: np.asarray(values) for name, values in draws.items()}
-
-
-def summarize(draws: dict[str, np.ndarray], point: dict[str, float]) -> dict[str, dict[str, Any]]:
-    """Point estimate, interval and replicate count for each named statistic."""
-    summary: dict[str, dict[str, Any]] = {}
-    for name, values in draws.items():
-        low, high = interval(values)
-        summary[name] = {
-            "point": float(point[name]),
-            "ci_low": low,
-            "ci_high": high,
-            "replicates": int(values.shape[0]),
-        }
-    return summary

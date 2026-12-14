@@ -30,9 +30,9 @@
 #   Metric set (one ScoredSet build, one weighted values call, one Poisson draw; measured on 894,694 held rows, per row):
 #     build 8.9e-08 s, values 1.22e-07 s, draw 2.2e-08 s. Scaled linearly to the rows of each phase.
 #   Estimated wall time (computed from the measured numbers in measure.json):
-#     tuning      1.33 h   12 candidates x 7 components x 2 outcomes on 90 % of train, shared settings. The tuning grid has eta 0.02;
-#                          those candidates may need about 2.5x the rounds of eta 0.05 (response took 1460 rounds at eta 0.05), so
-#                          they may approach the 5000 cap. The hit_max_rounds flag in each candidate file records it.
+#     tuning      1.33 h   12 candidates x 7 components x 2 outcomes on 90 % of train, shared settings. Candidates with eta 0.02
+#                          and a shallow depth need many more rounds: the first tuning start had one (depth 3, eta 0.02) reach the
+#                          former 5000-round cap, so the cap is now 20000 and tuning takes longer than this estimate.
 #     cv          1.51 h   fits and fold predictions, 2 outcomes x 3 repeats x 5 folds
 #     cv_metrics  0.54 h   metric sets of 6 learners per repeat and outcome, one learner per worker (metric_workers 6)
 #     final       0.13 h   one refit per learner per outcome on train + validation, and test prediction
@@ -80,8 +80,9 @@ learners:
     eval_metric: rmse
   early_stopping_rounds: 50
   # Round cap. Early stopping ends most fits; the cap must not set the rounds. The measured response fit already took 1460
-  # rounds at eta 0.05, and the tuning grid has eta 0.02, so the cap is 5000. Boosters that reach it are logged and flagged.
-  max_rounds: 5000
+  # rounds at eta 0.05, and a depth-3, eta-0.02 tuning candidate reached a 5000-round cap, so the cap is 20000. Boosters that
+  # reach it are logged and flagged.
+  max_rounds: 20000
   # DR-learner cross-fitting folds (row level, the rows are independent in this experiment).
   internal_folds: 5
   nthread: 8

@@ -16,6 +16,7 @@ import os
 
 import yaml
 
+from parley_ml.datasets.criteo import LABEL_COLUMNS
 from parley_ml.serving.settings import ML_ROOT
 from parley_ml.uplift.learners import (
     COMPONENT_DR_EFFECT,
@@ -244,6 +245,12 @@ def load_protocol(path: Path, root: Path = ML_ROOT) -> Rq1Protocol:
     evaluation = _mapping(raw, "evaluation", where)
     outputs = _mapping(raw, "outputs", where)
 
+    features = _strs(raw, "features", where)
+    treatment = _str(raw, "treatment", where)
+    leaked = sorted(set(features) & {treatment, *LABEL_COLUMNS})
+    if leaked:
+        raise ValueError(f"{where}: features must not be the treatment, an outcome label or exposure (post-treatment): {leaked}")
+
     outcomes = _strs(raw, "outcomes", where)
     if set(outcomes) != {"visit", "conversion"}:
         raise ValueError(f"{where}: outcomes must be visit and conversion")
@@ -299,8 +306,8 @@ def load_protocol(path: Path, root: Path = ML_ROOT) -> Rq1Protocol:
         parquet=root / _str(dataset, "parquet", "dataset"),
         manifest=root / _str(dataset, "manifest", "dataset"),
         split_dir=root / _str(dataset, "split_dir", "dataset"),
-        features=_strs(raw, "features", where),
-        treatment=_str(raw, "treatment", where),
+        features=features,
+        treatment=treatment,
         outcomes=outcomes,
         primary_outcome=primary_outcome,
         primary_metric=_str(primary, "metric", "primary"),

@@ -6,6 +6,7 @@ Nothing here reads the Criteo file. The configs are the real ones with the sizes
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import replace
 from pathlib import Path
 
@@ -13,6 +14,7 @@ import numpy as np
 import pytest
 import yaml
 
+from parley_ml.datasets.criteo import EXPOSURE
 from parley_ml.serving.settings import ML_ROOT
 from parley_ml.uplift import rq1_protocol
 from parley_ml.uplift.rq1_config import PROCEDURE_FILE, TUNED_COMPONENTS, ArtifactDirectoryError, Rq1Protocol, load_protocol, tuned_params_text, tuning_sha256
@@ -21,7 +23,6 @@ from parley_ml.uplift.rq1_learners import ensemble_triple, fit_learner, predict_
 from parley_ml.evaluation import uplift as uplift_metrics
 from parley_ml.uplift.learners import BoosterSettings, fit_booster
 from parley_ml.uplift.rq1_metrics import evaluate_learners, metric_keys, repeat_difference
-from parley_ml.uplift import rq1_protocol
 from parley_ml.uplift.rq1_protocol import FOLDS_FILE, check_procedure, check_test_access, open_test_access, run_cv, run_final, _complete_test_access
 from parley_ml.uplift.rq1_report import render
 from parley_ml.uplift.rq1_tuning import TuningDirectoryError, check_candidates_directory
@@ -30,6 +31,7 @@ from parley_ml.uplift.test_access import AccessLogError, append_attempt, code_sh
 SEED = 20270199
 REAL_PROTOCOL = ML_ROOT / "configs" / "rq1_protocol.yaml"
 REAL_TUNING = ML_ROOT / "configs" / "rq1_tuning.yaml"
+FORBIDDEN_IDENTIFIER = re.compile(r"\b(S\d{2}|B\d|DC-\d+|DG-\d+)\b")  # backlog ids: never in tracked report output
 
 
 def synthetic_rows(rows: int, seed: int) -> Rq1Rows:
@@ -176,7 +178,21 @@ def test_render_rebuilds_the_report_from_stored_results_without_an_access_write(
     assert protocol.access_log.read_bytes() == access_before
     report = protocol.results_md.read_text(encoding="utf-8")
     assert "Test split (confirmatory): visit" in report and "Paired differences, test, visit" in report
+    assert "- Test split: first opening under this procedure." in report  # the tiny run has one recorded opening
     assert protocol.results_csv.exists()
+    for text in (report, protocol.results_csv.read_text(encoding="utf-8")):
+        assert FORBIDDEN_IDENTIFIER.search(text) is None
+        assert "coursework" not in text.lower()
+        assert "docs/ignored" not in text
+
+
+def test_feature_guard_refuses_a_label_or_exposure_column(tmp_path: Path) -> None:
+    raw = yaml.safe_load(REAL_PROTOCOL.read_text(encoding="utf-8"))
+    raw["features"] = [*raw["features"], EXPOSURE]
+    path = tmp_path / "rq1_protocol.yaml"
+    path.write_text(yaml.safe_dump(raw, sort_keys=False), encoding="utf-8")
+    with pytest.raises(ValueError, match=EXPOSURE):
+        load_protocol(path, root=ML_ROOT)
 
 
 def test_fused_curve_metrics_equal_the_separate_functions() -> None:

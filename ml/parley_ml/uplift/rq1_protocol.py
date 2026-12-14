@@ -28,7 +28,6 @@ import numpy as np
 from parley_ml.serving.settings import ML_ROOT
 from parley_ml.uplift.data import SplitArrays
 from parley_ml.uplift.rq1_config import (
-    PROCEDURE_FILE,
     Rq1Protocol,
     bind_directory,
     load_protocol,
