@@ -47,12 +47,15 @@ def hash_files(*paths: Path) -> str:
 
 
 def code_sha256(package_root: Path = PACKAGE_ROOT) -> str:
-    """One digest over the sources of the uplift and evaluation packages: relative file names and bytes, sorted."""
+    """One digest over the sources of the uplift and evaluation packages: relative file names and bytes, sorted.
+
+    Line endings are normalized to LF first, so a Windows checkout hashes the same as the repository.
+    """
     digest = hashlib.sha256()
     for directory in CODE_DIRECTORIES:
         for path in sorted((package_root / directory).rglob("*.py")):
             name = path.relative_to(package_root).as_posix().encode("utf-8")
-            content = path.read_bytes()
+            content = path.read_bytes().replace(b"\r\n", b"\n")
             digest.update(len(name).to_bytes(8, "big"))
             digest.update(name)
             digest.update(len(content).to_bytes(8, "big"))

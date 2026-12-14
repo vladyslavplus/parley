@@ -22,15 +22,16 @@ HEADER: Final = (
 )
 
 
-def _validated(components: Any) -> dict[str, dict[str, Any]]:
+def validated_components(components: Any, names: tuple[str, ...] = COMPONENTS) -> dict[str, dict[str, Any]]:
+    """A components mapping that holds exactly ``names``, each with only tunable hyperparameters."""
     if not isinstance(components, Mapping):
         raise ValueError(f"tuned parameters: '{COMPONENTS_KEY}' must be a mapping")
-    unknown = sorted(set(components) - set(COMPONENTS))
-    missing = sorted(set(COMPONENTS) - set(components))
+    unknown = sorted(set(components) - set(names))
+    missing = sorted(set(names) - set(components))
     if unknown or missing:
-        raise ValueError(f"tuned parameters must hold exactly the components {list(COMPONENTS)} (unknown {unknown}, missing {missing})")
+        raise ValueError(f"tuned parameters must hold exactly the components {list(names)} (unknown {unknown}, missing {missing})")
     result: dict[str, dict[str, Any]] = {}
-    for name in COMPONENTS:
+    for name in names:
         values = components[name]
         if not isinstance(values, Mapping):
             raise ValueError(f"tuned parameters: component {name} must be a mapping")
@@ -46,10 +47,10 @@ def load_tuned_params(path: Path) -> dict[str, dict[str, Any]]:
     raw = yaml.safe_load(path.read_text(encoding="utf-8"))
     if not isinstance(raw, Mapping):
         raise ValueError(f"{path} must hold a mapping")
-    return _validated(raw.get(COMPONENTS_KEY))
+    return validated_components(raw.get(COMPONENTS_KEY))
 
 
 def tuned_params_text(components: Mapping[str, Mapping[str, Any]], config_sha256: str) -> str:
     """The file body: a header, the procedure hash of the tuning config, and the chosen parameters."""
-    body = {"config_sha256": config_sha256, COMPONENTS_KEY: _validated(components)}
+    body = {"config_sha256": config_sha256, COMPONENTS_KEY: validated_components(components)}
     return HEADER + yaml.safe_dump(body, sort_keys=False)

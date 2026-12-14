@@ -1,0 +1,65 @@
+# Hyperparameter tuning of the RQ1 learners. Read by parley_ml.uplift.rq1_tuning.
+#
+# Data: the full Criteo training split only (9,785,714 rows). The validation and test splits are never read here.
+# Inside the training split, rows are split into folds stratified by treatment and the outcome of the run: fold 0 is the
+# criterion part (it only ranks candidates), fold 1 the early-stopping part, folds 2-9 (80 %) the fitting part.
+#
+# Search: per outcome and learner component, candidate 0 is the start point of the `starts` block (the old RQ1 winner
+# settings where they exist, the shared settings otherwise), and candidates 1..11 are seeded draws from `search.space`.
+# Components are tuned in dependency order (response, s, t, x_outcome, dr_outcome, x_effect, dr_effect); the X and DR effect
+# components use the outcome components already chosen. The lowest mean criterion wins; a tie goes to the earlier candidate.
+#
+# Criteria use observed outcomes only: pooled log loss of the arm model that matches each criterion row's arm (response,
+# s, t, x_outcome, dr_outcome); mean squared error of the X effect regressor against the imputed effect and of the DR effect
+# regressor against the DR pseudo-outcome (both built from observed outcomes). The true effect does not exist in this data.
+#
+# Estimated wall time per outcome: see the `timing` comment in configs/rq1_protocol.yaml (filled from measure).
+#
+# Command (from ml/): uv run --directory ml --group train python -m parley_ml.uplift.rq1_tuning --config configs/rq1_tuning.yaml
+# The output configs/rq1_tuned_params.yaml is written once, after every candidate is done. Candidate results are stored one
+# file each under artifacts/rq1/tuning, so an interrupted run resumes without refitting finished candidates.
+
+protocol_config: configs/rq1_protocol.yaml
+model_seed: 20270108     # booster seed of every candidate fit (the criterion is compared on one seed)
+
+split:
+  folds: 10
+  seed: 20270106
+  criterion_folds: [0]
+  stop_folds: [1]
+
+search:
+  seed: 20270107
+  candidates: 12          # candidate 0 is the start point, 11 seeded draws follow
+  # Rounds are not searched: early stopping chooses them. Values are the complete search grid per key.
+  space:
+    max_depth: [3, 4, 5, 6, 8]
+    eta: [0.02, 0.05, 0.1]
+    min_child_weight: [1, 10, 100]
+    subsample: [0.6, 0.8, 1.0]
+    colsample_bytree: [0.6, 0.8, 1.0]
+    lambda: [0.1, 1.0, 10.0]
+
+# Candidate 0 per outcome and component. The old RQ1 winners (ml/configs/uplift_final.yaml, validation grid) for response, s
+# and t; the shared settings ({}) for the X and DR components, which had no old winner.
+starts:
+  visit:
+    response: {max_depth: 6, eta: 0.1}
+    s: {max_depth: 4, eta: 0.05}
+    t: {max_depth: 6, eta: 0.05}
+    x_outcome: {}
+    dr_outcome: {}
+    x_effect: {}
+    dr_effect: {}
+  conversion:
+    response: {max_depth: 6, eta: 0.1}
+    s: {max_depth: 4, eta: 0.1}
+    t: {max_depth: 6, eta: 0.1}
+    x_outcome: {}
+    dr_outcome: {}
+    x_effect: {}
+    dr_effect: {}
+
+outputs:
+  candidates_dir: artifacts/rq1/tuning
+  log: artifacts/logs/rq1_tuning.log

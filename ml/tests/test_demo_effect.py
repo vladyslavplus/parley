@@ -15,7 +15,7 @@ from parley_ml.experiments.demo_effect import (
     tau,
     treated_outcome,
 )
-from parley_ml.uplift.config import ML_ROOT
+from parley_ml.serving.settings import ML_ROOT
 
 CONFIG = load_effect_config(ML_ROOT / "configs" / "crm_demo_campaign_effect.yaml")
 

@@ -1,0 +1,135 @@
+# RQ1 protocol: uplift learners on the Criteo Uplift v2.1 randomized experiment. Read by parley_ml.uplift.rq1_protocol.
+#
+# Outcomes: visit (primary) and conversion (secondary). Learners: a response model (reference), S-, T-, X- and DR-learner, and
+# an ensemble of the four uplift learners. Isotonic calibration is not part of this protocol: the generator benchmark
+# (ml/results/crm_uplift_learners_benchmark.md) showed it dominated in every scenario family, so it is not a candidate here.
+# Propensity: the assignment is randomized, so the propensity is the known treated share of the training rows (train + validation),
+# not a model. The X- and DR-learners use the same constant share inside their own fits.
+#
+# Procedure, in this order (run from ml/; every command is resumable):
+#   1. tuning      parley_ml.uplift.rq1_tuning reads configs/rq1_tuning.yaml, uses the full training split only, and writes
+#                  configs/rq1_tuned_params.yaml once. The file is frozen before the first CV fit.
+#   2. cv          5-fold cross-fitting over train + validation (stratified by treatment and outcome), 3 repeats with new fold
+#                  and booster seeds. Every row gets one out-of-fold prediction per repeat. Selection metrics are descriptive:
+#                  every learner is a finalist.
+#   3. final       every learner is refit on all of train + validation with its tuned parameters (early stopping on a stratified
+#                  10 % of train + validation). Then the test split is opened (the first opening under this procedure), recorded in
+#                  the access log, and scored. The same rows were opened by the previous protocol (prior_access_logs below).
+#   4. render      writes the report from the stored results only; it never opens the test split.
+#
+# The procedure hash is the hash of this file, configs/rq1_tuning.yaml and configs/rq1_tuned_params.yaml, in that order. The
+# access log refuses a second completed test opening under this protocol; an interrupted opening may be resumed under the same one.
+# Neither this file nor configs/rq1_tuning.yaml may be edited after tuning, comments included: the tuned file records the hash of
+# both configs (config_sha256), and cv, final and render refuse a tuned file whose hash no longer matches.
+#
+# Measured timing (parley_ml.uplift.rq1_protocol measure, RTX 3080, shared settings, full early stopping at max_rounds 5000,
+#   training rows only, no test split, no access log; artifacts/rq1/measure.json):
+#   Fold fit: 8,052,245 fit rows + 894,694 early-stopping rows. Per fit (rounds of each booster in brackets):
+#     response 14.8 s [1460], s_learner 20.0 s [1784], t_learner 16.8 s [1460, 656], x_learner 27.1 s [1460, 656, 673, 116],
+#     dr_learner 96.1 s [1460, 656, 90]. No booster hit max_rounds 5000.
+#   Metric set (one ScoredSet build, one weighted values call, one Poisson draw; measured on 894,694 held rows, per row):
+#     build 8.9e-08 s, values 1.22e-07 s, draw 2.2e-08 s. Scaled linearly to the rows of each phase.
+#   Estimated wall time (computed from the measured numbers in measure.json):
+#     tuning      1.33 h   12 candidates x 7 components x 2 outcomes on 90 % of train, shared settings. Candidates with eta 0.02
+#                          and a shallow depth need many more rounds: the first tuning start had one (depth 3, eta 0.02) reach the
+#                          former 5000-round cap, so the cap is now 20000 and tuning takes longer than this estimate.
+#     cv          1.51 h   fits and fold predictions, 2 outcomes x 3 repeats x 5 folds
+#     cv_metrics  0.54 h   metric sets of 6 learners per repeat and outcome, one learner per worker (metric_workers 6)
+#     final       0.13 h   one refit per learner per outcome on train + validation, and test prediction
+#     test_metrics 0.05 h  metric set of the test split, once per outcome
+#     total       3.56 h
+#   The estimates use the shared settings; tuned depths up to 8 may fit more slowly than the measured depth 4.
+#   CV unit files: 4,026,121,920 bytes, computed (11,183,672 rows x 3 float32 x 5 learners x 3 repeats x 2 outcomes), not measured.
+
+dataset:
+  name: criteo_uplift_v2_1
+  parquet: data/criteo_uplift/criteo_float32.parquet
+  manifest: data/criteo_uplift/ingest_manifest.json
+  split_dir: data/criteo_uplift/splits
+features: [f0, f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11]
+treatment: treatment
+outcomes: [visit, conversion]
+
+primary:
+  outcome: visit
+  metric: qini_coefficient
+  # Holm family: the comparisons below, on this outcome and metric only. Everything else is descriptive.
+  alpha: 0.05
+
+learners:
+  fitted: [response, s_learner, t_learner, x_learner, dr_learner]
+  # The ensemble is the mean of the member uplifts and arm probabilities, read from the members' fits (no second fit).
+  ensemble:
+    id: ensemble
+    members: [s_learner, t_learner, x_learner, dr_learner]
+  # Shared booster settings. Tuned component values override the keys they set; the rest of the settings are these.
+  xgboost:
+    objective: binary:logistic
+    eval_metric: logloss
+    tree_method: hist
+    device: cuda
+    max_bin: 256
+    max_depth: 4
+    eta: 0.05
+    min_child_weight: 1
+    lambda: 1.0
+    subsample: 0.8          # below 1, so the booster seed changes the fit (repeat variation)
+    colsample_bytree: 0.8
+  regression:               # X- and DR-effect regressors
+    objective: reg:squarederror
+    eval_metric: rmse
+  early_stopping_rounds: 50
+  # Round cap. Early stopping ends most fits; the cap must not set the rounds. The measured response fit already took 1460
+  # rounds at eta 0.05, and a depth-3, eta-0.02 tuning candidate reached a 5000-round cap, so the cap is 20000. Boosters that
+  # reach it are logged and flagged.
+  max_rounds: 20000
+  # DR-learner cross-fitting folds (row level, the rows are independent in this experiment).
+  internal_folds: 5
+  nthread: 8
+
+cv:
+  folds: 5
+  repeats: 3
+  # Early-stopping share of each fold's fitting rows, stratified by treatment and outcome; the rest of the fitting rows fit.
+  stop_share: 0.10
+  split_seed: 20270101
+  model_seed: 20270102    # booster seed of repeat r is model_seed + r * repeat_stride
+  repeat_stride: 1000
+
+final:
+  stop_share: 0.10        # stratified share of train + validation that early-stops the refit
+  split_seed: 20270103
+  model_seed: 20270104
+
+evaluation:
+  grid_points: 1000       # Qini and AUUC grid
+  uplift_share: 0.10      # uplift@k share
+  policy_shares: [0.10, 0.30]  # IPW and DR policy value at these top shares
+  deciles: 10             # decile calibration (predicted against observed uplift)
+  bootstrap_replicates: 200    # Poisson row bootstrap, one weight vector per replicate shared by all learners (paired)
+  bootstrap_seed: 20270105
+  metric_workers: 6       # spawned processes that evaluate the learners' metrics and bootstrap draws in parallel (one learner each)
+
+# The pre-registered comparisons (candidate minus baseline), Holm-adjusted on primary.metric of primary.outcome.
+comparisons:
+  - {candidate: s_learner, baseline: t_learner}
+  - {candidate: x_learner, baseline: t_learner}
+  - {candidate: dr_learner, baseline: t_learner}
+  - {candidate: ensemble, baseline: t_learner}
+  - {candidate: s_learner, baseline: response}
+  - {candidate: t_learner, baseline: response}
+  - {candidate: x_learner, baseline: response}
+  - {candidate: dr_learner, baseline: response}
+  - {candidate: ensemble, baseline: response}
+
+tuning_config: configs/rq1_tuning.yaml
+tuned_params: configs/rq1_tuned_params.yaml
+# Earlier test-split openings of the same rows, paths relative to ml/. Read for the report only; never blocking. A missing file
+# counts as zero prior openings.
+prior_access_logs: [artifacts/final/test_access.json]
+
+outputs:
+  artifacts_dir: artifacts/rq1        # cv/, final/, tuning/ (tuning is in the same tree), measure.json, test_access.json
+  results_md: results/rq1_protocol.md
+  results_csv: results/rq1_protocol_metrics.csv
+  log: artifacts/logs/rq1_protocol.log

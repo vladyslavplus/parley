@@ -240,17 +240,24 @@ runs in the background and logs to `ml/artifacts/logs/`:
 uv run --directory ml --group train python -m parley_ml.uplift.benchmark --config configs/crm_uplift_benchmark.yaml
 ```
 
-RQ1 (uplift on the Criteo research dataset; the test split is opened only by the recorded test phase):
+RQ1 (uplift on the Criteo Uplift v2.1 research dataset; protocol in `ml/configs/rq1_protocol.yaml`, report in `ml/results/rq1_protocol.md`). Run order, each step resumable (rerun the same command after an interruption):
 
 ```powershell
-uv run --directory ml python -m parley_ml.uplift.train_grid --config configs/uplift_grid.yaml
-uv run --directory ml python -m parley_ml.uplift.evaluate --config configs/uplift_final.yaml --verify-saved-models
-uv run --directory ml python -m parley_ml.uplift.evaluate --config configs/uplift_final.yaml --render-only
-uv run --directory ml python -m parley_ml.uplift.evaluate --config configs/uplift_final.yaml --compare-reproduction
-uv run --directory ml --group train python scripts/criteo_extras.py
+# 1. Tuning on the full training split only (12 candidates per learner component and outcome); writes configs/rq1_tuned_params.yaml once.
+uv run --directory ml --group train python -m parley_ml.uplift.rq1_tuning --config configs/rq1_tuning.yaml
+# 2. Timing: one fit per learner at the CV fold size on the GPU, training rows only, no access log (optional, to size the run).
+uv run --directory ml --group train python -m parley_ml.uplift.rq1_protocol measure --config configs/rq1_protocol.yaml
+# 3. Cross-validation over train + validation: 5 folds x 3 repeats x 2 outcomes; never touches the test split.
+uv run --directory ml --group train python -m parley_ml.uplift.rq1_protocol cv --config configs/rq1_protocol.yaml
+# 4. Final refit on train + validation, then the first test opening under this procedure (--reason is written to the access log; the same rows were opened by the previous protocol, which the report counts).
+uv run --directory ml --group train python -m parley_ml.uplift.rq1_protocol final --config configs/rq1_protocol.yaml --reason "RQ1 final test"
+# 5. Report from stored results only (no test opening, no access-log write).
+uv run --directory ml python -m parley_ml.uplift.rq1_protocol render --config configs/rq1_protocol.yaml
 ```
 
-The extra Criteo analyses (EDA, baseline ladder, importance, error slices; train and validation only) read the frozen RQ1 artifacts and write `ml/results/criteo_extras/extras.json`.
+Logs go to `ml/artifacts/logs/` (`rq1_tuning.log`, `rq1_protocol.log`); the access log is `ml/artifacts/rq1/test_access.json`.
+
+The timing estimates per phase, measured on the RTX 3080, are in the comment of `ml/configs/rq1_protocol.yaml`.
 
 RQ2 (BG/NBD and Gamma-Gamma CLV on the clean Online Retail II data):
 
