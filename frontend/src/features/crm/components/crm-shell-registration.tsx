@@ -37,6 +37,7 @@ export function CrmShellRegistration() {
   const canWriteContacts = useCan(PERMISSIONS.contactsWrite);
   const canReadCompanies = useCan(PERMISSIONS.companiesRead);
   const canWriteCompanies = useCan(PERMISSIONS.companiesWrite);
+  const canWriteOrders = useCan(PERMISSIONS.ordersWrite);
 
   // Register Quick Create targets
   useEffect(() => {
@@ -109,6 +110,24 @@ export function CrmShellRegistration() {
         });
       }
 
+      if (canWriteContacts) {
+        items.push({
+          id: "crm-import-contacts",
+          title: t("commandPalette.importContacts"),
+          group: PALETTE_GROUPS.actions,
+          onSelect: () => router.push(ROUTES.contactsImport),
+        });
+      }
+
+      if (canWriteOrders) {
+        items.push({
+          id: "crm-import-orders",
+          title: t("commandPalette.importOrders"),
+          group: PALETTE_GROUPS.actions,
+          onSelect: () => router.push(ROUTES.ordersImport),
+        });
+      }
+
       return items;
     });
 
@@ -118,6 +137,7 @@ export function CrmShellRegistration() {
     canReadCompanies,
     canWriteContacts,
     canWriteCompanies,
+    canWriteOrders,
     router,
     t,
   ]);

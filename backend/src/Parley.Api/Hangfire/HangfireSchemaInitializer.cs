@@ -9,6 +9,7 @@ using Parley.Campaigns.Features.Campaigns.Dispatch.Job;
 using Parley.Campaigns.Features.Campaigns.Prepare;
 using Parley.Campaigns.Options;
 using Parley.Crm.Exports;
+using Parley.Crm.Imports;
 using Parley.Crm.Tasks;
 using Parley.Insights.Features.Daily;
 using Parley.Insights.Features.Refresh;
@@ -98,6 +99,21 @@ public sealed class HangfireSchemaInitializer(
             logger.LogWarning(
                 exception,
                 "Recurring contact export cleanup registration was deferred until the database is available.");
+        }
+
+        try
+        {
+            recurringJobs.AddOrUpdate(
+                HangfireConstants.CrmImportCleanupJobName,
+                Job.FromExpression<CrmImportCleanupJob>(job => job.ExecuteAsync(null, CancellationToken.None)),
+                HangfireConstants.CrmImportCleanupCron,
+                new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(
+                exception,
+                "Recurring CRM import cleanup registration was deferred until the database is available.");
         }
 
         try

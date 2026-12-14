@@ -11,6 +11,9 @@ public static class OrderSources
 
     public const string Manual = "manual";
 
+    /// <summary>Recorded by an order CSV import.</summary>
+    public const string CsvImport = "csv_import";
+
     /// <summary>Every source, in the order the filters list them.</summary>
-    public static IReadOnlyList<string> All { get; } = [DemoSeed, DemoSimulated, Manual];
+    public static IReadOnlyList<string> All { get; } = [DemoSeed, DemoSimulated, Manual, CsvImport];
 }

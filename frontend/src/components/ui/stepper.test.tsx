@@ -89,6 +89,28 @@ describe("Stepper", () => {
     expect(handleComplete).toHaveBeenCalledTimes(1);
   });
 
+  it("hides the autosave status badge when autosaveStatus is null", () => {
+    render(
+      <NextIntlClientProvider
+        locale="en"
+        messages={{ common: commonEn, forms: formsEn }}
+      >
+        <Stepper
+          steps={sampleSteps}
+          currentStepIndex={0}
+          onStepChange={() => {}}
+          autosaveStatus={null}
+        >
+          <div>No autosave body</div>
+        </Stepper>
+      </NextIntlClientProvider>,
+    );
+
+    expect(screen.queryByText("All changes saved")).toBeNull();
+    expect(screen.queryByText("Saving draft...")).toBeNull();
+    expect(screen.queryByText("Not saved")).toBeNull();
+  });
+
   it("shows saving status badge when autosaveStatus is saving", () => {
     render(
       <NextIntlClientProvider
@@ -107,5 +129,37 @@ describe("Stepper", () => {
     );
 
     expect(screen.getByText("Saving draft...")).toBeDefined();
+  });
+
+  it("disables step header buttons while submitting", () => {
+    const handleStepChange = vi.fn();
+
+    render(
+      <NextIntlClientProvider
+        locale="en"
+        messages={{ common: commonEn, forms: formsEn }}
+      >
+        <Stepper
+          steps={sampleSteps}
+          currentStepIndex={1}
+          onStepChange={handleStepChange}
+          isSubmitting
+          maxStepIndex={2}
+        >
+          <div>Locked step content</div>
+        </Stepper>
+      </NextIntlClientProvider>,
+    );
+
+    for (const title of [
+      "Target Audience",
+      "Message Content",
+      "Review & Send",
+    ]) {
+      const button = screen.getByRole("button", { name: new RegExp(title) });
+      expect(button).toBeDisabled();
+      fireEvent.click(button);
+    }
+    expect(handleStepChange).not.toHaveBeenCalled();
   });
 });

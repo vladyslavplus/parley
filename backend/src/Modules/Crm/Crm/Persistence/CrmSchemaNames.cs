@@ -26,6 +26,12 @@ public static class CrmSchemaNames
 
     public const string ContactExportsTable = "contact_exports";
 
+    public const string CrmImportsTable = "crm_imports";
+
+    public const string CrmImportRequesterIndex = "ix_crm_imports_organization_id_requested_by_created";
+
+    public const string CrmImportExpiresIndex = "ix_crm_imports_expires_at";
+
     public const string OrdersTable = "orders";
 
     public const string OrderContactIndex = "ix_orders_organization_id_contact_id_ordered_at";

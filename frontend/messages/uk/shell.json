@@ -78,7 +78,9 @@
     "createContact": "Створити контакт",
     "createCompany": "Створити компанію",
     "createDeal": "Створити угоду",
-    "createTask": "Створити завдання"
+    "createTask": "Створити завдання",
+    "importContacts": "Імпорт контактів CSV",
+    "importOrders": "Імпорт замовлень CSV"
   },
   "user": {
     "defaultInitial": "U"

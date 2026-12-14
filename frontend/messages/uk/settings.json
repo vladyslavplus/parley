@@ -191,7 +191,9 @@
       "crm_contact_restored": "Відновлено контакт",
       "crm_company_deleted": "Видалено компанію",
       "crm_company_restored": "Відновлено компанію",
-      "crm_contacts_exported": "Експортовано контакти"
+      "crm_contacts_exported": "Експортовано контакти",
+      "crm_contacts_imported": "Імпортовано контакти",
+      "crm_orders_imported": "Імпортовано замовлення"
     },
     "invalidDateRange": "Початкова дата не може бути пізнішою за кінцеву дату.",
     "empty": "Подій ще немає.",

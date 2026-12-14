@@ -567,7 +567,8 @@
     "sources": {
       "manual": "Manual",
       "demoSeed": "Demo data",
-      "demoSimulated": "Simulated demo data"
+      "demoSimulated": "Simulated demo data",
+      "csvImport": "CSV import"
     },
     "cancellationFilter": {
       "include": "Orders and cancellations",
@@ -607,6 +608,174 @@
       "confirm": "Cancel order",
       "keep": "Keep order",
       "cancelled": "Order {invoice} cancelled."
+    }
+  },
+  "import": {
+    "button": "Import CSV",
+    "completedToast": "{count, plural, one {Import completed: # row imported.} other {Import completed: # rows imported.}}",
+    "kind": {
+      "contacts": {
+        "title": "Import contacts CSV",
+        "subtitle": "Upload a CSV file to add or update contacts.",
+        "back": "Back to contacts"
+      },
+      "orders": {
+        "title": "Import orders CSV",
+        "subtitle": "Upload a CSV file to record orders.",
+        "back": "Back to orders"
+      }
+    },
+    "steps": {
+      "upload": "Upload",
+      "mapping": "Column mapping",
+      "preview": "Preview & errors",
+      "run": "Run",
+      "report": "Error report"
+    },
+    "delimiter": {
+      "comma": "Comma (,)",
+      "semicolon": "Semicolon (;)",
+      "tab": "Tab"
+    },
+    "upload": {
+      "dropzoneTitle": "Drop a CSV file here",
+      "dropzoneHint": "or choose a file from your computer.",
+      "chooseFile": "Choose CSV file",
+      "fileInput": "CSV file",
+      "acceptHint": "CSV files only, up to {maxMb} MB.",
+      "delimiterLabel": "Column delimiter",
+      "delimiterHint": "Detected automatically from the header row. Change it if the columns look wrong.",
+      "detectedColumns": "Detected columns",
+      "columnsLabel": "Columns",
+      "rowsLabel": "Estimated rows",
+      "delimiterSummaryLabel": "Delimiter",
+      "ordersContactHint": "Import contacts first so orders can match them by external reference or email.",
+      "errors": {
+        "tooLarge": "The file is larger than {maxMb} MB.",
+        "empty": "The file is empty.",
+        "readFailed": "The file could not be read. Try again.",
+        "tooManyRows": "The file has more than {max} rows."
+      }
+    },
+    "fields": {
+      "firstName": "First name",
+      "lastName": "Last name",
+      "email": "Email",
+      "phone": "Phone",
+      "jobTitle": "Job title",
+      "country": "Country",
+      "city": "City",
+      "externalRef": "External reference",
+      "orderedAt": "Ordered at",
+      "totalAmount": "Total amount",
+      "lineCount": "Line count",
+      "isCancellation": "Cancellation",
+      "contactExternalRef": "Contact external reference",
+      "contactEmail": "Contact email"
+    },
+    "mapping": {
+      "description": "Match each target field to a column from your file. Leave a field set to do not import if it has no matching column.",
+      "doNotImport": "Do not import",
+      "required": "Required",
+      "oneOf": "At least one",
+      "oneOfRequired": "Map at least one of Contact external reference or Contact email so each order can match a contact.",
+      "targetColumn": "Target field",
+      "fileColumn": "CSV column",
+      "sampleColumn": "Sample value",
+      "noSample": "—",
+      "duplicateLabel": "Duplicate contacts",
+      "duplicateHint": "Choose what to do when a row matches an existing contact.",
+      "duplicateMode": {
+        "skip": "Skip duplicates",
+        "update": "Update existing"
+      },
+      "ordersDuplicateHint": "Orders with an existing invoice number are skipped."
+    },
+    "preview": {
+      "loading": "Checking rows and building a preview...",
+      "retry": "Retry preview",
+      "cannotRun": "There are no valid rows to import. Adjust the file or mapping and preview again.",
+      "sampleTitle": "Sample rows",
+      "sampleEmpty": "No rows to preview.",
+      "errorsTitle": "Row errors",
+      "noErrors": "No row errors found.",
+      "moreErrors": "Showing the first {count} errors. Download the full error report after the import.",
+      "counters": {
+        "total": "Total rows",
+        "create": "New",
+        "update": "Updates",
+        "duplicate": "Duplicates skipped",
+        "invalid": "Invalid"
+      },
+      "columns": {
+        "row": "Row",
+        "identifier": "Identifier",
+        "action": "Action",
+        "summary": "Summary",
+        "field": "Field",
+        "message": "Message",
+        "rawIdentifier": "Raw identifier"
+      },
+      "actions": {
+        "create": "Create",
+        "update": "Update",
+        "skip": "Skip",
+        "error": "Error"
+      }
+    },
+    "errors": {
+      "expired": "This import has expired.",
+      "enqueueFailed": "The import could not be started. Try again.",
+      "fileFailed": "The import file could not be stored. Try again.",
+      "sourceMissing": "The import source file is missing.",
+      "processingFailed": "The import failed while processing rows. Try again."
+    },
+    "run": {
+      "start": "Start import",
+      "retry": "Retry import",
+      "retryPoll": "Retry status check",
+      "pollFailed": "Could not check the import status. The import may still be running.",
+      "progressLabel": "Import progress",
+      "progressDetail": "{processed} of {total} rows processed",
+      "phase": {
+        "idle": "Ready to start",
+        "starting": "Starting import...",
+        "queued": "Import queued...",
+        "running": "Importing rows...",
+        "completed": "Import completed",
+        "failed": "Import failed",
+        "pollFailed": "Status check failed",
+        "expired": "Import expired"
+      },
+      "counters": {
+        "created": "Created",
+        "updated": "Updated",
+        "skipped": "Skipped",
+        "failed": "Failed"
+      },
+      "announcements": {
+        "starting": "Starting the import.",
+        "queued": "The import is queued.",
+        "running": "Import running: {processed} of {total} rows processed.",
+        "completed": "Import completed: {processed} of {total} rows processed."
+      }
+    },
+    "report": {
+      "title": "Import completed",
+      "errorSectionTitle": "Row errors",
+      "downloadHint": "Some rows could not be imported. The CSV lists every row error with its row number, field and reason.",
+      "downloadErrors": "Download error report",
+      "noErrors": "No errors found. Every row was processed.",
+      "errorPreviewTitle": "First errors",
+      "backToContacts": "Go to contacts",
+      "backToOrders": "Go to orders",
+      "importAnother": "Import another file",
+      "counters": {
+        "created": "Created",
+        "updated": "Updated",
+        "skipped": "Skipped",
+        "failed": "Failed"
+      }
     }
   }
 }

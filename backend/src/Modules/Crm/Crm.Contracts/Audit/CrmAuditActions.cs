@@ -16,6 +16,10 @@ public static class CrmAuditActions
 
     public const string ContactsExported = "crm.contacts.exported";
 
+    public const string ContactsImported = "crm.contacts.imported";
+
+    public const string OrdersImported = "crm.orders.imported";
+
     public const string DealDeleted = "crm.deal.deleted";
 
     public const string DealRestored = "crm.deal.restored";

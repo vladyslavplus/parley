@@ -57,6 +57,9 @@ public sealed class IdentityApiFactory(
     /// <summary>Contact export files of this host; removed when the host is disposed.</summary>
     private readonly string _exportDirectory = Path.Combine(Path.GetTempPath(), "parley-crm-exports-" + Guid.CreateVersion7().ToString("N"));
 
+    /// <summary>Contact and order import files of this host; removed when the host is disposed.</summary>
+    private readonly string _importDirectory = Path.Combine(Path.GetTempPath(), "parley-crm-imports-" + Guid.CreateVersion7().ToString("N"));
+
     /// <summary>Clock shared by the host. Tests advance it to cross the refresh grace window.</summary>
     public FakeTimeProvider Clock { get; } = new(DateTimeOffset.UtcNow);
 
@@ -69,6 +72,11 @@ public sealed class IdentityApiFactory(
         if (disposing && Directory.Exists(_exportDirectory))
         {
             Directory.Delete(_exportDirectory, recursive: true);
+        }
+
+        if (disposing && Directory.Exists(_importDirectory))
+        {
+            Directory.Delete(_importDirectory, recursive: true);
         }
     }
 
@@ -92,6 +100,8 @@ public sealed class IdentityApiFactory(
         settings["Auth:EmailQueueName"] = _queue;
         settings["CrmExports:QueueName"] = _queue;
         settings["CrmExports:Directory"] = _exportDirectory;
+        settings["CrmImports:QueueName"] = _queue;
+        settings["CrmImports:Directory"] = _importDirectory;
         foreach (var (key, value) in settings)
         {
             configuration[key] = value;

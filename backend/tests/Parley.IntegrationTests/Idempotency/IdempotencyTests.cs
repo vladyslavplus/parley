@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Parley.Api;
 using Parley.Api.Idempotency;
 using Parley.IntegrationTests.Idempotency.Support;
@@ -193,7 +194,8 @@ public sealed class IdempotencyTests(PostgresFixture fixture) : IAsyncLifetime
         var organizationId = Guid.CreateVersion7();
         var baseline = Recorder.Count;
         using var client = Client(organizationId);
-        var oversized = new string('x', (int)IdempotencyOptions.DefaultMaxBodyBytes + 1);
+        var maxBytes = _factory!.Services.GetRequiredService<IOptions<IdempotencyOptions>>().Value.MaxRequestBodyBytes;
+        var oversized = new string('x', (int)maxBytes + 1);
 
         var response = await PostAsync(client, Guid.NewGuid().ToString("N"), oversized, token);
 

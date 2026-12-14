@@ -603,4 +603,124 @@
   <data name="notifications.preferences.channel_unknown" xml:space="preserve">
     <value>Канал сповіщень невідомий.</value>
   </data>
+  <data name="crm.import.not_found" xml:space="preserve">
+    <value>Імпорт не знайдено.</value>
+  </data>
+  <data name="crm.import.not_ready" xml:space="preserve">
+    <value>Імпорт ще не готовий. Спробуйте трохи пізніше.</value>
+  </data>
+  <data name="crm.import.expired" xml:space="preserve">
+    <value>Термін дії імпорту закінчився. Створіть новий імпорт.</value>
+  </data>
+  <data name="crm.import.errors_not_found" xml:space="preserve">
+    <value>Для цього імпорту немає звіту про помилки.</value>
+  </data>
+  <data name="crm.import.enqueue_failed" xml:space="preserve">
+    <value>Не вдалося запустити імпорт. Спробуйте ще раз трохи пізніше.</value>
+  </data>
+  <data name="crm.import.file_failed" xml:space="preserve">
+    <value>Не вдалося зберегти файл імпорту. Спробуйте ще раз трохи пізніше.</value>
+  </data>
+  <data name="crm.import.source_missing" xml:space="preserve">
+    <value>Файл джерела імпорту відсутній. Створіть новий імпорт.</value>
+  </data>
+  <data name="crm.import.processing_failed" xml:space="preserve">
+    <value>Не вдалося обробити імпорт. Спробуйте пізніше.</value>
+  </data>
+  <data name="crm.import.empty" xml:space="preserve">
+    <value>CSV-файл порожній.</value>
+  </data>
+  <data name="crm.import.header_missing" xml:space="preserve">
+    <value>У CSV-файлі немає рядка заголовків.</value>
+  </data>
+  <data name="crm.import.header_empty" xml:space="preserve">
+    <value>Кожен стовпець CSV повинен мати назву.</value>
+  </data>
+  <data name="crm.import.header_duplicate" xml:space="preserve">
+    <value>Назви стовпців CSV повинні бути унікальними.</value>
+  </data>
+  <data name="crm.import.unclosed_quote" xml:space="preserve">
+    <value>Лапки в CSV-файлі не закрито.</value>
+  </data>
+  <data name="crm.import.malformed" xml:space="preserve">
+    <value>CSV-файл має неправильний формат.</value>
+  </data>
+  <data name="crm.import.too_large" xml:space="preserve">
+    <value>CSV-файл занадто великий.</value>
+  </data>
+  <data name="crm.import.too_many_rows" xml:space="preserve">
+    <value>CSV-файл містить занадто багато рядків.</value>
+  </data>
+  <data name="crm.import.delimiter_invalid" xml:space="preserve">
+    <value>Непідтримуваний роздільник CSV. Використовуйте кому, крапку з комою або табуляцію.</value>
+  </data>
+  <data name="crm.import.duplicate_mode_invalid" xml:space="preserve">
+    <value>Цей режим обробки дублікатів не підходить для цього імпорту.</value>
+  </data>
+  <data name="crm.import.mapping_invalid" xml:space="preserve">
+    <value>Зіставлення стовпців недійсне.</value>
+  </data>
+  <data name="crm.import.duplicate_in_file" xml:space="preserve">
+    <value>Це значення повторюється у файлі.</value>
+  </data>
+  <data name="crm.import.contact_out_of_scope" xml:space="preserve">
+    <value>Контакт з такими даними існує поза вашою областю доступу.</value>
+  </data>
+  <data name="crm.import.contact_deleted" xml:space="preserve">
+    <value>Цей зовнішній ідентифікатор уже використовується видаленим контактом.</value>
+  </data>
+  <data name="crm.import.contact_ambiguous" xml:space="preserve">
+    <value>Кілька контактів відповідають цьому посиланню.</value>
+  </data>
+  <data name="crm.import.contact_not_found" xml:space="preserve">
+    <value>Контакт з таким посиланням не знайдено в межах вашої області доступу.</value>
+  </data>
+  <data name="crm.import.contact_required" xml:space="preserve">
+    <value>Укажіть зовнішній ідентифікатор контакту або його електронну пошту.</value>
+  </data>
+  <data name="crm.import.field_required" xml:space="preserve">
+    <value>Це поле обов'язкове.</value>
+  </data>
+  <data name="crm.import.field_too_long" xml:space="preserve">
+    <value>Значення занадто довге.</value>
+  </data>
+  <data name="crm.import.email_invalid" xml:space="preserve">
+    <value>Адреса електронної пошти недійсна.</value>
+  </data>
+  <data name="crm.import.country_invalid" xml:space="preserve">
+    <value>Країна повинна бути дволітерним кодом.</value>
+  </data>
+  <data name="crm.import.date_invalid" xml:space="preserve">
+    <value>Дата недійсна. Використовуйте формат ISO 8601.</value>
+  </data>
+  <data name="crm.import.date_in_future" xml:space="preserve">
+    <value>Дата занадто далеко в майбутньому.</value>
+  </data>
+  <data name="crm.import.amount_invalid" xml:space="preserve">
+    <value>Сума недійсна.</value>
+  </data>
+  <data name="crm.import.amount_scale" xml:space="preserve">
+    <value>Сума може мати не більше двох знаків після коми.</value>
+  </data>
+  <data name="crm.import.cancellation_sign" xml:space="preserve">
+    <value>Скасування повинно мати від'ємну суму, а звичайне замовлення — додатну.</value>
+  </data>
+  <data name="crm.import.line_count_invalid" xml:space="preserve">
+    <value>Кількість позицій недійсна.</value>
+  </data>
+  <data name="crm.import.boolean_invalid" xml:space="preserve">
+    <value>Значення повинно бути true або false.</value>
+  </data>
+  <data name="crm.import.summary.create" xml:space="preserve">
+    <value>Буде створено.</value>
+  </data>
+  <data name="crm.import.summary.update" xml:space="preserve">
+    <value>Буде оновлено.</value>
+  </data>
+  <data name="crm.import.summary.skip" xml:space="preserve">
+    <value>Дублікат, буде пропущено.</value>
+  </data>
+  <data name="crm.import.summary.error" xml:space="preserve">
+    <value>Містить помилки, буде пропущено.</value>
+  </data>
 </root>

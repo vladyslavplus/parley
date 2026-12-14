@@ -5,6 +5,7 @@ using Parley.Crm.Domain.Contacts;
 using Parley.Crm.Domain.CustomFields;
 using Parley.Crm.Domain.Deals;
 using Parley.Crm.Domain.Exports;
+using Parley.Crm.Domain.Imports;
 using Parley.Crm.Domain.Notes;
 using Parley.Crm.Domain.Orders;
 using Parley.Crm.Domain.Pipelines;
@@ -42,6 +43,8 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options, ITenant
     public DbSet<Activity> Activities => Set<Activity>();
 
     public DbSet<ContactExport> ContactExports => Set<ContactExport>();
+
+    public DbSet<CrmImport> CrmImports => Set<CrmImport>();
 
     public DbSet<Order> Orders => Set<Order>();
 

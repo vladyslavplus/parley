@@ -12,7 +12,9 @@ export const ROUTES = {
   terms: "/terms",
   app: "/app",
   contacts: "/app/contacts",
+  contactsImport: "/app/contacts/import",
   orders: "/app/orders",
+  ordersImport: "/app/orders/import",
   companies: "/app/companies",
   deals: "/app/deals",
   tasks: "/app/tasks",
@@ -72,6 +74,10 @@ export const BACKEND_PATHS = {
   contactById: "/contacts/{id}",
   contactExportById: "/contacts/exports/{id}",
   contactExports: "/contacts/exports",
+  contactImportById: "/contacts/imports/{id}",
+  contactImportErrors: "/contacts/imports/{id}/errors",
+  contactImportPreview: "/contacts/imports/preview",
+  contactImports: "/contacts/imports",
   contactRestore: "/contacts/{id}/restore",
   contacts: "/contacts",
   contactsBulkDelete: "/contacts/bulk-delete",
@@ -112,6 +118,10 @@ export const BACKEND_PATHS = {
   notificationsReadAll: "/notifications/read-all",
   notificationsUnreadCount: "/notifications/unread-count",
   orderCancel: "/orders/{id}/cancel",
+  orderImportById: "/orders/imports/{id}",
+  orderImportErrors: "/orders/imports/{id}/errors",
+  orderImportPreview: "/orders/imports/preview",
+  orderImports: "/orders/imports",
   orders: "/orders",
   ordersSummary: "/orders/summary",
   organizationById: "/organizations/{id}",
@@ -189,4 +199,12 @@ export function dealRecordRoute(id: string): string {
 
 export function contactExportDownloadRoute(id: string): string {
   return `${API_ROUTES.backend}/contacts/exports/${encodeURIComponent(id)}/download`;
+}
+
+export function contactImportErrorsRoute(id: string): string {
+  return `${API_ROUTES.backend}/contacts/imports/${encodeURIComponent(id)}/errors`;
+}
+
+export function orderImportErrorsRoute(id: string): string {
+  return `${API_ROUTES.backend}/orders/imports/${encodeURIComponent(id)}/errors`;
 }
