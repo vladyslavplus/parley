@@ -42,6 +42,11 @@ export const ERROR_CODES = {
   unexpected: "common.internal.unexpected",
   contactNotFound: "crm.contact.not_found",
   contactEmailTaken: "crm.contact.email_taken",
+  orderNotFound: "crm.order.not_found",
+  orderContactNotFound: "crm.order.contact_not_found",
+  orderExternalRefTaken: "crm.order.external_ref_taken",
+  orderAlreadyCancelled: "crm.order.already_cancelled",
+  orderNotCancellable: "crm.order.not_cancellable",
   taskAssigneeNotAllowed: "crm.task.assignee_not_allowed",
   taskSubjectNotFound: "crm.task.subject_not_found",
 } as const;

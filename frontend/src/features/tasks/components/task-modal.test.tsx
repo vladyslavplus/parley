@@ -57,7 +57,7 @@ vi.mock("@/features/crm/components/owner-picker", () => ({
   ),
 }));
 
-vi.mock("@/features/deals/components/contact-picker", () => ({
+vi.mock("@/features/crm/components/contact-picker", () => ({
   ContactPicker: () => <div data-testid="contact-picker" />,
 }));
 

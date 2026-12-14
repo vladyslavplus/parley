@@ -288,6 +288,21 @@
   <data name="crm.order.not_found" xml:space="preserve">
     <value>The order was not found.</value>
   </data>
+  <data name="crm.order.contact_not_found" xml:space="preserve">
+    <value>The selected contact was not found.</value>
+  </data>
+  <data name="crm.order.external_ref_taken" xml:space="preserve">
+    <value>An order with this invoice number already exists.</value>
+  </data>
+  <data name="crm.order.already_cancelled" xml:space="preserve">
+    <value>The order is already cancelled.</value>
+  </data>
+  <data name="crm.order.not_cancellable" xml:space="preserve">
+    <value>A cancellation cannot be cancelled.</value>
+  </data>
+  <data name="crm.order.currency_unknown" xml:space="preserve">
+    <value>The organization currency is not set.</value>
+  </data>
   <data name="crm.demo.deal_suffix.reorder" xml:space="preserve">
     <value>Reorder</value>
   </data>

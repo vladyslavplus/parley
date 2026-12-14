@@ -19,10 +19,34 @@ namespace Parley.Campaigns.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("campaigns")
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+            modelBuilder.Entity("Parley.Campaigns.Domain.Attribution.AttributionRefreshRequest", b =>
+                {
+                    b.Property<Guid>("CampaignId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("campaign_id");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<DateTime?>("ProcessedAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("processed_at");
+
+                    b.Property<DateTime>("RequestedAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("requested_at");
+
+                    b.HasKey("CampaignId")
+                        .HasName("pk_attribution_refresh_requests");
+
+                    b.ToTable("attribution_refresh_requests", "campaigns");
+                });
 
             modelBuilder.Entity("Parley.SharedKernel.Outbox.Messages.InboxMessage", b =>
                 {

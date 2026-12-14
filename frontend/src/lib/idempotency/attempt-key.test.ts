@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { AttemptKey } from "@/features/campaigns/lib/attempt-key";
+import { AttemptKey } from "@/lib/idempotency/attempt-key";
 
 function counter() {
   let n = 0;

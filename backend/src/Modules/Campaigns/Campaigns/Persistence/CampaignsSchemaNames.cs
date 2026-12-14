@@ -26,6 +26,7 @@ public static class CampaignsSchemaNames
     public const string RecipientOutcomesTable = "recipient_outcomes";
 
     public const string CampaignResultsTable = "campaign_results";
+    public const string AttributionRefreshRequestsTable = "attribution_refresh_requests";
 
     public const string OutcomeCampaignRecipientIndex = "ux_recipient_outcomes_campaign_id_recipient_id";
 

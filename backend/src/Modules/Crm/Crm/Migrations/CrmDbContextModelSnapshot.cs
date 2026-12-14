@@ -19,7 +19,7 @@ namespace Parley.Crm.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("crm")
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "pg_trgm");
@@ -752,6 +752,10 @@ namespace Parley.Crm.Migrations
                 {
                     b.HasBaseType("Parley.SharedKernel.Persistence.Entities.BusinessEntity");
 
+                    b.Property<Guid?>("CancelledOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cancelled_order_id");
+
                     b.Property<Guid>("ContactId")
                         .HasColumnType("uuid")
                         .HasColumnName("contact_id");
@@ -789,6 +793,10 @@ namespace Parley.Crm.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("total_amount");
+
+                    b.HasIndex("CancelledOrderId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_orders_cancelled_order_id");
 
                     b.HasIndex("ContactId")
                         .HasDatabaseName("ix_orders_contact_id");
@@ -1093,12 +1101,20 @@ namespace Parley.Crm.Migrations
 
             modelBuilder.Entity("Parley.Crm.Domain.Orders.Order", b =>
                 {
+                    b.HasOne("Parley.Crm.Domain.Orders.Order", "CancelledOrder")
+                        .WithOne("Cancellation")
+                        .HasForeignKey("Parley.Crm.Domain.Orders.Order", "CancelledOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_orders_orders_cancelled_order_id");
+
                     b.HasOne("Parley.Crm.Domain.Contacts.Contact", null)
                         .WithMany()
                         .HasForeignKey("ContactId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_orders_contacts_contact_id");
+
+                    b.Navigation("CancelledOrder");
                 });
 
             modelBuilder.Entity("Parley.Crm.Domain.Pipelines.PipelineStage", b =>
@@ -1114,6 +1130,11 @@ namespace Parley.Crm.Migrations
             modelBuilder.Entity("Parley.Crm.Domain.Contacts.Contact", b =>
                 {
                     b.Navigation("TagLinks");
+                });
+
+            modelBuilder.Entity("Parley.Crm.Domain.Orders.Order", b =>
+                {
+                    b.Navigation("Cancellation");
                 });
 
             modelBuilder.Entity("Parley.Crm.Domain.Pipelines.Pipeline", b =>

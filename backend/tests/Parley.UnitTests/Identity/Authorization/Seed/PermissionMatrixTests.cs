@@ -31,6 +31,7 @@ public sealed class PermissionMatrixTests
         (Permissions.ActivitiesRead, "O", "T", "W", "O", "T"),
         (Permissions.ActivitiesWrite, "O", "T", "W", "O", "-"),
         (Permissions.OrdersRead, "O", "T", "W", "O", "T"),
+        (Permissions.OrdersWrite, "O", "T", "W", "-", "-"),
         (Permissions.PipelinesManage, "Y", "-", "-", "-", "-"),
         (Permissions.CustomFieldsManage, "Y", "-", "-", "-", "-"),
         (Permissions.TagsManage, "Y", "Y", "-", "Y", "-"),

@@ -28,4 +28,10 @@ public sealed class Order : BusinessEntity
 
     /// <summary>One of <see cref="OrderSources"/>.</summary>
     public string Source { get; set; } = OrderSources.Manual;
+    /// <summary>The order a cancellation row cancels; null for every other row. Unique: an order is cancelled at most once.</summary>
+    public Guid? CancelledOrderId { get; set; }
+    /// <summary>The order this cancellation row cancels, when the row is a cancellation.</summary>
+    public Order? CancelledOrder { get; set; }
+    /// <summary>The cancellation row of this order, when one exists.</summary>
+    public Order? Cancellation { get; set; }
 }

@@ -9,7 +9,6 @@ using Parley.Identity.Contracts.Authorization;
 using Parley.SharedKernel.Errors;
 using Parley.SharedKernel.Paging;
 using Parley.SharedKernel.Results;
-using Parley.SharedKernel.Search;
 
 namespace Parley.Crm.Features.Orders.List;
 
@@ -30,35 +29,7 @@ public sealed class ListOrdersQueryHandler(CrmDbContext dbContext, IDataScope da
 
         var scope = await dataScope.ForPermissionAsync(Permissions.OrdersRead, cancellationToken);
         var visibleContacts = ContactScopeFilter.Apply(dbContext.Contacts.AsNoTracking(), scope);
-        if (query.ContactId is { } contactId)
-        {
-            visibleContacts = visibleContacts.Where(contact => contact.Id == contactId);
-        }
-
-        if (query.CompanyId is { } companyId)
-        {
-            visibleContacts = visibleContacts.Where(contact => contact.CompanyId == companyId);
-        }
-
-        var orders = dbContext.Orders.AsNoTracking()
-            .Where(order => visibleContacts.Any(contact => contact.Id == order.ContactId));
-        if (query.OrderedFrom is { } from)
-        {
-            var start = from.UtcDateTime;
-            orders = orders.Where(order => order.OrderedAt >= start);
-        }
-
-        if (query.OrderedTo is { } to)
-        {
-            var end = to.UtcDateTime;
-            orders = orders.Where(order => order.OrderedAt < end);
-        }
-
-        if (!string.IsNullOrWhiteSpace(query.Search))
-        {
-            var pattern = LikePattern.Contains(query.Search);
-            orders = orders.Where(order => EF.Functions.ILike(order.ExternalRef, pattern));
-        }
+        var orders = OrderFiltering.Apply(dbContext.Orders.AsNoTracking(), visibleContacts, query.Filter);
 
         if (byAmount)
         {
@@ -69,9 +40,10 @@ public sealed class ListOrdersQueryHandler(CrmDbContext dbContext, IDataScope da
             }
 
             var rows = await KeysetOrdering.Apply(orders, order => order.TotalAmount, order => order.Id, position, descending)
-                .Select(OrderViews.RowProjection)
+                .Select(OrderViews.RowProjectionFor(visibleContacts))
                 .Take(limit + 1)
                 .ToListAsync(cancellationToken);
+
             return Page(KeysetCursorPage<OrderRow>.From(rows, limit, row => KeysetOrdering.CursorFor(
                 OrderSortFields.Amount,
                 row.TotalAmount.ToString(CultureInfo.InvariantCulture),
@@ -85,9 +57,10 @@ public sealed class ListOrdersQueryHandler(CrmDbContext dbContext, IDataScope da
         }
 
         var orderedRows = await KeysetOrdering.Apply(orders, order => order.OrderedAt, order => order.Id, orderedPosition, descending)
-            .Select(OrderViews.RowProjection)
+            .Select(OrderViews.RowProjectionFor(visibleContacts))
             .Take(limit + 1)
             .ToListAsync(cancellationToken);
+
         return Page(KeysetCursorPage<OrderRow>.From(orderedRows, limit, row => KeysetOrdering.CursorFor(
             OrderSortFields.Ordered,
             KeysetOrdering.FormatTimestamp(row.OrderedAt),

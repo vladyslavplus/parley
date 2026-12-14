@@ -18,7 +18,7 @@ public sealed class GetOrderQueryHandler(CrmDbContext dbContext, IDataScope data
         var visibleContacts = ContactScopeFilter.Apply(dbContext.Contacts.AsNoTracking(), scope);
         var row = await dbContext.Orders.AsNoTracking()
             .Where(order => order.Id == query.Id && visibleContacts.Any(contact => contact.Id == order.ContactId))
-            .Select(OrderViews.RowProjection)
+            .Select(OrderViews.RowProjectionFor(visibleContacts))
             .FirstOrDefaultAsync(cancellationToken);
 
         return row is null

@@ -31,6 +31,7 @@ public static class CrmSchemaNames
     public const string OrderContactIndex = "ix_orders_organization_id_contact_id_ordered_at";
 
     public const string OrderSourceIndex = "ux_orders_organization_id_source_external_ref";
+    public const string OrderCancelledIndex = "ux_orders_cancelled_order_id";
 
     public const string ContactSourceExternalRefIndex = "ux_contacts_organization_id_source_external_ref";
 

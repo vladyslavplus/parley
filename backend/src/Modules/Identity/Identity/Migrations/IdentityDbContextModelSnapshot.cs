@@ -18,7 +18,7 @@ namespace Parley.Identity.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("identity")
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -647,6 +647,24 @@ namespace Parley.Identity.Migrations
                             RoleId = new Guid("0192f5a0-7b1c-7000-8000-000000000005"),
                             Permission = "orders.read",
                             Scope = "team"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("0192f5a0-7b1c-7000-8000-000000000001"),
+                            Permission = "orders.write",
+                            Scope = "org"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("0192f5a0-7b1c-7000-8000-000000000002"),
+                            Permission = "orders.write",
+                            Scope = "team"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("0192f5a0-7b1c-7000-8000-000000000003"),
+                            Permission = "orders.write",
+                            Scope = "own"
                         },
                         new
                         {

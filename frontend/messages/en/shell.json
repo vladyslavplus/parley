@@ -41,7 +41,8 @@
       "pipeline": "Pipeline",
       "audit": "Audit log",
       "tokens": "Design tokens",
-      "campaigns": "Campaigns"
+      "campaigns": "Campaigns",
+      "orders": "Orders"
     }
   },
   "userMenu": {

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Parley.Insights.Domain.Daily;
 using Parley.Insights.Domain.Ml;
 using Parley.Insights.Domain.Priority;
+using Parley.Insights.Domain.Refresh;
 using Parley.Insights.Domain.Rfm;
 using Parley.SharedKernel.Idempotency.Persistence;
 using Parley.SharedKernel.Outbox.Mapping;
@@ -38,6 +39,8 @@ public sealed class InsightsDbContext(DbContextOptions<InsightsDbContext> option
 
     public DbSet<LatestScore> LatestScores => Set<LatestScore>();
 
+    public DbSet<DataRefreshRequest> DataRefreshRequests => Set<DataRefreshRequest>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         builder.HasDefaultSchema(SchemaName);
@@ -48,7 +51,8 @@ public sealed class InsightsDbContext(DbContextOptions<InsightsDbContext> option
         builder.AddIdempotencyConventions();
         builder.ApplyConfigurationsFromAssembly(typeof(InsightsDbContext).Assembly);
 
-        // LatestScore is not a tenant row by base type, so its organization filter is declared here.
+        // LatestScore and DataRefreshRequest are not tenant rows by base type, so their organization filters are declared here.
         builder.Entity<LatestScore>().HasQueryFilter(score => score.OrganizationId == TenantContext.OrganizationId);
+        builder.Entity<DataRefreshRequest>().HasQueryFilter(request => request.OrganizationId == TenantContext.OrganizationId);
     }
 }

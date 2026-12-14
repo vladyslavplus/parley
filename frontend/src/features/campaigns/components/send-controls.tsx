@@ -11,7 +11,7 @@ import { PERMISSIONS } from "@/constants/permissions";
 import { useCampaignReview } from "@/features/campaigns/hooks/use-campaign-api";
 import { useCampaignSending } from "@/features/campaigns/hooks/use-campaign-delivery";
 import { useErrorText } from "@/features/campaigns/hooks/use-error-text";
-import { AttemptKey } from "@/features/campaigns/lib/attempt-key";
+import { AttemptKey } from "@/lib/idempotency/attempt-key";
 import { CAMPAIGN_STATUSES, toNumber } from "@/features/campaigns/types";
 import { useCan } from "@/features/session/components/can";
 import { StartSendingHint } from "@/features/campaigns/components/campaign-hints";

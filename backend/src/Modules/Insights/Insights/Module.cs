@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Npgsql;
+using Parley.Crm.Contracts.Events;
 using Parley.Identity.Contracts.Events;
 using Parley.Insights.Contracts.DemoSeed;
 using Parley.Insights.Contracts.Events;
@@ -19,6 +20,8 @@ using Parley.Insights.Features.Priority.Build;
 using Parley.Insights.Features.Priority.List;
 using Parley.Insights.Features.Priority.Read;
 using Parley.Insights.Features.Priority.Rebuild;
+using Parley.Insights.Features.Refresh;
+using Parley.Insights.Features.Refresh.Consumers;
 using Parley.Insights.Features.Rfm.Compute;
 using Parley.Insights.Features.Rfm.Segments;
 using Parley.Insights.Features.Scores;
@@ -73,6 +76,9 @@ public static class Module
         services.AddScoped<ScoringModelsSyncScheduler>();
         services.AddScoped<ScoringRunAbandonment>();
         services.AddScoped<ScoringRunSweepJob>();
+        services.AddScoped<InsightsDataRefreshJob>();
+        services.AddScoped<InsightsDataRefreshSweepJob>();
+        services.AddScoped<InsightsDataRefreshScheduler>();
         AddScoringClient(services, configuration);
         services.AddIdempotencyStore<InsightsDbContext>();
 
@@ -85,6 +91,7 @@ public static class Module
         services.AddOutbox<InsightsDbContext>(configuration);
         services.AddIntegrationEventConsumer<OrganizationCreated, InsightsDbContext, OrganizationCreatedConsumer>();
         services.AddIntegrationEventConsumer<ScoringRunCompleted, InsightsDbContext, ScoringRunCompletedRebuildConsumer>();
+        services.AddIntegrationEventConsumer<OrderRecorded, InsightsDbContext, OrderRecordedRefreshConsumer>();
         services.AddIntegrationEventConsumer<MlSettingsChanged, InsightsDbContext, MlSettingsChangedRebuildConsumer>();
 
         services.AddValidatorsFromAssemblyContaining<ListPriorityQueryValidator>();
@@ -105,6 +112,10 @@ public static class Module
         services.AddOptions<InsightsJobOptions>()
             .Bind(configuration.GetSection(InsightsJobOptions.SectionName))
             .Validate(InsightsOptionRules.JobsAreValid, "Insights:Jobs needs a queue name.")
+            .ValidateOnStart();
+        services.AddOptions<InsightsRefreshOptions>()
+            .Bind(configuration.GetSection(InsightsRefreshOptions.SectionName))
+            .Validate(InsightsOptionRules.RefreshIsValid, "Insights:Refresh needs a debounce between zero and one hour.")
             .ValidateOnStart();
         services.AddOptions<InsightsScoringOptions>()
             .Bind(configuration.GetSection(InsightsScoringOptions.SectionName))

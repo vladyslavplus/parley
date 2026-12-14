@@ -58,4 +58,9 @@ public static class CrmErrorCodes
     public const string ActivitySubjectAmbiguous = "crm.activity.subject_ambiguous";
     public const string ActivitySubjectNotFound = "crm.activity.subject_not_found";
     public const string OrderNotFound = "crm.order.not_found";
+    public const string OrderContactNotFound = "crm.order.contact_not_found";
+    public const string OrderExternalRefTaken = "crm.order.external_ref_taken";
+    public const string OrderAlreadyCancelled = "crm.order.already_cancelled";
+    public const string OrderNotCancellable = "crm.order.not_cancellable";
+    public const string OrderCurrencyUnknown = "crm.order.currency_unknown";
 }

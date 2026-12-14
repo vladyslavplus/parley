@@ -50,6 +50,7 @@ public static class SystemRoleSeed
         new(ContractPermissions.ActivitiesRead, Org, Team, Own, Org, Team),
         new(ContractPermissions.ActivitiesWrite, Org, Team, Own, Org, None),
         new(ContractPermissions.OrdersRead, Org, Team, Own, Org, Team),
+        new(ContractPermissions.OrdersWrite, Org, Team, Own, None, None),
         new(ContractPermissions.PipelinesManage, Plain, None, None, None, None),
         new(ContractPermissions.CustomFieldsManage, Plain, None, None, None, None),
         new(ContractPermissions.TagsManage, Plain, Plain, None, Plain, None),

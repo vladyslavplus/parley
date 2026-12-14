@@ -10,7 +10,10 @@ import { NextIntlClientProvider } from "next-intl";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import commonEn from "../../../../messages/en/common.json";
 import crmEn from "../../../../messages/en/crm.json";
+import errorsEn from "../../../../messages/en/errors.json";
+import formsEn from "../../../../messages/en/forms.json";
 import tableEn from "../../../../messages/en/table.json";
 
 const mockBackendJson = vi.fn();
@@ -20,7 +23,13 @@ vi.mock("@/lib/api/bff-client", () => ({
 
 let mockTimeZone = "UTC";
 vi.mock("@/lib/api/hooks/use-api", () => ({
-  useMe: () => ({ data: { user: { timeZone: mockTimeZone } } }),
+  useMe: () => ({
+    data: {
+      user: { timeZone: mockTimeZone },
+      organization: { timeZone: "UTC", currency: "USD" },
+      permissions: [],
+    },
+  }),
 }));
 
 const { OrdersPanel } = await import("./orders-panel");
@@ -30,6 +39,7 @@ const PAGE = {
     {
       id: "o1",
       contactId: "c1",
+      contactName: "Ada Lovelace",
       externalRef: "INV-1001",
       orderedAt: "2026-03-05T10:00:00Z",
       totalAmount: 1234.5,
@@ -41,6 +51,7 @@ const PAGE = {
     {
       id: "o2",
       contactId: "c1",
+      contactName: "Ada Lovelace",
       externalRef: "C-1002",
       orderedAt: "2026-03-06T10:00:00Z",
       totalAmount: -80,
@@ -63,7 +74,13 @@ function renderPanel(
       <QueryClientProvider client={client}>
         <NextIntlClientProvider
           locale="en"
-          messages={{ crm: crmEn, table: tableEn }}
+          messages={{
+            common: commonEn,
+            crm: crmEn,
+            errors: errorsEn,
+            forms: formsEn,
+            table: tableEn,
+          }}
           timeZone="UTC"
         >
           <OrdersPanel contactId="c1" />

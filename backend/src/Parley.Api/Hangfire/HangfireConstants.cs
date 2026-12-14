@@ -30,6 +30,12 @@ public static class HangfireConstants
     /// <summary>Every 30 minutes: the registry changes when a model is retrained, so an hour-old registry is acceptable.</summary>
     public const string InsightsModelSyncCron = "*/30 * * * *";
 
+    /// <summary>Every five minutes: an order change reaches the RFM snapshot and the priority list soon after its debounce.</summary>
+    public const string InsightsDataRefreshSweepJobName = "insights-data-refresh-sweep";
+    public const string InsightsDataRefreshSweepCron = "*/5 * * * *";
+    public const string CampaignAttributionRefreshSweepJobName = "campaigns-attribution-refresh-sweep";
+    /// <summary>Every five minutes: an order change reaches the results of the completed campaigns it touches soon after its debounce.</summary>
+    public const string CampaignAttributionRefreshSweepCron = "*/5 * * * *";
     public const string InsightsScoringRunSweepJobName = "insights-scoring-run-sweep";
 
     /// <summary>Every 10 minutes: an abandoned run blocks its kind until the sweep fails it, so the sweep runs often.</summary>

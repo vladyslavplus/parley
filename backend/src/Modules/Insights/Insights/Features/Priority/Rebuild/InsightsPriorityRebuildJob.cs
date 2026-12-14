@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Parley.Identity.Contracts.Organizations;
-using Parley.Insights.Domain.Calendar;
 using Parley.Insights.Features.Daily;
 using Parley.Insights.Features.Priority.Build;
 using Parley.Insights.Features.Rfm.Compute;
@@ -34,7 +33,7 @@ public sealed class InsightsPriorityRebuildJob(
     {
         var organizationId = currentTenant.OrganizationId;
         var latest = await DailyRunStamps.LatestPriorityDayAsync(dbContext, cancellationToken);
-        var asOf = latest ?? await TodayAsync(organizationId, cancellationToken);
+        var asOf = latest ?? await OrganizationDays.TodayAsync(organizations, timeProvider, organizationId, cancellationToken);
 
         await using var lease = await locks.TryAcquireAsync(organizationId, asOf, cancellationToken);
         if (lease is null)
@@ -55,16 +54,5 @@ public sealed class InsightsPriorityRebuildJob(
         }
 
         await priority.RunAsync(asOf, cancellationToken);
-    }
-
-    /// <summary>The organization's calendar day, as the daily sweep counts it. A zone the host does not know falls back to UTC.</summary>
-    private async Task<DateOnly> TodayAsync(Guid organizationId, CancellationToken cancellationToken)
-    {
-        var instant = timeProvider.GetUtcNow();
-        var organization = (await organizations.ListAsync(cancellationToken))
-            .FirstOrDefault(row => row.OrganizationId == organizationId);
-        return organization is null || !OrganizationCalendar.IsKnownZone(organization.TimeZone)
-            ? DateOnly.FromDateTime(instant.UtcDateTime)
-            : OrganizationCalendar.LocalDate(instant, organization.TimeZone);
     }
 }

@@ -76,6 +76,7 @@ Reading guide: the diagram is drawn from the project references, not from intent
 | Campaigns | `CampaignCompleted` | Notifications |
 | Insights | `ScoringRunCompleted` | Notifications, Insights (priority rebuild) |
 | Insights | `MlSettingsChanged` | Insights (priority rebuild on ML on/off) |
+| Crm | `OrderRecorded` | Insights (data refresh request), Campaigns (attribution refresh request) |
 
 Every integration event declared in a `*.Contracts` project has a registered consumer, so each event written to the outbox has a subscriber. The architecture tests keep the reference graph closed, so a forbidden module-to-module implementation reference fails the build.
 

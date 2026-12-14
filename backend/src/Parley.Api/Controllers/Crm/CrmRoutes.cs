@@ -66,6 +66,8 @@ public static class CrmRoutes
     public const string Orders = "orders";
 
     public const string OrderById = "orders/{id:guid}";
+    public const string OrderCancel = "orders/{id:guid}/cancel";
+    public const string OrdersSummary = "orders/summary";
 
     public const string Search = "search";
 

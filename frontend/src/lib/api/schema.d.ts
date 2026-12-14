@@ -5189,7 +5189,7 @@ export interface paths {
                     after?: string;
                     /** @description Page size. */
                     limit?: number | string;
-                    /** @description Free-text search over the order's invoice number and the contact's name. */
+                    /** @description Free-text search over the order's invoice number. */
                     q?: string;
                     /** @description Only orders of this contact. */
                     contactId?: string;
@@ -5199,6 +5199,10 @@ export interface paths {
                     orderedFrom?: string;
                     /** @description Order instant the range ends before, exclusive, ISO 8601 with an offset. Must not be earlier than `orderedFrom`. */
                     orderedTo?: string;
+                    /** @description Only orders of this source: `manual`, `demo_seed` or `demo_simulated`. */
+                    source?: string;
+                    /** @description Cancellation rows: `include` (default), `exclude` or `only`. */
+                    cancellations?: string;
                     /** @description Sort field. */
                     sort?: string;
                     /** @description Sort direction, `asc` or `desc`. */
@@ -5219,6 +5223,143 @@ export interface paths {
                         "text/plain": components["schemas"]["KeysetCursorPageOfOrderView"];
                         "application/json": components["schemas"]["KeysetCursorPageOfOrderView"];
                         "text/json": components["schemas"]["KeysetCursorPageOfOrderView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Records an order of a contact by hand. The currency is the organization currency. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            /** @description Cancels the request. */
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["RecordOrderRequest"];
+                    "text/json": null | components["schemas"]["RecordOrderRequest"];
+                    "application/*+json": null | components["schemas"]["RecordOrderRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["OrderView"];
+                        "application/json": components["schemas"]["OrderView"];
+                        "text/json": components["schemas"]["OrderView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orders/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Totals of the orders under the same filters as the list. */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Free-text search over the invoice number. */
+                    q?: string;
+                    /** @description Only orders of this contact. */
+                    contactId?: string;
+                    /** @description Only orders of contacts of this company. */
+                    companyId?: string;
+                    /** @description Earliest order instant, inclusive. */
+                    orderedFrom?: string;
+                    /** @description Order instant the range ends before, exclusive. */
+                    orderedTo?: string;
+                    /** @description Only orders of this source. */
+                    source?: string;
+                    /** @description Cancellation rows: `include` (default), `exclude` or `only`. */
+                    cancellations?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["OrdersSummaryView"];
+                        "application/json": components["schemas"]["OrdersSummaryView"];
+                        "text/json": components["schemas"]["OrdersSummaryView"];
                     };
                 };
                 /** @description Bad Request */
@@ -5308,6 +5449,80 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orders/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancels an order by adding its cancellation row. An order is cancelled at most once. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Order to cancel. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["OrderView"];
+                        "application/json": components["schemas"]["OrderView"];
+                        "text/json": components["schemas"]["OrderView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -10494,6 +10709,31 @@ export interface components {
              */
             createdAt: string;
         };
+        /** @description Totals of the filtered orders. Amounts are net in Currency. */
+        OrdersSummaryView: {
+            /**
+             * Format: int32
+             * @description Orders that are not cancellation rows.
+             */
+            orders: number | string;
+            /**
+             * Format: int32
+             * @description Cancellation rows.
+             */
+            cancellations: number | string;
+            /**
+             * Format: double
+             * @description Sum of all totals; cancellations are negative.
+             */
+            netRevenue: number | string;
+            /**
+             * Format: int32
+             * @description Distinct contacts with an order in the filter.
+             */
+            customers: number | string;
+            /** @description Organization currency, ISO 4217. */
+            currency: string;
+        };
         /** @description An order as the API returns it. Amounts are net; a cancellation is negative and flagged. */
         OrderView: {
             /**
@@ -10506,6 +10746,8 @@ export interface components {
              * @description Contact the order belongs to.
              */
             contactId: string;
+            /** @description Display name of that contact: full name, or the email when the contact has no name. */
+            contactName: string;
             /** @description Invoice number. */
             externalRef: string;
             /**
@@ -10529,6 +10771,13 @@ export interface components {
             isCancellation: boolean;
             /** @description Where the order came from. */
             source: string;
+            /**
+             * Format: uuid
+             * @description The order this cancellation cancels; null for other orders.
+             */
+            cancelledOrderId: null | string;
+            /** @description True when a cancellation row exists for this order. */
+            isCancelled: boolean;
         };
         /** @description Settings of an organization as members and administrators read them. */
         OrganizationView: {
@@ -10824,6 +11073,18 @@ export interface components {
              * @description How many notifications changed to read.
              */
             marked: number | string;
+        };
+        /** @description Body of an order record. The currency is the organization currency and is not sent. */
+        RecordOrderRequest: {
+            /** Format: uuid */
+            contactId: null | string;
+            /** Format: date-time */
+            orderedAt: null | string;
+            /** Format: double */
+            totalAmount: null | number | string;
+            /** Format: int32 */
+            lineCount: null | number | string;
+            externalRef: null | string;
         };
         /** @description Body of `refresh`, `logout` and organization switch. */
         RefreshRequest: {

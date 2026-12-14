@@ -153,6 +153,26 @@ namespace Parley.Insights.Migrations
                     b.ToTable("model_versions", "insights");
                 });
 
+            modelBuilder.Entity("Parley.Insights.Domain.Refresh.DataRefreshRequest", b =>
+                {
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<DateTime?>("ProcessedAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("processed_at");
+
+                    b.Property<DateTime>("RequestedAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("requested_at");
+
+                    b.HasKey("OrganizationId")
+                        .HasName("pk_data_refresh_requests");
+
+                    b.ToTable("data_refresh_requests", "insights");
+                });
+
             modelBuilder.Entity("Parley.SharedKernel.Outbox.Messages.InboxMessage", b =>
                 {
                     b.Property<string>("Consumer")

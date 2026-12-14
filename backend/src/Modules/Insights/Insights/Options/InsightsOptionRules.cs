@@ -105,6 +105,13 @@ public static class InsightsOptionRules
         return !string.IsNullOrWhiteSpace(options.QueueName);
     }
 
+    /// <summary>The refresh debounce is between zero and the maximum, so a refresh is never held for long after an order.</summary>
+    public static bool RefreshIsValid(InsightsRefreshOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        return options.Debounce >= TimeSpan.Zero && options.Debounce <= InsightsRefreshOptions.MaximumDebounce;
+    }
+
     /// <summary>The job queue must name a queue.</summary>
     public static bool JobsAreValid(InsightsJobOptions options)
     {
