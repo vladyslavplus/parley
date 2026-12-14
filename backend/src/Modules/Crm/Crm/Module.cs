@@ -50,6 +50,12 @@ public static class Module
             .Bind(configuration.GetSection(CrmExportOptions.SectionName));
         services.AddOptions<CrmTaskOptions>()
             .Bind(configuration.GetSection(CrmTaskOptions.SectionName));
+        services.AddOptions<CrmOrderOptions>()
+            .Bind(configuration.GetSection(CrmOrderOptions.SectionName))
+            .Validate(
+                options => options.FutureTolerance >= TimeSpan.Zero && options.FutureTolerance <= CrmOrderOptions.MaximumFutureTolerance,
+                "Crm:Orders future tolerance is out of range.")
+            .ValidateOnStart();
         services.AddSingleton<ContactExportStorage>();
         services.AddScoped<ContactExportScheduler>();
         services.AddScoped<OwnerDirectory>();

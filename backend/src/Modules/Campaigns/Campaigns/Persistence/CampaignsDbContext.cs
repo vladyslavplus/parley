@@ -40,6 +40,8 @@ public sealed class CampaignsDbContext(DbContextOptions<CampaignsDbContext> opti
 
     public DbSet<CampaignResult> CampaignResults => Set<CampaignResult>();
 
+    public DbSet<AttributionRefreshRequest> AttributionRefreshRequests => Set<AttributionRefreshRequest>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         builder.HasDefaultSchema(SchemaName);
@@ -48,5 +50,7 @@ public sealed class CampaignsDbContext(DbContextOptions<CampaignsDbContext> opti
         builder.AddOutboxConventions();
         builder.AddIdempotencyConventions();
         builder.ApplyConfigurationsFromAssembly(typeof(CampaignsDbContext).Assembly);
+        // AttributionRefreshRequest is not a tenant row by base type, so its organization filter is declared here.
+        builder.Entity<AttributionRefreshRequest>().HasQueryFilter(request => request.OrganizationId == TenantContext.OrganizationId);
     }
 }

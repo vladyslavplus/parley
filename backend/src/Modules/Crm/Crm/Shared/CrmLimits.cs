@@ -37,6 +37,10 @@ public static class CrmLimits
 
     /// <summary>Length of the order list search text (invoice number).</summary>
     public const int OrderSearchMaximumLength = 64;
+    /// <summary>Most lines one manually recorded order holds.</summary>
+    public const int OrderLineCountMaximum = 10000;
+    /// <summary>Largest order total: below 2^53 hundredths, so every amount is an exact JSON number in the browser.</summary>
+    public const decimal OrderTotalMaximum = 999_999_999_999.99m;
 
 
     /// <summary>

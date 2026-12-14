@@ -538,7 +538,11 @@
       "invoice": "Invoice",
       "ordered": "Ordered",
       "lines": "Lines",
-      "total": "Total"
+      "total": "Total",
+      "contact": "Contact",
+      "source": "Source",
+      "status": "Status",
+      "actions": "Actions"
     },
     "cancellation": "Cancellation",
     "empty": "No orders yet",
@@ -547,7 +551,62 @@
     "invalidDateRange": "The start date must not be after the end date.",
     "filters": {
       "from": "Ordered from",
-      "to": "Ordered to"
+      "to": "Ordered to",
+      "source": "Source",
+      "searchSources": "Search sources...",
+      "noSources": "No sources",
+      "cancellations": "Cancellations",
+      "searchCancellations": "Search...",
+      "noCancellations": "No options"
+    },
+    "subtitle": "Recorded invoices, their totals and cancellations.",
+    "status": {
+      "active": "Active",
+      "cancelled": "Cancelled"
+    },
+    "sources": {
+      "manual": "Manual",
+      "demoSeed": "Demo data",
+      "demoSimulated": "Simulated demo data"
+    },
+    "cancellationFilter": {
+      "include": "Orders and cancellations",
+      "exclude": "Orders only",
+      "only": "Cancellations only"
+    },
+    "summary": {
+      "label": "Totals of the listed orders",
+      "items": {
+        "orders": "Orders",
+        "cancellations": "Cancellations",
+        "netRevenue": "Net revenue",
+        "customers": "Customers"
+      }
+    },
+    "record": {
+      "button": "Record order",
+      "title": "Record order",
+      "description": "Enter an invoice the organization has issued. The currency is the organization currency.",
+      "submit": "Record order",
+      "saved": "Order recorded.",
+      "fields": {
+        "contact": "Contact",
+        "contactPlaceholder": "Choose a contact",
+        "orderedAt": "Ordered at",
+        "lineCount": "Lines",
+        "total": "Total",
+        "currency": "Currency",
+        "invoice": "Invoice number",
+        "invoiceHint": "Leave empty to generate one."
+      }
+    },
+    "cancel": {
+      "actionFor": "Cancel order {invoice}",
+      "title": "Cancel order?",
+      "description": "Invoice {invoice} for {amount} will be cancelled. A cancellation row with the negative total is recorded, and the order stays in the history.",
+      "confirm": "Cancel order",
+      "keep": "Keep order",
+      "cancelled": "Order {invoice} cancelled."
     }
   }
 }

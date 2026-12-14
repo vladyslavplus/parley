@@ -22,6 +22,7 @@ public static class InsightsSchemaNames
     public const string ScoresTable = "scores";
 
     public const string LatestScoresTable = "latest_scores";
+    public const string DataRefreshRequestsTable = "data_refresh_requests";
 
     public const string DailyRunDayIndex = "ux_daily_runs_organization_id_as_of";
 

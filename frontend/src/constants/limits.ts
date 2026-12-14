@@ -74,6 +74,13 @@ export const LIMITS = {
   nextStepTasksLimit: 3,
   activitiesPageSize: 20,
   ordersPageSize: 20,
+  // Mirror the server rules of a recorded order (RecordOrderCommandValidator and
+  // CrmLimits); change them together.
+  orderTotalMax: 999_999_999_999.99,
+  orderLineCountMin: 1,
+  orderLineCountMax: 10_000,
+  orderLineCountDefault: 1,
+  orderExternalRefMaxLength: 64,
   campaignAutosaveDebounceMs: 800,
   campaignReviewPollMs: 2000,
   // A campaign still `preparing` after this long is offered a resume.

@@ -6,6 +6,7 @@ import {
   Mail,
   Kanban,
   Palette,
+  ReceiptText,
   Settings,
   type LucideIcon,
 } from "lucide-react";
@@ -45,6 +46,14 @@ export const MAIN_NAV_ITEMS: NavItemConfig[] = [
     titleKey: "sidebar.items.contacts",
     icon: Contact,
     permission: PERMISSIONS.contactsRead,
+    section: "main",
+  },
+  {
+    id: "orders",
+    href: ROUTES.orders,
+    titleKey: "sidebar.items.orders",
+    icon: ReceiptText,
+    permission: PERMISSIONS.ordersRead,
     section: "main",
   },
   {

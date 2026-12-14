@@ -1,19 +1,25 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
+import { Ban, Plus } from "lucide-react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { parseAsString, useQueryState } from "nuqs";
-
+import { useState } from "react";
 import {
   DataTable,
   DataTableSearchFilterBar,
   useServerTableState,
 } from "@/components/data-table";
 import { Alert } from "@/components/ui/alert";
-import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { PERMISSIONS } from "@/constants/permissions";
 import { KeysetPagination } from "@/features/crm/components/keyset-pagination";
+import { CancelOrderDialog } from "@/features/orders/components/cancel-order-dialog";
+import { OrderDateRangeFilter } from "@/features/orders/components/order-date-range-filter";
+import { RecordOrderDialog } from "@/features/orders/components/record-order-dialog";
 import { useOrders } from "@/features/orders/hooks/use-orders";
 import { ORDER_SORTS, type Order } from "@/features/orders/types";
+import { Can } from "@/features/session/components/can";
 import { useMe } from "@/lib/api/hooks/use-api";
 import { formatCurrency } from "@/lib/formatters";
 import {
@@ -30,22 +36,21 @@ export function OrdersPanel({ contactId }: Props) {
   const t = useTranslations("crm.orders");
   const locale = useLocale();
   const format = useFormatter();
-
   const [from, setFrom] = useQueryState(
     "orderedFrom",
     parseAsString.withDefault(""),
   );
   const [to, setTo] = useQueryState("orderedTo", parseAsString.withDefault(""));
-
   const tableState = useServerTableState({
     defaultSort: "ordered",
     defaultOrder: "desc",
     allowedSorts: ORDER_SORTS,
   });
-
   const { data: me } = useMe();
   const timeZone = displayTimeZone(me);
   const dateRange = toZonedAuditDateRangeUtc(from, to, timeZone);
+  const [recordOpen, setRecordOpen] = useState(false);
+  const [cancelTarget, setCancelTarget] = useState<Order | null>(null);
 
   const orders = useOrders(
     {
@@ -129,6 +134,30 @@ export function OrdersPanel({ contactId }: Props) {
         </span>
       ),
     },
+    {
+      id: "actions",
+      size: 56,
+      header: t("columns.actions"),
+      enableSorting: false,
+      cell: ({ row }) => {
+        const order = row.original;
+        if (order.isCancellation || order.isCancelled) return null;
+        return (
+          <Can permission={PERMISSIONS.ordersWrite}>
+            <Button
+              type="button"
+              variant="secondary"
+              className="h-6 w-6 p-0"
+              aria-label={t("cancel.actionFor", { invoice: order.externalRef })}
+              title={t("cancel.actionFor", { invoice: order.externalRef })}
+              onClick={() => setCancelTarget(order)}
+            >
+              <Ban className="h-3.5 w-3.5" aria-hidden="true" />
+            </Button>
+          </Can>
+        );
+      },
+    },
   ];
 
   const hasActiveFilters = Boolean(
@@ -137,12 +166,22 @@ export function OrdersPanel({ contactId }: Props) {
 
   return (
     <div className="space-y-4">
-      <h3 className="text-sm font-semibold text-foreground">{t("title")}</h3>
-
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="text-sm font-semibold text-foreground">{t("title")}</h3>
+        <Can permission={PERMISSIONS.ordersWrite}>
+          <Button
+            variant="primary"
+            onClick={() => setRecordOpen(true)}
+            className="gap-1.5 px-3 text-xs"
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{t("record.button")}</span>
+          </Button>
+        </Can>
+      </div>
       {dateRange.invalidRange ? (
         <Alert tone="error">{t("invalidDateRange")}</Alert>
       ) : null}
-
       <DataTable
         data={rows}
         columns={columns}
@@ -168,39 +207,15 @@ export function OrdersPanel({ contactId }: Props) {
               })
             }
           >
-            <div className="flex items-center gap-1.5">
-              <Input
-                type="date"
-                aria-label={t("filters.from")}
-                value={from}
-                max={to || undefined}
-                onChange={(e) => {
-                  const nextFrom = e.target.value;
-                  void setFrom(nextFrom);
-                  if (nextFrom && to && nextFrom > to) {
-                    void setTo(nextFrom);
-                  }
-                  tableState.resetPaging();
-                }}
-                className="w-auto text-xs bg-background px-2"
-              />
-              <span className="text-xs text-muted-foreground">—</span>
-              <Input
-                type="date"
-                aria-label={t("filters.to")}
-                value={to}
-                min={from || undefined}
-                onChange={(e) => {
-                  const nextTo = e.target.value;
-                  void setTo(nextTo);
-                  if (nextTo && from && nextTo < from) {
-                    void setFrom(nextTo);
-                  }
-                  tableState.resetPaging();
-                }}
-                className="w-auto text-xs bg-background px-2"
-              />
-            </div>
+            <OrderDateRangeFilter
+              from={from}
+              to={to}
+              onChange={(range) => {
+                void setFrom(range.from);
+                void setTo(range.to);
+                tableState.resetPaging();
+              }}
+            />
           </DataTableSearchFilterBar>
         }
         paginationSlot={
@@ -216,6 +231,18 @@ export function OrdersPanel({ contactId }: Props) {
             itemCount={rows.length}
           />
         }
+      />
+      <RecordOrderDialog
+        open={recordOpen}
+        onOpenChange={setRecordOpen}
+        contactId={contactId}
+      />
+      <CancelOrderDialog
+        order={cancelTarget}
+        open={cancelTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setCancelTarget(null);
+        }}
       />
     </div>
   );

@@ -15,6 +15,7 @@ export const PERMISSIONS = {
   activitiesRead: "activities.read",
   activitiesWrite: "activities.write",
   ordersRead: "orders.read",
+  ordersWrite: "orders.write",
   pipelinesManage: "pipelines.manage",
   customFieldsManage: "customfields.manage",
   tagsManage: "tags.manage",

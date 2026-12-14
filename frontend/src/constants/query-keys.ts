@@ -133,6 +133,8 @@ export const queryKeys = {
   ordersAll: () => [...queryKeys.all, "orders"] as const,
   ordersList: (filters?: Record<string, unknown>) =>
     [...queryKeys.all, "orders", "list", filters] as const,
+  ordersSummary: (filters?: Record<string, unknown>) =>
+    [...queryKeys.all, "orders", "summary", filters] as const,
   order: (id: string) => [...queryKeys.all, "orders", "detail", id] as const,
   activitiesAll: () => [...queryKeys.all, "activities"] as const,
   activitiesList: (subject: Record<string, unknown>) =>

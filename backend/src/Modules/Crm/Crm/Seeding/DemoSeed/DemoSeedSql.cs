@@ -237,20 +237,20 @@ public static class DemoSeedSql
             WHERE c.organization_id = @org AND c.source = @source
             UNION ALL
             SELECT '{ActivityTypes.OrderRecorded}', o.contact_id, NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid,
-                   jsonb_build_object('{DemoActivityPayloadKeys.InvoiceNo}', o.external_ref,
-                                      '{DemoActivityPayloadKeys.TotalAmount}', o.total_amount,
-                                      '{DemoActivityPayloadKeys.Currency}', o.currency,
-                                      '{DemoActivityPayloadKeys.IsCancellation}', o.is_cancellation),
+                   jsonb_build_object('{ActivityPayloadKeys.InvoiceNo}', o.external_ref,
+                                      '{ActivityPayloadKeys.TotalAmount}', o.total_amount,
+                                      '{ActivityPayloadKeys.Currency}', o.currency,
+                                      '{ActivityPayloadKeys.IsCancellation}', o.is_cancellation),
                    o.ordered_at, md5('demo-activity:order_recorded:' || o.external_ref)::uuid
             FROM {Orders} o
             WHERE o.organization_id = @org AND o.source = @order_source
             UNION ALL
             SELECT '{ActivityTypes.DealStageChanged}', d.contact_id, d.id, d.company_id, NULL::uuid, NULL::uuid, d.owner_user_id,
-                   jsonb_build_object('{DemoActivityPayloadKeys.FromStageId}', h.from_stage_id,
-                                      '{DemoActivityPayloadKeys.FromStageName}', fs.name,
-                                      '{DemoActivityPayloadKeys.ToStageId}', h.to_stage_id,
-                                      '{DemoActivityPayloadKeys.ToStageName}', ts.name,
-                                      '{DemoActivityPayloadKeys.Status}', ts.kind),
+                   jsonb_build_object('{ActivityPayloadKeys.FromStageId}', h.from_stage_id,
+                                      '{ActivityPayloadKeys.FromStageName}', fs.name,
+                                      '{ActivityPayloadKeys.ToStageId}', h.to_stage_id,
+                                      '{ActivityPayloadKeys.ToStageName}', ts.name,
+                                      '{ActivityPayloadKeys.Status}', ts.kind),
                    h.changed_at, md5('demo-activity:deal_stage_changed:' || h.id::text)::uuid
             FROM {DealStageHistory} h
             JOIN {Deals} d ON d.id = h.deal_id
@@ -259,7 +259,7 @@ public static class DemoSeedSql
             WHERE d.organization_id = @org AND d.source = @source AND h.from_stage_id IS NOT NULL
             UNION ALL
             SELECT '{ActivityTypes.DealClosed}', d.contact_id, d.id, d.company_id, NULL::uuid, NULL::uuid, d.owner_user_id,
-                   jsonb_build_object('{DemoActivityPayloadKeys.StageName}', st.name, '{DemoActivityPayloadKeys.Status}', st.kind),
+                   jsonb_build_object('{ActivityPayloadKeys.StageName}', st.name, '{ActivityPayloadKeys.Status}', st.kind),
                    d.closed_at, md5('demo-activity:deal_closed:' || d.id::text)::uuid
             FROM {Deals} d
             JOIN {PipelineStages} st ON st.id = d.stage_id

@@ -8,5 +8,8 @@
   "currency": "Use a {length}-letter currency code.",
   "customFieldKey": "Use only lowercase letters, numbers, and underscores, starting with a letter.",
   "invalidNumber": "Enter a valid non-negative number.",
-  "hexColor": "Enter a color as #rrggbb, for example #2453be."
+  "hexColor": "Enter a color as #rrggbb, for example #2453be.",
+  "orderedInFuture": "The order date cannot be in the future.",
+  "orderAmount": "Enter an amount above zero with at most two decimal places.",
+  "wholeNumberRange": "Enter a whole number from {min} to {max}."
 }

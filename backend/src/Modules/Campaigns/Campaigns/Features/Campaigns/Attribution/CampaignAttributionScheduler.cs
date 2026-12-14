@@ -1,6 +1,7 @@
 using Hangfire;
 using Hangfire.States;
 using Microsoft.Extensions.Options;
+using Parley.Campaigns.Features.Campaigns.Attribution.Refresh;
 using Parley.Campaigns.Options;
 
 namespace Parley.Campaigns.Features.Campaigns.Attribution;
@@ -14,6 +15,14 @@ public sealed class CampaignAttributionScheduler(IBackgroundJobClient jobs, IOpt
     public void Schedule(Guid organizationId, Guid campaignId)
     {
         var job = Hangfire.Common.Job.FromExpression<CampaignAttributionJob>(
+            job => job.ExecuteAsync(organizationId, campaignId, CancellationToken.None));
+        jobs.Create(job, new EnqueuedState(options.Value.QueueName));
+    }
+
+    /// <summary>Queues the refresh of a pending request. The refresh job stamps the request processed after its run.</summary>
+    public void ScheduleRefresh(Guid organizationId, Guid campaignId)
+    {
+        var job = Hangfire.Common.Job.FromExpression<CampaignAttributionRefreshJob>(
             job => job.ExecuteAsync(organizationId, campaignId, CancellationToken.None));
         jobs.Create(job, new EnqueuedState(options.Value.QueueName));
     }

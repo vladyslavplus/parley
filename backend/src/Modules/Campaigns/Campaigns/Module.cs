@@ -7,6 +7,7 @@ using Npgsql;
 using Parley.Campaigns.Contracts.DemoSeed;
 using Parley.Campaigns.Contracts.Results;
 using Parley.Campaigns.Features.Campaigns.Attribution;
+using Parley.Campaigns.Features.Campaigns.Attribution.Refresh;
 using Parley.Campaigns.Features.Campaigns.DemoSeed;
 using Parley.Campaigns.Features.Campaigns.Dispatch.Claims;
 using Parley.Campaigns.Features.Campaigns.Dispatch.Job;
@@ -24,6 +25,7 @@ using Parley.Campaigns.Sending.Messages;
 using Parley.Campaigns.Sending.Unsubscribe;
 using Parley.Campaigns.Shared;
 using Parley.Campaigns.Templates;
+using Parley.Crm.Contracts.Events;
 using Parley.Crm.Contracts.Metrics;
 using Parley.SharedKernel.Configuration;
 using Parley.SharedKernel.Idempotency.Persistence;
@@ -57,6 +59,7 @@ public static class Module
 
         services.AddHostedService<CampaignsMigrationsHostedService>();
         services.AddOutbox<CampaignsDbContext>(configuration);
+        services.AddIntegrationEventConsumer<OrderRecorded, CampaignsDbContext, OrderRecordedAttributionConsumer>();
         services.AddIdempotencyStore<CampaignsDbContext>();
 
         services.AddValidatorsFromAssemblyContaining<CreateSegmentCommandValidator>();
@@ -74,6 +77,8 @@ public static class Module
         services.AddScoped<CampaignAttributionJob>();
         services.AddScoped<CampaignAttributionSweepJob>();
         services.AddScoped<CampaignAttributionScheduler>();
+        services.AddScoped<CampaignAttributionRefreshSweepJob>();
+        services.AddScoped<CampaignAttributionRefreshJob>();
         services.AddScoped<ICampaignResultsReader, CampaignResultsReader>();
 
         // Demo seed only: the historic campaigns, and the sender that the send runner uses for their sends instead of SMTP.
@@ -207,6 +212,9 @@ public static class Module
             .Validate(
                 options => !string.IsNullOrWhiteSpace(options.QueueName),
                 "Campaigns:Attribution needs a queue name.")
+            .Validate(
+                options => options.RefreshDebounce >= TimeSpan.Zero && options.RefreshDebounce <= CampaignsAttributionOptions.MaximumRefreshDebounce,
+                "Campaigns:Attribution refresh debounce must be between zero and one hour.")
             .ValidateOnStart();
         services.AddOptions<CampaignsMailOptions>()
             .Bind(configuration.GetSection(CampaignsMailOptions.SectionName))

@@ -25,7 +25,7 @@ import { OwnerPicker } from "@/features/crm/components/owner-picker";
 import { RecordTabs } from "@/features/crm/components/record-tabs";
 import { useCustomFields } from "@/features/crm/hooks/use-custom-fields";
 import { useSoftDeleteWithUndo } from "@/features/crm/hooks/use-soft-delete-with-undo";
-import { ContactPicker } from "@/features/deals/components/contact-picker";
+import { ContactPicker } from "@/features/crm/components/contact-picker";
 import { DealWonLostDialog } from "@/features/deals/components/deal-won-lost-dialog";
 import { useDealMutations } from "@/features/deals/hooks/use-deal-mutations";
 import { useDeal } from "@/features/deals/hooks/use-deals";

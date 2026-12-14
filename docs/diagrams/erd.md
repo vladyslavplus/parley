@@ -227,6 +227,7 @@ erDiagram
         int line_count
         boolean is_cancellation
         string source
+        uuid cancelled_order_id FK
     }
     TAGS {
         uuid id PK
@@ -266,6 +267,7 @@ erDiagram
     PIPELINE_STAGES ||--o{ DEALS : "holds"
     DEALS ||--o{ DEAL_STAGE_HISTORY : "moves through"
     CONTACTS ||--o{ ORDERS : "places"
+    ORDERS |o--o| ORDERS : "is cancelled by"
     CONTACTS ||--o{ CONTACT_TAGS : "is tagged"
     TAGS ||--o{ CONTACT_TAGS : "tags"
     CONTACTS ||--o{ DEALS : "is about"
@@ -566,4 +568,4 @@ Reading guide: an in-app notification is written by a consumer inside its inbox 
 
 ## Plumbing tables
 
-Every module schema also contains `outbox_messages`, `inbox_messages` and (except Notifications and Identity) `idempotency_keys`. They are infrastructure, not business entities: the outbox is the transactional event queue, the inbox is the per-consumer deduplication record, and idempotency keys guard retried mutating requests. Their columns and lifecycle are drawn in the outbox sequence diagram, not here.
+Every module schema also contains `outbox_messages`, `inbox_messages` and (except Notifications and Identity) `idempotency_keys`. They are infrastructure, not business entities: the outbox is the transactional event queue, the inbox is the per-consumer deduplication record, and idempotency keys guard retried mutating requests. Their columns and lifecycle are drawn in the outbox sequence diagram, not here. Two request tables are plumbing as well: `insights.data_refresh_requests` and `campaigns.attribution_refresh_requests` hold one pending-work row per organization or campaign, written by the `OrderRecorded` consumer and read by the five-minute sweep.

@@ -1,5 +1,6 @@
 using System.Net;
 using AwesomeAssertions;
+using Hangfire;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
@@ -8,6 +9,7 @@ using Parley.Campaigns.Contracts.Errors;
 using Parley.Campaigns.Domain.Campaigns;
 using Parley.Campaigns.Domain.Recipients;
 using Parley.Campaigns.Domain.Sends;
+using Parley.Campaigns.Features.Campaigns.Attribution;
 using Parley.Campaigns.Options;
 using Parley.Campaigns.Sending.Mail;
 using Parley.Crm.Domain.Activities;
@@ -93,6 +95,7 @@ public sealed class CampaignSendTests(PostgresFixture postgres, MailpitFixture m
     private IdentityApiFactory _factory = null!;
 
     private string _connectionString = null!;
+    private RecordingBackgroundJobClient _jobs = null!;
 
     public async ValueTask InitializeAsync()
     {
@@ -109,6 +112,12 @@ public sealed class CampaignSendTests(PostgresFixture postgres, MailpitFixture m
                 services.AddSingleton<ICampaignMailSender>(sender);
                 services.RemoveAll<IScoreReader>();
                 services.AddSingleton<IScoreReader, StubScoreReader>();
+                services.RemoveAll<IBackgroundJobClient>();
+                services.AddSingleton<IBackgroundJobClient>(provider =>
+                {
+                    _jobs = new RecordingBackgroundJobClient(new BackgroundJobClient(provider.GetRequiredService<JobStorage>()));
+                    return _jobs;
+                });
             });
     }
 
@@ -178,6 +187,8 @@ public sealed class CampaignSendTests(PostgresFixture postgres, MailpitFixture m
         progress.GetProperty(ProgressUnknown).GetInt32().Should().Be(0);
         (await CampaignSendHarness.ReadCampaignStatusAsync(_connectionString, campaignId, token)).Should().Be(CampaignStatuses.Completed);
 
+        // Completion queues the interim attribution run at once; the final run is queued for the window end.
+        _jobs.Created.Should().Contain(job => job.Type == typeof(CampaignAttributionJob) && job.Args.Contains(campaignId));
         // A repeat run finds nothing to claim and sends nothing.
         await CampaignSendHarness.RunSendJobAsync(_factory, owner.OrganizationId, campaignId, token);
         CampaignMessages(campaignId).Should().HaveCount(targeted.Count - 1);

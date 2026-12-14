@@ -16,7 +16,7 @@ namespace Parley.Campaigns.Features.Campaigns.Dispatch.Outcomes;
 /// Moves a sending campaign to <c>completed</c> once every targeted treatment recipient has a final outcome. A recipient
 /// is outstanding while it has no claim, while its claim is held, or while a retry is still due. The status change is
 /// conditional on <c>sending</c>, so two workers that finish together complete the campaign once. On completion it also
-/// queues the attribution run that computes the final figures when the window closes.
+/// queues an attribution run now (interim figures) and the one that computes the final figures when the window closes.
 /// </summary>
 public sealed class CampaignSendCompletion(
     CampaignsDbContext dbContext,
@@ -78,6 +78,8 @@ public sealed class CampaignSendCompletion(
                 .Select(campaign => campaign.AttributionWindowDays)
                 .FirstAsync(cancellationToken);
             attributionScheduler.ScheduleFinal(tenantContext.OrganizationId, campaignId, now.AddDays(windowDays));
+            // Interim figures: the run now shows the outcomes so far, instead of "not calculated" until the window closes.
+            attributionScheduler.Schedule(tenantContext.OrganizationId, campaignId);
         }
 
         return completed == 1;

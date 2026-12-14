@@ -12,7 +12,7 @@ import { Modal } from "@/components/ui/modal";
 import { LIMITS } from "@/constants/limits";
 import { CompanyPicker } from "@/features/crm/components/company-picker";
 import { OwnerPicker } from "@/features/crm/components/owner-picker";
-import { ContactPicker } from "@/features/deals/components/contact-picker";
+import { ContactPicker } from "@/features/crm/components/contact-picker";
 import { useDealMutations } from "@/features/deals/hooks/use-deal-mutations";
 import {
   createDealQuickSchema,

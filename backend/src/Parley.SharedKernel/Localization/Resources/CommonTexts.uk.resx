@@ -288,6 +288,21 @@
   <data name="crm.order.not_found" xml:space="preserve">
     <value>Замовлення не знайдено.</value>
   </data>
+  <data name="crm.order.contact_not_found" xml:space="preserve">
+    <value>Обраний контакт не знайдено.</value>
+  </data>
+  <data name="crm.order.external_ref_taken" xml:space="preserve">
+    <value>Замовлення з таким номером рахунку вже існує.</value>
+  </data>
+  <data name="crm.order.already_cancelled" xml:space="preserve">
+    <value>Замовлення вже скасовано.</value>
+  </data>
+  <data name="crm.order.not_cancellable" xml:space="preserve">
+    <value>Скасування не можна скасувати.</value>
+  </data>
+  <data name="crm.order.currency_unknown" xml:space="preserve">
+    <value>Валюту організації не задано.</value>
+  </data>
   <data name="crm.demo.deal_suffix.reorder" xml:space="preserve">
     <value>Повторне замовлення</value>
   </data>

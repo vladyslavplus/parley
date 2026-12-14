@@ -4,12 +4,14 @@ using Hangfire.Common;
 using Microsoft.Extensions.Options;
 using Parley.Api.Options;
 using Parley.Campaigns.Features.Campaigns.Attribution;
+using Parley.Campaigns.Features.Campaigns.Attribution.Refresh;
 using Parley.Campaigns.Features.Campaigns.Dispatch.Job;
 using Parley.Campaigns.Features.Campaigns.Prepare;
 using Parley.Campaigns.Options;
 using Parley.Crm.Exports;
 using Parley.Crm.Tasks;
 using Parley.Insights.Features.Daily;
+using Parley.Insights.Features.Refresh;
 using Parley.Insights.Features.Scoring.Models;
 using Parley.Insights.Features.Scoring.Run;
 using Parley.SharedKernel.BackgroundJobs;
@@ -158,6 +160,34 @@ public sealed class HangfireSchemaInitializer(
                 "Recurring insights daily sweep registration was deferred until the database is available.");
         }
 
+        try
+        {
+            recurringJobs.AddOrUpdate(
+                HangfireConstants.InsightsDataRefreshSweepJobName,
+                Job.FromExpression<InsightsDataRefreshSweepJob>(job => job.ExecuteAsync(null, CancellationToken.None)),
+                HangfireConstants.InsightsDataRefreshSweepCron,
+                new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(
+                exception,
+                "Recurring insights data refresh sweep registration was deferred until the database is available.");
+        }
+        try
+        {
+            recurringJobs.AddOrUpdate(
+                HangfireConstants.CampaignAttributionRefreshSweepJobName,
+                Job.FromExpression<CampaignAttributionRefreshSweepJob>(job => job.ExecuteAsync(null, CancellationToken.None)),
+                HangfireConstants.CampaignAttributionRefreshSweepCron,
+                new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(
+                exception,
+                "Recurring campaign attribution refresh sweep registration was deferred until the database is available.");
+        }
         try
         {
             recurringJobs.AddOrUpdate(

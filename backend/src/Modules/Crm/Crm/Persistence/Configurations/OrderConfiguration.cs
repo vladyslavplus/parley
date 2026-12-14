@@ -7,7 +7,7 @@ using Parley.SharedKernel.Persistence.Conventions;
 
 namespace Parley.Crm.Persistence.Configurations;
 
-/// <summary>Mapping of <see cref="Order"/>: contact history reads and replay-safe source keys.</summary>
+/// <summary>Mapping of <see cref="Order"/>: contact history reads, replay-safe source keys and the one cancellation per order.</summary>
 public sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
 {
     public void Configure(EntityTypeBuilder<Order> builder)
@@ -22,6 +22,13 @@ public sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
             .WithMany()
             .HasForeignKey(order => order.ContactId)
             .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(order => order.CancelledOrder)
+            .WithOne(order => order.Cancellation)
+            .HasForeignKey<Order>(order => order.CancelledOrderId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(order => order.CancelledOrderId)
+            .IsUnique()
+            .HasDatabaseName(CrmSchemaNames.OrderCancelledIndex);
         builder.HasTenantIndex(CrmSchemaNames.OrderContactIndex, nameof(Order.ContactId), nameof(Order.OrderedAt));
         builder.HasTenantUniqueIndex(CrmSchemaNames.OrderSourceIndex, nameof(Order.Source), nameof(Order.ExternalRef));
     }

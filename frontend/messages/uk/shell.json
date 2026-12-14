@@ -41,7 +41,8 @@
       "pipeline": "Воронка",
       "audit": "Журнал аудиту",
       "tokens": "Токени дизайну",
-      "campaigns": "Кампанії"
+      "campaigns": "Кампанії",
+      "orders": "Замовлення"
     }
   },
   "userMenu": {

@@ -23,6 +23,7 @@ public static class Permissions
     public const string ActivitiesRead = "activities.read";
     public const string ActivitiesWrite = "activities.write";
     public const string OrdersRead = "orders.read";
+    public const string OrdersWrite = "orders.write";
     public const string PipelinesManage = "pipelines.manage";
     public const string CustomFieldsManage = "customfields.manage";
     public const string TagsManage = "tags.manage";
@@ -47,7 +48,7 @@ public static class Permissions
         DealsRead, DealsWrite, DealsDelete,
         TasksRead, TasksWrite, TasksDelete,
         ActivitiesRead, ActivitiesWrite,
-        OrdersRead,
+        OrdersRead, OrdersWrite,
         PipelinesManage, CustomFieldsManage, TagsManage,
         CampaignsRead, CampaignsManage, CampaignsSend,
         DashboardsView, InsightsView, InsightsMlView, InsightsMlRun, InsightsMlManage,

@@ -15,7 +15,7 @@ import { ERROR_CODES } from "@/constants/error-codes";
 import { LIMITS } from "@/constants/limits";
 import { CompanyPicker } from "@/features/crm/components/company-picker";
 import { OwnerPicker } from "@/features/crm/components/owner-picker";
-import { ContactPicker } from "@/features/deals/components/contact-picker";
+import { ContactPicker } from "@/features/crm/components/contact-picker";
 import { DealPicker } from "@/features/deals/components/deal-picker";
 import { useTaskMutations } from "@/features/tasks/hooks/use-task-mutations";
 import {

@@ -10,4 +10,7 @@ public static class OrderSources
     public const string DemoSimulated = "demo_simulated";
 
     public const string Manual = "manual";
+
+    /// <summary>Every source, in the order the filters list them.</summary>
+    public static IReadOnlyList<string> All { get; } = [DemoSeed, DemoSimulated, Manual];
 }
