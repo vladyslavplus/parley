@@ -18,6 +18,10 @@ export const LIMITS = {
   searchDebounceMs: 200,
   searchMinQueryLength: 2,
   exportPollIntervalMs: 1500,
+  // CSV import bounds and polling; the server enforces the same limits.
+  importMaxCsvBytes: 2 * 1024 * 1024,
+  importMaxRows: 10_000,
+  importPollIntervalMs: 1_500,
   passwordMinLength: 8,
   passwordMaxLength: 256,
   emailMaxLength: 256,

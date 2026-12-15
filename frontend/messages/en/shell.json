@@ -78,7 +78,9 @@
     "createContact": "Create contact",
     "createCompany": "Create company",
     "createDeal": "Create deal",
-    "createTask": "Create task"
+    "createTask": "Create task",
+    "importContacts": "Import contacts CSV",
+    "importOrders": "Import orders CSV"
   },
   "user": {
     "defaultInitial": "U"

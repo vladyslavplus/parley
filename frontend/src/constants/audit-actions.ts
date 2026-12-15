@@ -17,6 +17,8 @@ export const AUDIT_ACTIONS = [
   "crm.company.deleted",
   "crm.company.restored",
   "crm.contacts.exported",
+  "crm.contacts.imported",
+  "crm.orders.imported",
 ] as const;
 
 export type AuditActionCode = (typeof AUDIT_ACTIONS)[number];

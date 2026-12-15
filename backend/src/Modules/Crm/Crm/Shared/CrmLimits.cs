@@ -64,6 +64,26 @@ public static class CrmLimits
 
     public const int ExportFileNameMaximumLength = 64;
 
+    /// <summary>Largest JSON request body of an import preview or start request: a 2 MiB CSV plus JSON escaping.</summary>
+    public const int ImportRequestMaximumBytes = 4 * 1024 * 1024;
+
+    public const int ImportKindMaximumLength = 16;
+
+    public const int ImportStatusMaximumLength = 16;
+
+    public const int ImportDuplicateModeMaximumLength = 16;
+
+    public const int ImportDelimiterMaximumLength = 4;
+
+    public const int ImportCultureMaximumLength = 16;
+
+    public const int ImportFileNameMaximumLength = 64;
+
+    public const int ImportErrorCodeMaximumLength = 128;
+
+    /// <summary>Expired imports removed per cleanup batch.</summary>
+    public const int ImportCleanupBatchSize = 500;
+
     /// <summary>How long an export and its download link stay valid after the request.</summary>
     public static readonly TimeSpan ContactExportLinkLifetime = TimeSpan.FromHours(1);
 

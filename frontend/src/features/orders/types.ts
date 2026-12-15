@@ -10,7 +10,12 @@ export const ORDER_SORTS = ["ordered", "amount"] as const;
 export type OrderSort = (typeof ORDER_SORTS)[number];
 
 // Closed sets of the API: `source` values and the cancellation filter.
-export const ORDER_SOURCES = ["manual", "demo_seed", "demo_simulated"] as const;
+export const ORDER_SOURCES = [
+  "manual",
+  "demo_seed",
+  "demo_simulated",
+  "csv_import",
+] as const;
 export type OrderSource = (typeof ORDER_SOURCES)[number];
 
 export const ORDER_CANCELLATION_FILTERS = [

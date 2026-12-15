@@ -1,17 +1,21 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
-import { Download, Layers } from "lucide-react";
+import { Download, Layers, Upload } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { parseAsString, useQueryState } from "nuqs";
 import { useState } from "react";
 
 import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { useStaticFilter } from "@/components/filters/use-static-filter";
 import { ERROR_CODES } from "@/constants/error-codes";
 import { PERMISSIONS } from "@/constants/permissions";
-import { companyRecordRoute, contactRecordRoute } from "@/constants/routes";
+import {
+  companyRecordRoute,
+  contactRecordRoute,
+  ROUTES,
+} from "@/constants/routes";
 import { ContactExportDialog } from "@/features/crm/components/contact-export-dialog";
 import { ContactPreviewDrawer } from "@/features/crm/components/contact-preview-drawer";
 import { ContactQuickCreateDialog } from "@/features/crm/components/contact-quick-create-dialog";
@@ -339,16 +343,30 @@ export function ContactsListView() {
       createPermission={PERMISSIONS.contactsWrite}
       onCreate={() => setQuickCreateOpen(true)}
       toolbarActions={
-        <Can permission={PERMISSIONS.contactsExport}>
-          <Button
-            variant="secondary"
-            onClick={() => setExportDialogOpen(true)}
-            className="gap-1.5 px-2.5 text-xs"
-          >
-            <Download className="h-3.5 w-3.5 text-muted-foreground" />
-            <span>{tCrm("export.button")}</span>
-          </Button>
-        </Can>
+        <>
+          <Can permission={PERMISSIONS.contactsWrite}>
+            <Link
+              href={ROUTES.contactsImport}
+              className={buttonVariants({
+                variant: "secondary",
+                className: "gap-1.5 px-2.5 text-xs",
+              })}
+            >
+              <Upload className="h-3.5 w-3.5 text-muted-foreground" />
+              <span>{tCrm("import.button")}</span>
+            </Link>
+          </Can>
+          <Can permission={PERMISSIONS.contactsExport}>
+            <Button
+              variant="secondary"
+              onClick={() => setExportDialogOpen(true)}
+              className="gap-1.5 px-2.5 text-xs"
+            >
+              <Download className="h-3.5 w-3.5 text-muted-foreground" />
+              <span>{tCrm("export.button")}</span>
+            </Button>
+          </Can>
+        </>
       }
       notice={
         <>

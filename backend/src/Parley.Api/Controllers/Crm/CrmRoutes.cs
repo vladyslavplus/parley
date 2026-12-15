@@ -23,6 +23,14 @@ public static class CrmRoutes
 
     public const string ContactExportDownload = "contacts/exports/{id:guid}/download";
 
+    public const string ContactImportsPreview = "contacts/imports/preview";
+
+    public const string ContactImports = "contacts/imports";
+
+    public const string ContactImportById = "contacts/imports/{id:guid}";
+
+    public const string ContactImportErrors = "contacts/imports/{id:guid}/errors";
+
     public const string Pipelines = "pipelines";
 
     public const string PipelineById = "pipelines/{id:guid}";
@@ -68,6 +76,14 @@ public static class CrmRoutes
     public const string OrderById = "orders/{id:guid}";
     public const string OrderCancel = "orders/{id:guid}/cancel";
     public const string OrdersSummary = "orders/summary";
+
+    public const string OrderImportsPreview = "orders/imports/preview";
+
+    public const string OrderImports = "orders/imports";
+
+    public const string OrderImportById = "orders/imports/{id:guid}";
+
+    public const string OrderImportErrors = "orders/imports/{id:guid}/errors";
 
     public const string Search = "search";
 

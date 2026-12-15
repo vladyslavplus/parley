@@ -14,7 +14,9 @@ using Parley.Crm.Contracts.Recipients;
 using Parley.Crm.Exports;
 using Parley.Crm.Features.Activities.Consumers;
 using Parley.Crm.Features.Contacts.Create;
+using Parley.Crm.Features.Imports.Shared;
 using Parley.Crm.Features.Pipelines.Consumers;
+using Parley.Crm.Imports;
 using Parley.Crm.Options;
 using Parley.Crm.Persistence;
 using Parley.Crm.Readers;
@@ -48,6 +50,17 @@ public static class Module
 
         services.AddOptions<CrmExportOptions>()
             .Bind(configuration.GetSection(CrmExportOptions.SectionName));
+        services.AddOptions<CrmImportOptions>()
+            .Bind(configuration.GetSection(CrmImportOptions.SectionName))
+            .Validate(options => !string.IsNullOrWhiteSpace(options.Directory), "CrmImports directory must not be blank.")
+            .Validate(options => !string.IsNullOrWhiteSpace(options.QueueName), "CrmImports queue name must not be blank.")
+            .Validate(options => options.MaxCsvBytes > 0, "CrmImports maximum CSV size must be positive.")
+            .Validate(options => options.MaxRows > 0, "CrmImports maximum row count must be positive.")
+            .Validate(options => options.PreviewSampleRows > 0, "CrmImports preview sample row count must be positive.")
+            .Validate(options => options.PreviewMaxErrors > 0, "CrmImports preview error count must be positive.")
+            .Validate(options => options.BatchSize > 0, "CrmImports batch size must be positive.")
+            .Validate(options => options.FileLifetime > TimeSpan.Zero, "CrmImports file lifetime must be positive.")
+            .ValidateOnStart();
         services.AddOptions<CrmTaskOptions>()
             .Bind(configuration.GetSection(CrmTaskOptions.SectionName));
         services.AddOptions<CrmOrderOptions>()
@@ -58,6 +71,13 @@ public static class Module
             .ValidateOnStart();
         services.AddSingleton<ContactExportStorage>();
         services.AddScoped<ContactExportScheduler>();
+        services.AddSingleton<CrmImportStorage>();
+        services.AddScoped<CrmImportScheduler>();
+        services.AddScoped<CrmImportPlanBuilder>();
+        services.AddScoped<CrmImportPreviewService>();
+        services.AddScoped<CrmImportStarter>();
+        services.AddScoped<CrmImportJob>();
+        services.AddScoped<CrmImportCleanupJob>();
         services.AddScoped<OwnerDirectory>();
         services.AddScoped<ICrmCustomerMetricsReader, CrmCustomerMetricsReader>();
         services.AddScoped<ICrmPriorityFactsReader, CrmPriorityFactsReader>();

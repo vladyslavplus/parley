@@ -19,7 +19,8 @@ export interface StepperProps {
   steps: StepItem[];
   currentStepIndex: number;
   onStepChange: (newIndex: number) => void;
-  autosaveStatus?: AutosaveStatus;
+  // `null` hides the autosave badge for flows without a draft to save.
+  autosaveStatus?: AutosaveStatus | null;
   children: ReactNode;
   onComplete?: () => void;
   isSubmitting?: boolean;
@@ -62,20 +63,24 @@ export function Stepper({
           {steps.map((step, idx) => {
             const isCompleted = idx < currentStepIndex;
             const isCurrent = idx === currentStepIndex;
+            const isDisabled =
+              isSubmitting ||
+              idx > Math.max(currentStepIndex, maxStepIndex ?? 0);
 
             return (
               <div key={step.id} className="flex items-center gap-2">
                 <button
                   type="button"
-                  disabled={idx > Math.max(currentStepIndex, maxStepIndex ?? 0)}
+                  disabled={isDisabled}
                   onClick={() => onStepChange(idx)}
                   className={cn(
                     "flex items-center gap-2 rounded-[var(--radius-control)] px-2.5 py-1 text-xs font-medium transition-colors",
                     isCurrent && "bg-muted text-foreground font-semibold",
                     !isCurrent &&
-                      idx <= Math.max(currentStepIndex, maxStepIndex ?? 0) &&
+                      !isDisabled &&
                       "text-muted-foreground hover:text-foreground cursor-pointer",
-                    idx > Math.max(currentStepIndex, maxStepIndex ?? 0) &&
+                    !isCurrent &&
+                      isDisabled &&
                       "text-muted-foreground opacity-50",
                   )}
                   aria-current={isCurrent ? "step" : undefined}
@@ -100,25 +105,26 @@ export function Stepper({
           })}
         </nav>
 
-        {/* Autosave status badge */}
-        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          {autosaveStatus === "saving" ? (
-            <>
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-info" />
-              <span>{t("autosave.saving")}</span>
-            </>
-          ) : autosaveStatus === "error" ? (
-            <>
-              <CloudAlert className="h-3.5 w-3.5 text-destructive" />
-              <span>{t("autosave.error")}</span>
-            </>
-          ) : (
-            <>
-              <CloudCheck className="h-3.5 w-3.5 text-success" />
-              <span>{t("autosave.saved")}</span>
-            </>
-          )}
-        </div>
+        {autosaveStatus !== null ? (
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            {autosaveStatus === "saving" ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-info motion-reduce:animate-none" />
+                <span>{t("autosave.saving")}</span>
+              </>
+            ) : autosaveStatus === "error" ? (
+              <>
+                <CloudAlert className="h-3.5 w-3.5 text-destructive" />
+                <span>{t("autosave.error")}</span>
+              </>
+            ) : (
+              <>
+                <CloudCheck className="h-3.5 w-3.5 text-success" />
+                <span>{t("autosave.saved")}</span>
+              </>
+            )}
+          </div>
+        ) : null}
       </div>
 
       {/* Step Content */}

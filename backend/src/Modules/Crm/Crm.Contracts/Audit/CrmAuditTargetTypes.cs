@@ -11,6 +11,8 @@ public static class CrmAuditTargetTypes
 
     public const string ContactExport = "contact_export";
 
+    public const string CrmImport = "crm_import";
+
     public const string Deal = "deal";
 
     public const string Task = "task";

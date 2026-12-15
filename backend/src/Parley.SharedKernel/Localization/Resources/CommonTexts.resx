@@ -603,4 +603,124 @@
   <data name="notifications.preferences.channel_unknown" xml:space="preserve">
     <value>The notification channel is unknown.</value>
   </data>
+  <data name="crm.import.not_found" xml:space="preserve">
+    <value>Import not found.</value>
+  </data>
+  <data name="crm.import.not_ready" xml:space="preserve">
+    <value>The import is not ready yet. Try again shortly.</value>
+  </data>
+  <data name="crm.import.expired" xml:space="preserve">
+    <value>The import has expired. Start a new import.</value>
+  </data>
+  <data name="crm.import.errors_not_found" xml:space="preserve">
+    <value>The import has no error report.</value>
+  </data>
+  <data name="crm.import.enqueue_failed" xml:space="preserve">
+    <value>The import could not be started. Try again in a moment.</value>
+  </data>
+  <data name="crm.import.file_failed" xml:space="preserve">
+    <value>The import file could not be stored. Try again in a moment.</value>
+  </data>
+  <data name="crm.import.source_missing" xml:space="preserve">
+    <value>The import source file is missing. Start a new import.</value>
+  </data>
+  <data name="crm.import.processing_failed" xml:space="preserve">
+    <value>The import could not be processed. Try again later.</value>
+  </data>
+  <data name="crm.import.empty" xml:space="preserve">
+    <value>The CSV file is empty.</value>
+  </data>
+  <data name="crm.import.header_missing" xml:space="preserve">
+    <value>The CSV file has no header row.</value>
+  </data>
+  <data name="crm.import.header_empty" xml:space="preserve">
+    <value>Every CSV column needs a header name.</value>
+  </data>
+  <data name="crm.import.header_duplicate" xml:space="preserve">
+    <value>CSV column names must be unique.</value>
+  </data>
+  <data name="crm.import.unclosed_quote" xml:space="preserve">
+    <value>A quoted CSV value is not closed.</value>
+  </data>
+  <data name="crm.import.malformed" xml:space="preserve">
+    <value>The CSV file is malformed.</value>
+  </data>
+  <data name="crm.import.too_large" xml:space="preserve">
+    <value>The CSV file is too large.</value>
+  </data>
+  <data name="crm.import.too_many_rows" xml:space="preserve">
+    <value>The CSV file has too many rows.</value>
+  </data>
+  <data name="crm.import.delimiter_invalid" xml:space="preserve">
+    <value>The CSV delimiter is not supported. Use comma, semicolon or tab.</value>
+  </data>
+  <data name="crm.import.duplicate_mode_invalid" xml:space="preserve">
+    <value>This duplicate handling mode is not valid for this import.</value>
+  </data>
+  <data name="crm.import.mapping_invalid" xml:space="preserve">
+    <value>The column mapping is not valid.</value>
+  </data>
+  <data name="crm.import.duplicate_in_file" xml:space="preserve">
+    <value>This value appears more than once in the file.</value>
+  </data>
+  <data name="crm.import.contact_out_of_scope" xml:space="preserve">
+    <value>A matching contact exists outside your access scope.</value>
+  </data>
+  <data name="crm.import.contact_deleted" xml:space="preserve">
+    <value>A deleted contact already uses this external reference.</value>
+  </data>
+  <data name="crm.import.contact_ambiguous" xml:space="preserve">
+    <value>More than one contact matches this reference.</value>
+  </data>
+  <data name="crm.import.contact_not_found" xml:space="preserve">
+    <value>No contact with this reference was found in your access scope.</value>
+  </data>
+  <data name="crm.import.contact_required" xml:space="preserve">
+    <value>Provide a contact external reference or email.</value>
+  </data>
+  <data name="crm.import.field_required" xml:space="preserve">
+    <value>This field is required.</value>
+  </data>
+  <data name="crm.import.field_too_long" xml:space="preserve">
+    <value>The value is too long.</value>
+  </data>
+  <data name="crm.import.email_invalid" xml:space="preserve">
+    <value>The email address is not valid.</value>
+  </data>
+  <data name="crm.import.country_invalid" xml:space="preserve">
+    <value>The country must be a two-letter code.</value>
+  </data>
+  <data name="crm.import.date_invalid" xml:space="preserve">
+    <value>The date is not valid. Use ISO 8601.</value>
+  </data>
+  <data name="crm.import.date_in_future" xml:space="preserve">
+    <value>The date is too far in the future.</value>
+  </data>
+  <data name="crm.import.amount_invalid" xml:space="preserve">
+    <value>The amount is not valid.</value>
+  </data>
+  <data name="crm.import.amount_scale" xml:space="preserve">
+    <value>The amount can have at most two decimal places.</value>
+  </data>
+  <data name="crm.import.cancellation_sign" xml:space="preserve">
+    <value>A cancellation must have a negative amount and a normal order a positive amount.</value>
+  </data>
+  <data name="crm.import.line_count_invalid" xml:space="preserve">
+    <value>The line count is not valid.</value>
+  </data>
+  <data name="crm.import.boolean_invalid" xml:space="preserve">
+    <value>The value must be true or false.</value>
+  </data>
+  <data name="crm.import.summary.create" xml:space="preserve">
+    <value>Will be created.</value>
+  </data>
+  <data name="crm.import.summary.update" xml:space="preserve">
+    <value>Will be updated.</value>
+  </data>
+  <data name="crm.import.summary.skip" xml:space="preserve">
+    <value>Duplicate, will be skipped.</value>
+  </data>
+  <data name="crm.import.summary.error" xml:space="preserve">
+    <value>Has errors, will be skipped.</value>
+  </data>
 </root>

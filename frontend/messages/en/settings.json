@@ -191,7 +191,9 @@
       "crm_contact_restored": "Contact restored",
       "crm_company_deleted": "Company deleted",
       "crm_company_restored": "Company restored",
-      "crm_contacts_exported": "Contacts exported"
+      "crm_contacts_exported": "Contacts exported",
+      "crm_contacts_imported": "Contacts imported",
+      "crm_orders_imported": "Orders imported"
     },
     "invalidDateRange": "The start date must not be after the end date.",
     "empty": "No events yet.",

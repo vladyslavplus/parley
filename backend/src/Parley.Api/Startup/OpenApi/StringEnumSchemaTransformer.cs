@@ -3,8 +3,10 @@ using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 using Parley.Crm.Contracts.Search;
 using Parley.Crm.Domain.Exports;
+using Parley.Crm.Domain.Imports;
 using Parley.Crm.Features.Contacts.Exports.Shared;
 using Parley.Crm.Features.CustomFields.Shared;
+using Parley.Crm.Features.Imports.Shared;
 using Parley.Crm.Shared.CustomFields;
 
 namespace Parley.Api.Startup.OpenApi;
@@ -22,6 +24,20 @@ public sealed class StringEnumSchemaTransformer : IOpenApiSchemaTransformer
             [typeof(ContactExportView)] = new Dictionary<string, IReadOnlyList<string>>
             {
                 [JsonNames.Status] = ContactExportStatuses.All,
+            },
+            [typeof(CrmImportView)] = new Dictionary<string, IReadOnlyList<string>>
+            {
+                [JsonNames.Status] = CrmImportStatuses.All,
+                [JsonNames.Kind] = CrmImportKinds.All,
+                [JsonNames.DuplicateMode] = CrmImportDuplicateModes.All,
+            },
+            [typeof(CrmImportPreviewView)] = new Dictionary<string, IReadOnlyList<string>>
+            {
+                [JsonNames.Kind] = CrmImportKinds.All,
+            },
+            [typeof(CrmImportPreviewSampleRowView)] = new Dictionary<string, IReadOnlyList<string>>
+            {
+                [JsonNames.Action] = CrmImportRowActions.All,
             },
             [typeof(SearchResultItem)] = new Dictionary<string, IReadOnlyList<string>>
             {
@@ -65,5 +81,9 @@ public sealed class StringEnumSchemaTransformer : IOpenApiSchemaTransformer
         public const string EntityType = "entityType";
 
         public const string FieldType = "fieldType";
+
+        public const string DuplicateMode = "duplicateMode";
+
+        public const string Action = "action";
     }
 }

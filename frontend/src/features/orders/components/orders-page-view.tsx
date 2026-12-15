@@ -1,7 +1,7 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
-import { Ban, Plus, Tag } from "lucide-react";
+import { Ban, Plus, Tag, Upload } from "lucide-react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import {
@@ -11,7 +11,7 @@ import {
 } from "@/components/data-table";
 import { useStaticFilter } from "@/components/filters/use-static-filter";
 import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { PERMISSIONS } from "@/constants/permissions";
 import { ROUTES, contactRecordRoute } from "@/constants/routes";
 import { KeysetPagination } from "@/features/crm/components/keyset-pagination";
@@ -46,6 +46,7 @@ const SOURCE_LABEL_KEYS = {
   manual: "sources.manual",
   demo_seed: "sources.demoSeed",
   demo_simulated: "sources.demoSimulated",
+  csv_import: "sources.csvImport",
 } as const satisfies Record<OrderSource, string>;
 
 const CANCELLATION_LABEL_KEYS = {
@@ -68,6 +69,7 @@ export function OrdersPageView() {
 
 function OrdersPageContent() {
   const t = useTranslations("crm.orders");
+  const tImport = useTranslations("crm.import");
   const locale = useLocale();
   const format = useFormatter();
   const { data: me } = useMe();
@@ -308,14 +310,26 @@ function OrdersPageContent() {
           <p className="text-xs text-muted-foreground">{t("subtitle")}</p>
         </div>
         <Can permission={PERMISSIONS.ordersWrite}>
-          <Button
-            variant="primary"
-            onClick={() => setRecordOpen(true)}
-            className="gap-1.5 self-start px-3 text-xs sm:self-auto"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>{t("record.button")}</span>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+            <Link
+              href={ROUTES.ordersImport}
+              className={buttonVariants({
+                variant: "secondary",
+                className: "gap-1.5 px-3 text-xs",
+              })}
+            >
+              <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{tImport("button")}</span>
+            </Link>
+            <Button
+              variant="primary"
+              onClick={() => setRecordOpen(true)}
+              className="gap-1.5 px-3 text-xs"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              <span>{t("record.button")}</span>
+            </Button>
+          </div>
         </Can>
       </div>
 
