@@ -16,6 +16,14 @@ public sealed class FakeScoringService : HttpMessageHandler
 
     public const string ModelVersion = "crm_uplift-test-v1";
 
+    public const string ClvModelName = "clv_bgnbd_gg";
+
+    public const string ClvModelVersion = "clv_bgnbd_gg-test-v1";
+
+    public const decimal DefaultClv = 100m;
+
+    public const decimal DefaultPAlive = 0.8m;
+
     /// <summary>A version the registry knows but that has no evaluation report; the service answers it with a not-found.</summary>
     public const string VersionWithoutEvaluation = "crm_uplift-test-v0";
 
@@ -55,6 +63,12 @@ public sealed class FakeScoringService : HttpMessageHandler
 
     /// <summary>Subject ids (contact ids) the service marks do-not-disturb.</summary>
     public HashSet<string> DoNotDisturbSubjects { get; } = [];
+
+    /// <summary>When true, the registry also serves a CLV model and the CLV score route answers.</summary>
+    public bool IncludeClvModel { get; set; }
+
+    /// <summary>Per-subject CLV responses; a subject without an entry gets the default value and probability alive.</summary>
+    public Dictionary<string, (decimal Clv, decimal PAlive)> ClvScores { get; } = [];
 
     /// <summary>When true, every item of every score request is rejected.</summary>
     public bool RejectAll { get; set; }
@@ -105,9 +119,58 @@ public sealed class FakeScoringService : HttpMessageHandler
                 ? Error(refusal, "ml.models.unavailable")
                 : Json(HttpStatusCode.OK, HideModels ? EmptyModels() : Models()),
             ("POST", "score/uplift") => await ScoreUpliftAsync(request, cancellationToken),
-            ("POST", "score/clv") => Error(HttpStatusCode.NotFound, "ml.score.unknown_model_version"),
+            ("POST", "score/clv") => IncludeClvModel
+                ? await ScoreClvAsync(request, cancellationToken)
+                : Error(HttpStatusCode.NotFound, "ml.score.unknown_model_version"),
             _ => Error(HttpStatusCode.NotFound, "ml.request.not_found"),
         };
+    }
+
+    private async Task<HttpResponseMessage> ScoreClvAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        if (RefuseWith is { } refusal)
+        {
+            return Error(refusal, refusal == HttpStatusCode.NotFound ? "ml.score.unknown_model_version" : "ml.score.feature_schema_mismatch");
+        }
+
+        using var document = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken));
+        var root = document.RootElement;
+        var requestedVersion = root.TryGetProperty("model_version", out var version) && version.ValueKind == JsonValueKind.String
+            ? version.GetString()
+            : null;
+        var horizonDays = root.TryGetProperty("horizon_days", out var horizon) && horizon.TryGetInt32(out var days) ? days : 365;
+        var scores = new List<Dictionary<string, object?>>();
+        var rejected = new List<Dictionary<string, object?>>();
+        foreach (var item in root.GetProperty("items").EnumerateArray())
+        {
+            var subject = item.GetProperty("subject_id").GetString()!;
+            if (RejectAll || RejectedSubjects.Contains(subject))
+            {
+                rejected.Add(new Dictionary<string, object?> { ["subject_id"] = subject, ["code"] = RejectionCode, ["detail"] = "rejected by the fake" });
+                continue;
+            }
+
+            var values = ClvScores.TryGetValue(subject, out var configured) ? configured : (DefaultClv, DefaultPAlive);
+            scores.Add(new Dictionary<string, object?>
+            {
+                ["subject_id"] = subject,
+                ["clv"] = values.Item1,
+                ["p_alive"] = values.Item2,
+                ["expected_purchases"] = 2m,
+                ["expected_avg_value"] = values.Item1 / 2m,
+                ["horizon_days"] = horizonDays,
+            });
+        }
+
+        return Json(HttpStatusCode.OK, new Dictionary<string, object?>
+        {
+            ["model_name"] = ClvModelName,
+            ["model_version"] = requestedVersion ?? ClvModelVersion,
+            ["feature_schema_version"] = FeatureSchemaVersion,
+            ["provenance"] = ProvenanceTrained,
+            ["scores"] = scores,
+            ["rejected"] = rejected,
+        });
     }
 
     private async Task<HttpResponseMessage> ScoreUpliftAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -224,11 +287,11 @@ public sealed class FakeScoringService : HttpMessageHandler
 
     private static Dictionary<string, object?> EmptyModels() => new() { ["models"] = Array.Empty<object>() };
 
-    private Dictionary<string, object?> Models() => new()
+    private Dictionary<string, object?> Models()
     {
-        ["models"] = new[]
+        var models = new List<Dictionary<string, object?>>
         {
-            new Dictionary<string, object?>
+            new()
             {
                 ["model_name"] = ModelName,
                 ["version"] = ModelVersion,
@@ -250,8 +313,28 @@ public sealed class FakeScoringService : HttpMessageHandler
                 ["status"] = "available",
                 ["error_code"] = null,
             },
-        },
-    };
+        };
+        if (IncludeClvModel)
+        {
+            models.Add(new Dictionary<string, object?>
+            {
+                ["model_name"] = ClvModelName,
+                ["version"] = ClvModelVersion,
+                ["kind"] = "clv",
+                ["feature_schema_version"] = FeatureSchemaVersion,
+                ["provenance"] = ProvenanceTrained,
+                ["trained_at"] = "2026-11-02T00:00:00Z",
+                ["metrics"] = new Dictionary<string, object?>(),
+                ["segment_rules"] = null,
+                ["learner"] = null,
+                ["is_default"] = true,
+                ["status"] = "available",
+                ["error_code"] = null,
+            });
+        }
+
+        return new Dictionary<string, object?> { ["models"] = models };
+    }
 
     private static HttpResponseMessage Error(HttpStatusCode status, string code) =>
         Json(status, new Dictionary<string, object?> { ["code"] = code, ["detail"] = "fake refusal", ["trace_id"] = Guid.NewGuid().ToString("D") });

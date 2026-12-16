@@ -49,6 +49,26 @@ export function formatExpectedValue(
   return formatNumber(value, locale, { maximumFractionDigits: 0 });
 }
 
+/** Money with an explicit sign for gains and losses, two decimals. */
+export function formatSignedCurrency(
+  value: number,
+  currency: string | null,
+  locale: string,
+): string {
+  const options = {
+    signDisplay: "exceptZero",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  } as const;
+  if (currency) {
+    return formatCurrency(value, currency, locale, {
+      ...options,
+      currencyDisplay: "narrowSymbol",
+    });
+  }
+  return formatNumber(value, locale, options);
+}
+
 /** A threshold on the points scale: a minus sign for a negative one, no plus sign. */
 export function formatThresholdPoints(value: number, locale: string): string {
   return new Intl.NumberFormat(locale, {

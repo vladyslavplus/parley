@@ -14,6 +14,13 @@ public static class PriorityRules
     /// <summary>Top tier of a quintile, the tier that earns the value and recency reasons.</summary>
     public const int TopTier = RfmTierCalculator.Buckets;
 
+    /// <summary>The largest configured segment weight, the scale of the ML priority value.</summary>
+    public static decimal LargestWeight(IReadOnlyDictionary<string, decimal> weights)
+    {
+        ArgumentNullException.ThrowIfNull(weights);
+        return weights.Values.DefaultIfEmpty(0m).Max();
+    }
+
     /// <summary>Score of a contact in the RFM mode. Its value is the segment weight plus the bonuses.</summary>
     public static PriorityScore Score(
         string segment,
@@ -30,10 +37,12 @@ public static class PriorityRules
     }
 
     /// <summary>
-    /// Score of a contact in the ML mode, on the scale of the segment weights: the largest segment weight times the weighted
-    /// uplift and the normalized segment weight, plus the CRM bonuses. A contact without an uplift score passes a zero
-    /// uplift and gets the same scale. A contact the uplift model marks do-not-disturb stays on the list with a caution
-    /// reason and a value of zero, so every contact with a positive value ranks above it; it is never dropped.
+    /// Score of a contact in the ML mode: the largest segment weight times the weighted normalized uplift/expected-value
+    /// rank and the normalized RFM rank, plus the CRM bonuses. Both ranks are mid-rank percentiles on [0, 1], so the
+    /// uplift and RFM terms share one scale and neither overwhelms the other. A contact without an uplift score passes
+    /// zero for <paramref name="mlNorm"/> and gets the RFM-only part of the formula on the same scale. A contact the
+    /// uplift model marks do-not-disturb stays on the list with a caution reason and a value of zero, so every contact
+    /// with a positive value ranks above it; it is never dropped.
     /// </summary>
     public static PriorityScore ScoreMl(
         string rfmSegment,
@@ -41,17 +50,19 @@ public static class PriorityRules
         PriorityFacts facts,
         decimal uplift,
         string upliftSegment,
+        decimal rfmNorm,
+        decimal mlNorm,
+        decimal? expectedValue,
+        decimal? clvValue,
         PriorityMlOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
         var caution = upliftSegment == PriorityUpliftSegments.DoNotDisturb;
-        var segmentWeight = options.Weights.TryGetValue(rfmSegment, out var weight) ? weight : 0m;
-        var largest = options.Weights.Values.DefaultIfEmpty(0m).Max();
-        var normalized = largest > 0m ? segmentWeight / largest : 0m;
-        var value = largest * (options.UpliftWeight * uplift + options.RfmWeight * normalized)
+        var largest = LargestWeight(options.Weights);
+        var value = largest * ((options.UpliftWeight * mlNorm) + (options.RfmWeight * rfmNorm))
             + CrmBonuses(facts, options.TaskDueBonus, options.StaleDealBonus);
 
-        var extra = new List<string>(2);
+        var extra = new List<string>(3);
         if (caution)
         {
             extra.Add(PriorityReasons.DoNotDisturb);
@@ -63,6 +74,11 @@ public static class PriorityRules
         if (!caution && uplift >= options.UpliftHighThreshold)
         {
             extra.Add(PriorityReasons.UpliftHigh);
+        }
+
+        if (!caution && expectedValue is > 0m && clvValue is > 0m)
+        {
+            extra.Add(PriorityReasons.HighExpectedValue);
         }
 
         // A caution carries a hold action: contacting the contact now is exactly what the model advises against.

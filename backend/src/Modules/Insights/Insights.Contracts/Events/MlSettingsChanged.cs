@@ -12,5 +12,8 @@ public sealed record MlSettingsChanged : IntegrationEvent
     /// <summary>The stored uplift model choice after the change; null means the newest synced uplift model.</summary>
     public string? ActiveUpliftVersion { get; init; }
 
+    /// <summary>The stored CLV model choice after the change; null means the newest synced CLV model.</summary>
+    public string? ActiveClvVersion { get; init; }
+
     public Guid ChangedByUserId { get; init; }
 }

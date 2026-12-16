@@ -18,7 +18,16 @@
     "leadMl": "Who this contact is: what the model expects, and how they buy.",
     "leadRfm": "How this contact buys, compared with your other buyers.",
     "groupModel": "Model expects",
+    "groupClv": "Value",
     "groupRfm": "Buying pattern",
+    "leadClv": "How valuable this customer is to the business and whether they still look active.",
+    "clv": {
+      "highValueActive": "High predicted lifetime value and likely still active.",
+      "highValueAtRisk": "High predicted lifetime value, but the model expects them to be less active.",
+      "lowValueActive": "Lower predicted lifetime value, but likely still active.",
+      "lowValueAtRisk": "Lower predicted lifetime value and less likely to stay active."
+    },
+    "clvNote": "CLV segments compare predicted lifetime value with your other customers and how likely the contact is to stay active.",
     "model": {
       "persuadable": "Contacting raises the chance of a response by {points} pp or more.",
       "persuadableNoRules": "Contacting clearly raises the chance of a response.",
@@ -51,6 +60,13 @@
     "recentOrder": "In the top 20 % of buyers by latest order.",
     "doNotDisturb": "The model advises against contacting now.",
     "note": "No reason shown means the contact is ranked by segment and score only."
+  },
+  "expectedValueHint": {
+    "lead": "What the contact is expected to return when you reach out.",
+    "formula": "Expected value = predicted uplift × customer value − contact cost.",
+    "sources": "Customer value comes from the contact's CLV, then the default conversion value, then the historical average order value.",
+    "sign": "A positive amount means contacting is expected to pay off; a negative amount means it costs more than it returns.",
+    "note": "The amount is hidden for callers without the ML numbers permission."
   },
   "upliftHint": {
     "lead": "How much contacting this person changes the chance of a response, in percentage points (pp).",
@@ -189,6 +205,9 @@
         },
         "rfm": {
           "text": "Only the most recent, frequent and valuable customers."
+        },
+        "expectedValue": {
+          "text": "Only contacts with a positive expected value — predicted uplift × customer value − contact cost — within the chosen share. Needs a completed uplift scoring run."
         }
       },
       "note1": "The rule is applied the same way to the email group and the holdout, so the comparison stays fair.",

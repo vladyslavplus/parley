@@ -23,6 +23,7 @@ export function contactListQueryOptions(
     companyId: filters.companyId || undefined,
     ownerUserId: filters.ownerUserId || undefined,
     segment: filters.segment || undefined,
+    clvSegment: filters.clvSegment || undefined,
     createdFrom: filters.createdFrom || undefined,
     createdTo: filters.createdTo || undefined,
     sort: filters.sort || "name",

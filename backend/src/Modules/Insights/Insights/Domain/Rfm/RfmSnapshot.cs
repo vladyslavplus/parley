@@ -27,4 +27,10 @@ public sealed class RfmSnapshot : BusinessEntity
     public int? MTier { get; set; }
 
     public string Segment { get; set; } = string.Empty;
+
+    /// <summary>Average order value over the snapshot window; null without orders.</summary>
+    public decimal? AverageOrderValue() => AverageOrderValue(Frequency, Monetary);
+
+    /// <summary>Average order value from the snapshot facts; null without orders.</summary>
+    public static decimal? AverageOrderValue(int frequency, decimal monetary) => frequency > 0 ? monetary / frequency : null;
 }

@@ -44,4 +44,22 @@ public sealed class StubScoreReader : IScoreReader
         DateOnly? rfmDay,
         CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyDictionary<Guid, string>>(new Dictionary<Guid, string>());
+
+    /// <summary>The fixed economics for every expected-value batch, matching the stub's zero contact cost.</summary>
+    public Task<ExpectedValueEconomics> ReadExpectedValueEconomicsAsync(CancellationToken cancellationToken) =>
+        Task.FromResult(new ExpectedValueEconomics(ContactCost: 0m, DefaultConversionValue: null));
+
+    public Task<IReadOnlyDictionary<Guid, ContactScore>> ReadExpectedValuesAsync(
+        IReadOnlyList<Guid> contactIds,
+        DateOnly? rfmDay,
+        Guid? upliftScoringRunId,
+        Guid? clvScoringRunId,
+        ExpectedValueEconomics economics,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyDictionary<Guid, ContactScore> scores = contactIds.ToDictionary(
+            contactId => contactId,
+            contactId => new ContactScore(contactId.ToByteArray()[0], ModelVersion + ScoreKinds.ExpectedValue, "persuadable"));
+        return Task.FromResult(scores);
+    }
 }

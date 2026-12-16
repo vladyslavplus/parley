@@ -25,6 +25,7 @@ using Parley.IntegrationTests.Identity.Support;
 using Parley.IntegrationTests.Infrastructure.Auth;
 using Parley.IntegrationTests.Infrastructure.Fixtures;
 using Parley.IntegrationTests.Infrastructure.Hosting;
+using Parley.IntegrationTests.Insights.Scoring.Support;
 using Xunit;
 
 namespace Parley.IntegrationTests.Insights;
@@ -387,6 +388,49 @@ public sealed class InsightsPriorityIntegrationTests(PostgresFixture postgres, M
             DailyRunCompleteSql,
             [(ParameterOrganization, owner.OrganizationId), (ParameterDay, TodayOf(_factory))],
             token)).Should().BeTrue("both steps stamped the day");
+    }
+
+    [Fact]
+    public async Task MlMode_ExcludesNoOrdersContactsWithoutBonuses_KeepsThemWithDueTask_AndKeepsLowestEligibleContact()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var owner = await IdentitySetup.CreateOwnerAsync(_factory, mailpit, token);
+        var admin = CrmApi.Client(_factory, owner.AccessToken);
+        var now = _factory.Clock.GetUtcNow();
+        var active = await CreateContactAsync(admin, "MlActive", null, token);
+        var middle = await CreateContactAsync(admin, "MlMiddle", null, token);
+        var lapsed = await CreateContactAsync(admin, "MlLapsed", null, token);
+        var noOrders = await CreateContactAsync(admin, "MlNoOrders", null, token);
+        var noOrdersWithTask = await CreateContactAsync(admin, "MlNoOrdersTask", null, token);
+
+        for (var day = 1; day <= 3; day++)
+        {
+            await InsertOrderAsync(owner.OrganizationId, active, now - TimeSpan.FromDays(day), token);
+        }
+
+        await InsertOrderAsync(owner.OrganizationId, middle, now - TimeSpan.FromDays(10), token, amount: OrderAmount / 2);
+        await InsertOrderAsync(owner.OrganizationId, middle, now - TimeSpan.FromDays(11), token, amount: OrderAmount / 2);
+        await InsertOrderAsync(owner.OrganizationId, lapsed, now - TimeSpan.FromDays(100), token, amount: OrderAmount / 2);
+        await TaskApi.CreateAsync(admin, "Follow up", now - TimeSpan.FromHours(1), null, noOrdersWithTask, token);
+
+        await InsightsSeed.SeedCompletedRunsAsync(
+            _factory,
+            owner.OrganizationId,
+            new Dictionary<Guid, decimal>
+            {
+                [active] = 0.1m,
+                [middle] = 0.1m,
+            },
+            new Dictionary<Guid, (decimal Clv, decimal PAlive)>(),
+            cancellationToken: token);
+
+        await RunDailyJobAsync(owner.OrganizationId, token);
+
+        var listed = await ReadPriorityContactIdsAsync(admin, token);
+        listed.Should().BeEquivalentTo(
+            new[] { active, middle, lapsed, noOrdersWithTask },
+            "no-orders contacts without a bonus are excluded, while a due task lists one and the unique lowest eligible contact stays");
+        listed.Should().NotContain(noOrders);
     }
 
     [Fact]

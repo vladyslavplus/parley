@@ -21,7 +21,10 @@ import {
   useScoringStatus,
 } from "@/features/insights/hooks/use-scoring";
 import { readSegmentRules } from "@/features/insights/lib/segment-rules";
-import { formatThresholdPoints } from "@/features/insights/lib/score-format";
+import {
+  formatSignedCurrency,
+  formatThresholdPoints,
+} from "@/features/insights/lib/score-format";
 import { useErrorText } from "@/features/campaigns/hooks/use-error-text";
 import { toNumber } from "@/features/campaigns/types";
 import { TaskModal } from "@/features/tasks/components/task-modal";
@@ -32,6 +35,7 @@ import { ModeIndicator } from "@/features/insights/components/mode-indicator";
 import { NewOrganizationEmpty } from "@/features/insights/components/new-organization-empty";
 import { NextStepCell } from "@/features/insights/components/next-step-cell";
 import {
+  ExpectedValueColumnHint,
   NextStepHint,
   ReasonsHint,
   SegmentColumnHint,
@@ -40,6 +44,7 @@ import {
 import { UpliftCell } from "@/features/insights/components/uplift-cell";
 import { ReasonChips } from "@/features/insights/components/reason-chips";
 import {
+  ClvSegmentBadge,
   RfmSegmentBadge,
   UpliftSegmentBadge,
 } from "@/features/insights/components/segment-badge";
@@ -305,6 +310,11 @@ export function PriorityPanel() {
           ) : (
             <RfmSegmentBadge code={row.original.segment} />
           )}
+          {row.original.clvSegment ? (
+            <div>
+              <ClvSegmentBadge code={row.original.clvSegment} withLabel />
+            </div>
+          ) : null}
         </div>
       ),
     },
@@ -337,6 +347,34 @@ export function PriorityPanel() {
               points={points}
               negative={toNumber(row.original.upliftValue ?? 0) < 0}
             />
+          </div>
+        );
+      },
+    });
+    columns.push({
+      id: "expectedValue",
+      size: 140,
+      header: () => (
+        <span className="flex items-center justify-end gap-1">
+          {t("home.priority.expectedValueColumn")}
+          <ExpectedValueColumnHint />
+        </span>
+      ),
+      enableSorting: false,
+      cell: ({ row }) => {
+        const expected = row.original.expectedValue;
+        if (expected === null || expected === undefined) {
+          return (
+            <div className="text-right text-xs text-muted-foreground/40">—</div>
+          );
+        }
+        return (
+          <div className="text-right text-xs tabular-nums text-foreground">
+            {formatSignedCurrency(
+              toNumber(expected),
+              query.data?.currency ?? null,
+              locale,
+            )}
           </div>
         );
       },

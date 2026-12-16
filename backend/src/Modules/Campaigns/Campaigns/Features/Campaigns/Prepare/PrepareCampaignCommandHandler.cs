@@ -3,10 +3,14 @@ using Microsoft.EntityFrameworkCore;
 using Parley.Campaigns.Contracts.Errors;
 using Parley.Campaigns.Domain.Campaigns;
 using Parley.Campaigns.Domain.Segments;
+using Parley.Campaigns.Domain.Targeting;
 using Parley.Campaigns.Features.Campaigns.Shared;
 using Parley.Campaigns.Features.Segments.Shared;
 using Parley.Campaigns.Persistence;
+using Parley.Crm.Contracts.Audience;
+using Parley.Crm.Contracts.Metrics;
 using Parley.Identity.Contracts.Authorization;
+using Parley.Insights.Contracts.Clv;
 using Parley.Insights.Contracts.Scores;
 using Parley.SharedKernel.Results;
 using Parley.SharedKernel.Tenancy.Abstractions;
@@ -19,6 +23,8 @@ public sealed class PrepareCampaignCommandHandler(
     ICurrentUser currentUser,
     IPermissionChecker permissions,
     IScoreReader scoreReader,
+    ICrmAudienceReader audienceReader,
+    IClvSegmentReader clvSegments,
     CampaignPrepareScheduler scheduler,
     TimeProvider timeProvider)
     : IRequestHandler<PrepareCampaignCommand, Result<CampaignView>>
@@ -52,29 +58,44 @@ public sealed class PrepareCampaignCommandHandler(
             return Result<CampaignView>.Failure(Error.NotFound(CampaignsErrorCodes.TemplateNotFound));
         }
 
+        SegmentDefinition? definition = null;
         if (campaign.SegmentId is { } segmentId)
         {
-            var definition = await dbContext.Segments
+            var stored = await dbContext.Segments
                 .AsNoTracking()
                 .Where(segment => segment.Id == segmentId && segment.ArchivedAt == null)
                 .Select(segment => segment.Definition)
                 .FirstOrDefaultAsync(cancellationToken);
-            if (definition is null)
+            if (stored is null)
             {
                 return Result<CampaignView>.Failure(Error.NotFound(CampaignsErrorCodes.SegmentNotFound));
             }
 
-            if (SegmentAudienceRules.NeedsRfm(SegmentDefinitionRules.Normalize(definition))
+            definition = SegmentDefinitionRules.Normalize(stored);
+            if (SegmentAudienceRules.NeedsRfm(definition)
                 && !await scoreReader.HasScoresAsync(ScoreKinds.Rfm, cancellationToken))
             {
                 return Result<CampaignView>.Failure(Error.Validation(CampaignsErrorCodes.SegmentRfmNotAvailable));
             }
+
+            if (SegmentAudienceRules.NeedsClv(definition)
+                && !await scoreReader.HasScoresAsync(ScoreKinds.Clv, cancellationToken))
+            {
+                return Result<CampaignView>.Failure(Error.Validation(CampaignsErrorCodes.SegmentClvNotAvailable));
+            }
         }
 
         var scoreKind = CampaignTargetingModes.ScoreKindOf(campaign.TargetingMode);
-        if (scoreKind is not null && !await scoreReader.HasScoresAsync(scoreKind, cancellationToken))
+        var requiredScoreKind = scoreKind == ScoreKinds.ExpectedValue ? ScoreKinds.Uplift : scoreKind;
+        if (requiredScoreKind is not null && !await scoreReader.HasScoresAsync(requiredScoreKind, cancellationToken))
         {
             return Result<CampaignView>.Failure(Error.Conflict(CampaignsErrorCodes.CampaignScoresUnavailable));
+        }
+
+        if (campaign.TargetingMode == CampaignTargetingModes.TopExpectedValue
+            && !await HasProfitableRecipientAsync(definition ?? new SegmentDefinition(), campaign.TargetingShareBps, cancellationToken))
+        {
+            return Result<CampaignView>.Failure(Error.Validation(CampaignsErrorCodes.CampaignNoProfitableRecipients));
         }
 
         // The inputs are pinned here: every run of this preparation ranks and filters at this instant.
@@ -97,5 +118,108 @@ public sealed class PrepareCampaignCommandHandler(
         return view is null
             ? Result<CampaignView>.Failure(Error.NotFound(CampaignsErrorCodes.CampaignNotFound))
             : Result<CampaignView>.Success(view);
+    }
+
+    /// <summary>
+    /// True when the expected-value targeting has at least one profitable non-do-not-disturb contact within the targeting
+    /// share. The freeze applies the same rules; the check here answers the prepare call with a stable validation code
+    /// instead of queueing a freeze that cannot target anyone.
+    /// </summary>
+    private async Task<bool> HasProfitableRecipientAsync(
+        SegmentDefinition definition,
+        int? targetingShareBps,
+        CancellationToken cancellationToken)
+    {
+        if (targetingShareBps is not { } shareBps)
+        {
+            return false;
+        }
+
+        var upliftRunId = await scoreReader.ReadLatestScoringRunAsync(ScoreKinds.Uplift, cancellationToken);
+        if (upliftRunId is null)
+        {
+            return false;
+        }
+
+        var clvRunId = await scoreReader.ReadLatestScoringRunAsync(ScoreKinds.Clv, cancellationToken);
+        var economics = await scoreReader.ReadExpectedValueEconomicsAsync(cancellationToken);
+        var segmentClvRunId = SegmentAudienceRules.NeedsClv(definition) ? clvRunId : null;
+        var rfmDay = await scoreReader.ReadLatestRfmDayAsync(cancellationToken);
+        var asOfUtc = timeProvider.GetUtcNow().UtcDateTime;
+        var nonDndCount = 0;
+        var positiveCount = 0;
+        Guid? afterContactId = null;
+        while (true)
+        {
+            var batch = await audienceReader.ReadEligibleBatchAsync(afterContactId, CrmCustomerMetricsContract.MaximumBatchSize, cancellationToken);
+            if (batch.Count == 0)
+            {
+                break;
+            }
+
+            var matched = await RfmSegmentFilter.ApplyAsync(
+                batch.Where(row => SegmentAudienceRules.Matches(row, definition, asOfUtc)).ToList(),
+                definition,
+                scoreReader,
+                rfmDay,
+                cancellationToken);
+            matched = await ClvSegmentFilter.ApplyAsync(matched, definition, clvSegments, segmentClvRunId, cancellationToken);
+            if (matched.Count > 0)
+            {
+                var contactIds = matched.Select(row => row.ContactId).ToList();
+                var emails = matched
+                    .Where(row => row.EmailNormalized is not null)
+                    .Select(row => row.EmailNormalized!)
+                    .Distinct()
+                    .ToList();
+                var suppressed = await dbContext.Suppressions.AsNoTracking()
+                    .Where(suppression => contactIds.Contains(suppression.ContactId) || emails.Contains(suppression.EmailNormalized))
+                    .Select(suppression => new { suppression.ContactId, suppression.EmailNormalized })
+                    .ToListAsync(cancellationToken);
+                var suppressedContacts = suppressed.Select(row => row.ContactId).ToHashSet();
+                var suppressedEmails = suppressed.Select(row => row.EmailNormalized).ToHashSet();
+                var eligible = matched
+                    .Where(row => !suppressedContacts.Contains(row.ContactId)
+                        && (row.EmailNormalized is null || !suppressedEmails.Contains(row.EmailNormalized)))
+                    .ToList();
+                if (eligible.Count > 0)
+                {
+                    var expectedValues = await scoreReader.ReadExpectedValuesAsync(
+                        eligible.Select(row => row.ContactId).ToList(),
+                        rfmDay,
+                        upliftRunId,
+                        clvRunId,
+                        economics,
+                        cancellationToken);
+                    foreach (var row in eligible)
+                    {
+                        if (!expectedValues.TryGetValue(row.ContactId, out var score))
+                        {
+                            nonDndCount++;
+                            continue;
+                        }
+
+                        if (score.Segment == UpliftSegmentNames.DoNotDisturb)
+                        {
+                            continue;
+                        }
+
+                        nonDndCount++;
+                        if (score.Value > 0m)
+                        {
+                            positiveCount++;
+                        }
+                    }
+                }
+            }
+
+            afterContactId = batch[^1].ContactId;
+            if (batch.Count < CrmCustomerMetricsContract.MaximumBatchSize)
+            {
+                break;
+            }
+        }
+
+        return positiveCount > 0 && TargetingSelector.TargetCount(nonDndCount, shareBps) > 0;
     }
 }

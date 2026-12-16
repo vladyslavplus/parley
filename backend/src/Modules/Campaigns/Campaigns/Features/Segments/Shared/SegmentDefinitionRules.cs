@@ -15,6 +15,7 @@ internal static class SegmentDefinitionRules
             CountryCodes = definition.CountryCodes.Select(code => code.Trim().ToUpperInvariant()).Distinct(StringComparer.Ordinal).ToList(),
             TagIds = definition.TagIds.Distinct().ToList(),
             RfmSegments = definition.RfmSegments.Select(segment => segment.Trim()).Distinct(StringComparer.Ordinal).ToList(),
+            ClvSegments = definition.ClvSegments.Select(segment => segment.Trim()).Distinct(StringComparer.Ordinal).ToList(),
             DaysSinceLastOrder = definition.DaysSinceLastOrder,
         };
     }

@@ -1,6 +1,7 @@
 using FluentValidation;
 using Parley.Campaigns.Domain.Segments;
 using Parley.Campaigns.Shared;
+using Parley.Insights.Contracts.Clv;
 using Parley.SharedKernel.Errors;
 
 namespace Parley.Campaigns.Features.Segments.Shared;
@@ -36,6 +37,13 @@ public sealed class SegmentDefinitionValidator : AbstractValidator<SegmentDefini
             .Must(segments => segments.Count <= CampaignsLimits.SegmentListMaximumCount
                 && segments.All(segment => !string.IsNullOrWhiteSpace(segment)
                     && segment.Length <= CampaignsLimits.SegmentRfmSegmentMaximumLength))
+            .WithErrorCode(ErrorCodes.ValidationFailed);
+        RuleFor(definition => definition.ClvSegments)
+            .Cascade(CascadeMode.Stop)
+            .NotNull()
+            .WithErrorCode(ErrorCodes.ValidationFailed)
+            .Must(segments => segments.Count <= CampaignsLimits.SegmentListMaximumCount
+                && segments.All(segment => segment is not null && ClvSegmentNames.All.Contains(segment, StringComparer.Ordinal)))
             .WithErrorCode(ErrorCodes.ValidationFailed);
         RuleFor(definition => definition.DaysSinceLastOrder)
             .Must(days => days is null || days is >= 0 and <= CampaignsLimits.SegmentDaysSinceLastOrderMaximum)

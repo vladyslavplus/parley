@@ -64,6 +64,7 @@ function EditorBody({
         "ownerUserIds",
         "countryCodes",
         "tagIds",
+        "clvSegments",
         "daysSinceLastOrder",
       ],
       submit: async (values) => {
@@ -89,12 +90,17 @@ function EditorBody({
   const owners = useWatch({ control: form.control, name: "ownerUserIds" });
   const countries = useWatch({ control: form.control, name: "countryCodes" });
   const tagIds = useWatch({ control: form.control, name: "tagIds" });
+  const clvSegments = useWatch({
+    control: form.control,
+    name: "clvSegments",
+  });
   const days = useWatch({ control: form.control, name: "daysSinceLastOrder" });
   const definition = definitionFromValues(
     {
       ownerUserIds: owners,
       countryCodes: countries,
       tagIds,
+      clvSegments,
       daysSinceLastOrder: days ?? "",
     },
     rfmSegments,

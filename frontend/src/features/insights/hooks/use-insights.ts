@@ -89,18 +89,26 @@ export function useMlSettings(enabled: boolean) {
   });
 }
 
+export interface SaveMlSettingsInput {
+  mlEnabled: boolean;
+  version: number;
+  // Omitted keeps the stored choice; null follows the service default.
+  activeUpliftVersion?: string | null;
+  activeClvVersion?: string | null;
+  // Omitted keeps the stored cost.
+  contactCost?: number;
+  // Omitted keeps the stored fallback; null clears it.
+  defaultConversionValue?: number | null;
+}
+
 // Saves the switch with the version the admin read. A 409 is handled by the
-// caller; a successful save replaces the cached settings and refreshes the registry.
+// caller; a successful save replaces the cached settings and refreshes the
+// registry, scoring status and priority list.
 export function useSaveMlSettings() {
   const locale = useLocale();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: {
-      mlEnabled: boolean;
-      version: number;
-      // Omitted keeps the stored choice; null selects the newest model.
-      activeUpliftVersion?: string | null;
-    }) =>
+    mutationFn: (input: SaveMlSettingsInput) =>
       backendJson<MlSettings>(BACKEND_PATHS.insightsMlSettings, {
         method: "PUT",
         body: input,
@@ -108,8 +116,9 @@ export function useSaveMlSettings() {
       }),
     onSuccess: async (saved) => {
       queryClient.setQueryData(queryKeys.insightsMlSettings(), saved);
-      // The model in use changes which registry row is marked active, and the
-      // freshness status depends on the switch and the active version.
+      // The model in use changes which registry row is marked active, the
+      // freshness status depends on the switch and active versions, and the
+      // priority list is rebuilt from the new model and economics.
       await Promise.all([
         queryClient.invalidateQueries({
           queryKey: queryKeys.insightsMlSettings(),
@@ -117,6 +126,9 @@ export function useSaveMlSettings() {
         queryClient.invalidateQueries({ queryKey: queryKeys.insightsModels() }),
         queryClient.invalidateQueries({
           queryKey: queryKeys.insightsScoringStatus(),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: [...queryKeys.all, "insights", "priority"],
         }),
       ]);
     },

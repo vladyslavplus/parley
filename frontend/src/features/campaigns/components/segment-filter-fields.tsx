@@ -12,6 +12,10 @@ import { OwnerPicker } from "@/features/crm/components/owner-picker";
 import { useOwners } from "@/features/crm/hooks/use-owners";
 import { useTags } from "@/features/crm/hooks/use-tags";
 import { RfmSegmentsHint } from "@/features/insights/components/priority-hints";
+import {
+  CLV_SEGMENT_CODES,
+  clvSegmentLabelKey,
+} from "@/features/insights/lib/codes";
 import { normalizeCountryCode } from "@/features/campaigns/lib/segment-definition";
 import type { SegmentFormValues } from "@/features/campaigns/schemas/segment-schema";
 import { cn } from "@/lib/utils";
@@ -79,12 +83,14 @@ function OwnerChips({
 
 export function SegmentFilterFields({ form, rfmSegments }: Props) {
   const t = useTranslations("campaigns.audience.fields");
+  const tInsights = useTranslations("insights");
   const [countryInput, setCountryInput] = useState("");
   const [countryInvalid, setCountryInvalid] = useState(false);
 
   const owners = useWatch({ control: form.control, name: "ownerUserIds" });
   const countries = useWatch({ control: form.control, name: "countryCodes" });
   const tagIds = useWatch({ control: form.control, name: "tagIds" });
+  const clvSegments = useWatch({ control: form.control, name: "clvSegments" });
   const tags = useTags({ limit: LIMITS.crmLookupLimit });
   const tagItems = tags.data?.items ?? [];
   const errors = form.formState.errors;
@@ -111,6 +117,21 @@ export function SegmentFilterFields({ form, rfmSegments }: Props) {
       tagIds.includes(id) ? tagIds.filter((x) => x !== id) : [...tagIds, id],
       { shouldDirty: true },
     );
+  }
+
+  function toggleClvSegment(code: string) {
+    form.setValue(
+      "clvSegments",
+      clvSegments.includes(code)
+        ? clvSegments.filter((x) => x !== code)
+        : [...clvSegments, code],
+      { shouldDirty: true },
+    );
+  }
+
+  function clvSegmentName(code: string): string {
+    const key = clvSegmentLabelKey(code);
+    return key ? tInsights(key) : code;
   }
 
   return (
@@ -216,6 +237,30 @@ export function SegmentFilterFields({ form, rfmSegments }: Props) {
               );
             })
           )}
+        </div>
+      </FormField>
+
+      <FormField label={t("clvSegments")} hint={t("clvSegmentsHint")}>
+        <div className="flex flex-wrap gap-1.5">
+          {CLV_SEGMENT_CODES.map((code) => {
+            const selected = clvSegments.includes(code);
+            return (
+              <button
+                key={code}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => toggleClvSegment(code)}
+                className={cn(
+                  "h-7 cursor-pointer rounded-full border px-2.5 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-ring",
+                  selected
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-muted text-foreground hover:bg-background",
+                )}
+              >
+                {clvSegmentName(code)}
+              </button>
+            );
+          })}
         </div>
       </FormField>
 

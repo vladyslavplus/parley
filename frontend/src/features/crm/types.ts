@@ -17,6 +17,8 @@ export interface ContactFilters {
   ownerUserId?: string;
   // RFM segment code (`SEGMENT_CODES`); empty means no segment filter.
   segment?: string;
+  // CLV segment code (`CLV_SEGMENT_CODES`); empty means no segment filter.
+  clvSegment?: string;
   createdFrom?: string;
   createdTo?: string;
   sort?: string;

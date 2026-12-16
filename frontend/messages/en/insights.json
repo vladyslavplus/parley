@@ -19,9 +19,11 @@
       "preparingDescription": "It fills in after the first daily calculation of your contacts.",
       "subtitleMl": "Ranked by the uplift model: contacts most likely to respond to outreach, with the reasons shown. Up to 100 contacts per owner.",
       "upliftColumn": "Uplift",
+      "expectedValueColumn": "Expected value",
       "pointsUnit": "pp",
       "noReasons": "Ranked by segment",
       "rfmSecondary": "RFM: {segment}",
+      "clvSecondary": "CLV: {segment}",
       "emptyFilteredTitle": "No contacts of this segment on today's list",
       "emptyFilteredDescription": "The segment “{segment}” has {total} contacts, but the daily list only holds the highest by priority (up to 100 per owner).",
       "emptyFilteredDescriptionUnknown": "The daily list only holds the highest by priority (up to 100 per owner). Clear the filter to see the whole list.",
@@ -79,9 +81,11 @@
     "segment": "Segment",
     "rfmSegment": "RFM segment",
     "upliftSegment": "Uplift segment",
+    "clvSegment": "CLV segment",
     "allSegments": "All segments",
     "searchSegments": "Find a segment",
     "searchUpliftSegments": "Find an uplift segment",
+    "searchClvSegments": "Find a CLV segment",
     "noSegments": "No segment matches",
     "countOfTotal": "{onList} of {total}",
     "help": "The number next to a segment shows how many of its contacts are on today's list of how many exist.",
@@ -141,7 +145,21 @@
     "save": "Save",
     "saving": "Saving...",
     "saved": "Machine learning setting saved.",
-    "conflict": "This setting was changed elsewhere. It is now {state}. Your choice ({desired}) is kept: save again to apply it.",
+    "conflict": {
+      "generic": "These settings were changed elsewhere and were reloaded. Save again to apply your changes.",
+      "changed": "These settings were changed elsewhere and were reloaded:",
+      "item": "{setting}: now {value}",
+      "fields": {
+        "mlEnabled": "Machine learning",
+        "activeUpliftVersion": "Active uplift model",
+        "activeClvVersion": "Active CLV model",
+        "contactCost": "Contact cost",
+        "defaultConversionValue": "Default conversion value"
+      },
+      "values": {
+        "unset": "Not set"
+      }
+    },
     "loadFailed": "The setting could not be loaded.",
     "model": {
       "label": "Active uplift model",
@@ -151,6 +169,25 @@
       "unavailable": "Unavailable",
       "effective": "In use now: {version}",
       "none": "No uplift model is available yet. Sync the models from the registry."
+    },
+    "clvModel": {
+      "label": "Active CLV model",
+      "help": "The model that estimates customer lifetime value. When you do not choose one, the service default is used; if the service names none, the newest model is used.",
+      "effective": "In use now: {version}",
+      "none": "No CLV model is available yet. Sync the models from the registry."
+    },
+    "economics": {
+      "title": "Value and cost assumptions",
+      "help": "Expected value = predicted uplift × customer value − contact cost. Customer value comes from the contact's CLV, then the default conversion value, then the historical average order value.",
+      "contactCost": "Contact cost",
+      "contactCostHint": "Cost of contacting one customer, from 0 to {max}, with at most two decimal places.",
+      "contactCostPlaceholder": "0.00",
+      "contactCostInvalid": "Enter a cost between 0 and {max} with at most two decimal places.",
+      "conversionValue": "Default conversion value",
+      "conversionValueHint": "Fallback value of a conversion when a contact has no positive CLV. Leave empty to clear it.",
+      "conversionValuePlaceholder": "Optional",
+      "conversionValueInvalid": "Enter a value greater than 0 and at most {max} with at most two decimal places, or leave it empty.",
+      "currencyNote": "Amounts are in {currency}."
     },
     "errors": {
       "modelUnknown": "That model is not available. Pick another model or follow the service default."
@@ -162,6 +199,7 @@
     "taskDue": "Task due",
     "dealStale": "Stale deal",
     "upliftHigh": "High uplift",
+    "expectedValueHigh": "High expected value",
     "doNotDisturb": "Do not disturb"
   },
   "segments": {
@@ -216,11 +254,18 @@
       "lostCause": "Unlikely to respond",
       "doNotDisturb": "Do not disturb"
     },
+    "clvSegments": {
+      "highValueActive": "High value, active",
+      "highValueAtRisk": "High value, at risk",
+      "lowValueActive": "Low value, active",
+      "lowValueAtRisk": "Low value, at risk"
+    },
     "scores": {
       "title": "Scores",
       "notScored": "Not scored yet",
       "rfmSegment": "RFM segment",
       "upliftSegment": "Uplift segment",
+      "clvSegment": "CLV segment",
       "model": "Model {name} · {version}",
       "scoredAt": "Scored {when}",
       "pointsUnit": "pp",
@@ -303,6 +348,11 @@
       },
       "openEvaluation": "Open evaluation",
       "openEvaluationFor": "Open the evaluation of {version}",
+      "makeActive": "Make active",
+      "makingActive": "Activating...",
+      "makeActiveFor": "Make {version} the active model",
+      "activated": "{version} is now the active model.",
+      "conflict": "The ML settings changed elsewhere. Reloaded; try again.",
       "compare": "Compare ({count})",
       "compareHint": "Tick two to {max} uplift models to compare them.",
       "selectModel": "Select {version} for comparison",

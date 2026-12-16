@@ -5,8 +5,14 @@ public static class InsightsErrorCodes
 {
     public const string MlSettingsVersionConflict = "insights.ml_settings.version_conflict";
 
-    /// <summary>The uplift model named in the ML settings is not in the model registry as an uplift model.</summary>
+    /// <summary>The uplift or CLV model named in the ML settings is not in the model registry as an available model of that kind.</summary>
     public const string MlSettingsModelUnknown = "insights.ml_settings.model_unknown";
+
+    /// <summary>The contact cost in the ML settings is negative, above the allowed maximum, or has more than two decimals.</summary>
+    public const string MlSettingsContactCostInvalid = "insights.ml_settings.contact_cost_invalid";
+
+    /// <summary>The default conversion value in the ML settings is not positive, above the allowed maximum, or has more than two decimals.</summary>
+    public const string MlSettingsConversionValueInvalid = "insights.ml_settings.conversion_value_invalid";
 
     /// <summary>The ML switch of the organization is off: no scoring run can start.</summary>
     public const string ScoringMlDisabled = "insights.scoring.ml_disabled";

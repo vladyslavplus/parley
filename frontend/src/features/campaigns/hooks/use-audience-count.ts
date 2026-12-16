@@ -10,6 +10,7 @@ export const EVERYONE_DEFINITION: SegmentDefinition = {
   countryCodes: [],
   tagIds: [],
   rfmSegments: [],
+  clvSegments: [],
   daysSinceLastOrder: null,
 };
 

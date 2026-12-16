@@ -7,6 +7,7 @@ import {
   HintLead,
   HintList,
   HintNote,
+  HintParagraph,
   InfoHint,
   type HintItem,
 } from "@/components/ui/info-hint";
@@ -39,6 +40,17 @@ function useRfmItems(): HintItem[] {
     { term: t("lost"), text: tHint("lost") },
     { term: t("regular"), text: tHint("regular") },
     { term: t("noOrders"), text: tHint("noOrders") },
+  ];
+}
+
+function useClvItems(): HintItem[] {
+  const t = useTranslations("insights.scoring.clvSegments");
+  const tHint = useTranslations("hints.segmentHint.clv");
+  return [
+    { term: t("highValueActive"), text: tHint("highValueActive") },
+    { term: t("highValueAtRisk"), text: tHint("highValueAtRisk") },
+    { term: t("lowValueActive"), text: tHint("lowValueActive") },
+    { term: t("lowValueAtRisk"), text: tHint("lowValueAtRisk") },
   ];
 }
 
@@ -84,6 +96,19 @@ export function RfmSegmentsHint() {
   );
 }
 
+/** The lifetime-value quadrants, for the contact record and the priority list. */
+export function ClvSegmentsHint() {
+  const tHint = useTranslations("hints.segmentHint");
+  const items = useClvItems();
+  return (
+    <InfoHint size="wide">
+      <HintLead>{tHint("leadClv")}</HintLead>
+      <HintList items={items} />
+      <HintNote>{tHint("clvNote")}</HintNote>
+    </InfoHint>
+  );
+}
+
 /** The model's segments alone, for the contact record. */
 export function UpliftSegmentsHint({ rules }: { rules: SegmentRules | null }) {
   const tHint = useTranslations("hints.segmentHint");
@@ -112,12 +137,15 @@ export function SegmentColumnHint({
 function MlSegmentColumnHint({ rules }: { rules: SegmentRules | null }) {
   const tHint = useTranslations("hints.segmentHint");
   const modelItems = useModelItems(rules);
+  const clvItems = useClvItems();
   const rfmItems = useRfmItems();
   return (
     <InfoHint size="wide">
       <HintLead>{tHint("leadMl")}</HintLead>
       <HintGroup>{tHint("groupModel")}</HintGroup>
       <HintList items={modelItems} />
+      <HintGroup>{tHint("groupClv")}</HintGroup>
+      <HintList items={clvItems} />
       <HintGroup>{tHint("groupRfm")}</HintGroup>
       <HintList items={rfmItems} />
       <HintNote>{tHint("rfmNote")}</HintNote>
@@ -226,6 +254,19 @@ export function UpliftColumnHint({
         </>
       ) : null}
       <HintNote>{tHint("note")}</HintNote>
+    </InfoHint>
+  );
+}
+
+export function ExpectedValueColumnHint() {
+  const t = useTranslations("hints.expectedValueHint");
+  return (
+    <InfoHint size="wide">
+      <HintLead>{t("lead")}</HintLead>
+      <HintParagraph>{t("formula")}</HintParagraph>
+      <HintParagraph>{t("sources")}</HintParagraph>
+      <HintParagraph>{t("sign")}</HintParagraph>
+      <HintNote>{t("note")}</HintNote>
     </InfoHint>
   );
 }

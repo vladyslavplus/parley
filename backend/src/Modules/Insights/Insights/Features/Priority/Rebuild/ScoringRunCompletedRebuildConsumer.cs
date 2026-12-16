@@ -5,13 +5,13 @@ using Parley.SharedKernel.Tenancy.Abstractions;
 
 namespace Parley.Insights.Features.Priority.Rebuild;
 
-/// <summary>Queues a priority rebuild when an uplift run completes, so the list ranks by the new scores.</summary>
+/// <summary>Queues a priority rebuild when an uplift or CLV run completes, so the list follows the new scores.</summary>
 public sealed class ScoringRunCompletedRebuildConsumer(PriorityRebuildScheduler scheduler, ITenantContext tenantContext)
     : IIntegrationEventConsumer<ScoringRunCompleted>
 {
     public Task ConsumeAsync(ScoringRunCompleted integrationEvent, CancellationToken cancellationToken)
     {
-        if (integrationEvent.ScoreKind == ScoreKinds.Uplift)
+        if (integrationEvent.ScoreKind is ScoreKinds.Uplift or ScoreKinds.Clv)
         {
             scheduler.Schedule(tenantContext.OrganizationId);
         }

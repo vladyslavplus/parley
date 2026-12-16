@@ -1,6 +1,7 @@
 using Mediator;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Parley.Identity.Contracts.Organizations;
 using Parley.Insights.Contracts.Audit;
 using Parley.Insights.Contracts.Errors;
 using Parley.Insights.Contracts.Events;
@@ -8,6 +9,7 @@ using Parley.Insights.Contracts.Scores;
 using Parley.Insights.Domain.Ml;
 using Parley.Insights.Features.MlSettings.Shared;
 using Parley.Insights.Persistence;
+using Parley.Insights.Shared;
 using Parley.SharedKernel.Outbox.Audit;
 using Parley.SharedKernel.Outbox.Publishing;
 using Parley.SharedKernel.Persistence.Conventions;
@@ -20,6 +22,7 @@ public sealed class UpdateMlSettingsCommandHandler(
     InsightsDbContext dbContext,
     ITenantContext tenantContext,
     ICurrentUser currentUser,
+    IOrganizationCurrencyReader organizationCurrency,
     IModuleOutbox<InsightsDbContext> outbox,
     TimeProvider timeProvider) : IRequestHandler<UpdateMlSettingsCommand, Result<MlSettingsView>>
 {
@@ -28,11 +31,27 @@ public sealed class UpdateMlSettingsCommandHandler(
         var actorId = currentUser.RequireUserId();
         var organizationId = tenantContext.OrganizationId;
 
-        // Null or empty means the newest synced uplift model. Any other version must be an uplift model the registry holds.
+        // Null or empty means the newest synced model. Any other version must be a model of that kind the registry holds.
         var requestedUplift = string.IsNullOrWhiteSpace(command.UpliftChange?.Version) ? null : command.UpliftChange!.Version;
-        if (requestedUplift is not null && !await IsUpliftModelAsync(requestedUplift, cancellationToken))
+        if (requestedUplift is not null && !await IsAvailableModelAsync(ScoringModelNames.Uplift, ScoreKinds.Uplift, requestedUplift, cancellationToken))
         {
             return Result<MlSettingsView>.Failure(Error.Validation(InsightsErrorCodes.MlSettingsModelUnknown));
+        }
+
+        var requestedClv = string.IsNullOrWhiteSpace(command.ClvChange?.Version) ? null : command.ClvChange!.Version;
+        if (requestedClv is not null && !await IsAvailableModelAsync(ScoringModelNames.Clv, ScoreKinds.Clv, requestedClv, cancellationToken))
+        {
+            return Result<MlSettingsView>.Failure(Error.Validation(InsightsErrorCodes.MlSettingsModelUnknown));
+        }
+
+        if (command.ContactCost is { } contactCost && !IsValidContactCost(contactCost))
+        {
+            return Result<MlSettingsView>.Failure(Error.Validation(InsightsErrorCodes.MlSettingsContactCostInvalid));
+        }
+
+        if (command.ConversionValueChange?.Value is { } conversionValue && !IsValidConversionValue(conversionValue))
+        {
+            return Result<MlSettingsView>.Failure(Error.Validation(InsightsErrorCodes.MlSettingsConversionValueInvalid));
         }
 
         var setting = await dbContext.MlSettings.FirstOrDefaultAsync(cancellationToken);
@@ -58,6 +77,21 @@ public sealed class UpdateMlSettingsCommandHandler(
             setting.ActiveUpliftVersion = requestedUplift;
         }
 
+        if (command.ClvChange is not null)
+        {
+            setting.ActiveClvVersion = requestedClv;
+        }
+
+        if (command.ContactCost is { } newCost)
+        {
+            setting.ContactCost = newCost;
+        }
+
+        if (command.ConversionValueChange is not null)
+        {
+            setting.DefaultConversionValue = command.ConversionValueChange.Value;
+        }
+
         setting.UpdatedBy = actorId;
         outbox.AddAuditRecorded(actorId, organizationId, InsightsAuditActions.MlSettingsChanged, timeProvider, InsightsAuditTargetTypes.MlSettings, setting.Id);
         outbox.Add(new MlSettingsChanged
@@ -65,6 +99,7 @@ public sealed class UpdateMlSettingsCommandHandler(
             OrganizationId = organizationId,
             MlEnabled = command.MlEnabled,
             ActiveUpliftVersion = setting.ActiveUpliftVersion,
+            ActiveClvVersion = setting.ActiveClvVersion,
             ChangedByUserId = actorId,
         });
 
@@ -82,14 +117,22 @@ public sealed class UpdateMlSettingsCommandHandler(
             return Conflict();
         }
 
-        return Result<MlSettingsView>.Success(await MlSettingsLookup.FindViewAsync(dbContext, cancellationToken));
+        return Result<MlSettingsView>.Success(await MlSettingsLookup.FindViewAsync(dbContext, organizationCurrency, cancellationToken));
     }
 
-    /// <summary>True when the last successful sync reported the version as an available uplift model.</summary>
-    private Task<bool> IsUpliftModelAsync(string version, CancellationToken cancellationToken) =>
+    private static bool IsValidContactCost(decimal value) =>
+        value is >= 0m and <= InsightsLimits.MaximumEconomicAmount
+        && decimal.Round(value, InsightsLimits.EconomicDecimalPlaces) == value;
+
+    private static bool IsValidConversionValue(decimal value) =>
+        value is > 0m and <= InsightsLimits.MaximumEconomicAmount
+        && decimal.Round(value, InsightsLimits.EconomicDecimalPlaces) == value;
+
+    /// <summary>True when the last successful sync reported the version as an available model of the kind.</summary>
+    private Task<bool> IsAvailableModelAsync(string modelName, string kind, string version, CancellationToken cancellationToken) =>
         dbContext.ModelVersions.AnyAsync(
-            model => model.ModelName == ScoringModelNames.Uplift
-                && model.Kind == ScoreKinds.Uplift
+            model => model.ModelName == modelName
+                && model.Kind == kind
                 && model.Version == version
                 && model.IsAvailable,
             cancellationToken);

@@ -1,6 +1,7 @@
 using FluentValidation;
 using Parley.Crm.Shared;
 using Parley.Crm.Shared.Sorting;
+using Parley.Insights.Contracts.Clv;
 using Parley.Insights.Contracts.Rfm;
 using Parley.SharedKernel.Errors;
 using Parley.SharedKernel.Paging;
@@ -17,6 +18,8 @@ public sealed class ListContactsQueryValidator : AbstractValidator<ListContactsQ
             .MaximumLength(CrmLimits.SearchMaximumLength).WithErrorCode(ErrorCodes.ValidationFailed);
         RuleFor(query => query.Segment)
             .Must(value => value is null || RfmSegmentNames.All.Contains(value)).WithErrorCode(ErrorCodes.ValidationFailed);
+        RuleFor(query => query.ClvSegment)
+            .Must(value => value is null || ClvSegmentNames.All.Contains(value)).WithErrorCode(ErrorCodes.ValidationFailed);
         RuleFor(query => query.Sort)
             .Must(ListSortFields.IsValid).WithErrorCode(ErrorCodes.ValidationFailed);
         RuleFor(query => query.Order)

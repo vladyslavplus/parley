@@ -9,6 +9,7 @@ export const segmentFormSchema = (t: ValidationT) =>
     ownerUserIds: z.array(z.string()),
     countryCodes: z.array(z.string()),
     tagIds: z.array(z.string()),
+    clvSegments: z.array(z.string()),
     daysSinceLastOrder: z
       .string()
       .trim()

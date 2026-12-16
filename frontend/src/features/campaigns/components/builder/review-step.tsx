@@ -145,6 +145,15 @@ export function ReviewStep({
   const mde = data?.minimumDetectableEffectBps;
   const mdePercent =
     mde === null || mde === undefined ? null : bpsToPercent(toNumber(mde));
+  const targetingLabel =
+    draft.targetingMode === "top_uplift"
+      ? t("topUplift")
+      : draft.targetingMode === "top_expected_value"
+        ? t("topExpectedValue")
+        : t("topRfm");
+  const usesUpliftScores =
+    draft.targetingMode === "top_uplift" ||
+    draft.targetingMode === "top_expected_value";
 
   return (
     <div className="max-w-2xl space-y-5">
@@ -159,14 +168,14 @@ export function ReviewStep({
           label={t("targeting")}
           value={
             isRankingMode(draft.targetingMode)
-              ? `${draft.targetingMode === "top_uplift" ? t("topUplift") : t("topRfm")} · ${bpsToPercent(draft.targetingShareBps)}%`
+              ? `${targetingLabel} · ${bpsToPercent(draft.targetingShareBps)}%`
               : t("everyone")
           }
         />
         <Stat label={t("status")} value={t(`statuses.${status as "draft"}`)} />
       </dl>
 
-      {draft.targetingMode === "top_uplift" ? (
+      {usesUpliftScores ? (
         snapshot ? (
           <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <span>

@@ -6,12 +6,14 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 using Parley.Crm.Contracts.Events;
 using Parley.Identity.Contracts.Events;
+using Parley.Insights.Contracts.Clv;
 using Parley.Insights.Contracts.DemoSeed;
 using Parley.Insights.Contracts.Events;
 using Parley.Insights.Contracts.MlStatus;
 using Parley.Insights.Contracts.Priority;
 using Parley.Insights.Contracts.Rfm;
 using Parley.Insights.Contracts.Scores;
+using Parley.Insights.Features.Clv.Segments;
 using Parley.Insights.Features.Daily;
 using Parley.Insights.Features.DemoSeed;
 using Parley.Insights.Features.MlSettings.Consumers;
@@ -58,6 +60,7 @@ public static class Module
 
         services.AddScoped<IScoreReader, InsightsScoreReader>();
         services.AddScoped<IRfmSegmentReader, InsightsRfmSegmentReader>();
+        services.AddScoped<IClvSegmentReader, InsightsClvSegmentReader>();
         services.AddScoped<IPriorityReader, InsightsPriorityReader>();
         services.AddScoped<IMlStatusReader, InsightsMlStatusReader>();
         services.AddScoped<RfmSnapshotRunner>();
@@ -118,6 +121,10 @@ public static class Module
         services.AddOptions<InsightsRefreshOptions>()
             .Bind(configuration.GetSection(InsightsRefreshOptions.SectionName))
             .Validate(InsightsOptionRules.RefreshIsValid, "Insights:Refresh needs a debounce between zero and one hour.")
+            .ValidateOnStart();
+        services.AddOptions<InsightsClvSegmentOptions>()
+            .Bind(configuration.GetSection(InsightsClvSegmentOptions.SectionName))
+            .Validate(InsightsOptionRules.ClvSegmentsAreValid, "Insights:ClvSegments needs an alive threshold and a high value quantile strictly between zero and one.")
             .ValidateOnStart();
         services.AddOptions<InsightsScoringOptions>()
             .Bind(configuration.GetSection(InsightsScoringOptions.SectionName))

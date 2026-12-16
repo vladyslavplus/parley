@@ -1,14 +1,21 @@
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
+using Parley.Api.Controllers.Campaigns.Requests;
+using Parley.Campaigns.Domain.Campaigns;
+using Parley.Campaigns.Features.Campaigns.Shared;
 using Parley.Crm.Contracts.Search;
 using Parley.Crm.Domain.Exports;
 using Parley.Crm.Domain.Imports;
 using Parley.Crm.Features.Contacts.Exports.Shared;
+using Parley.Crm.Features.Contacts.Shared;
 using Parley.Crm.Features.CustomFields.Shared;
 using Parley.Crm.Features.Imports.Shared;
 using Parley.Crm.Shared.CustomFields;
+using Parley.Insights.Contracts.Clv;
 using Parley.Insights.Domain.Ml;
+using Parley.Insights.Features.Priority.Shared;
+using Parley.Insights.Features.Scores.Read;
 using Parley.Insights.Features.Scoring.Status;
 
 namespace Parley.Api.Startup.OpenApi;
@@ -55,6 +62,30 @@ public sealed class StringEnumSchemaTransformer : IOpenApiSchemaTransformer
                 [JsonNames.Freshness] = ScoringFreshnessStatuses.All,
                 [JsonNames.LastRunStatus] = ScoringRunStatuses.All,
             },
+            [typeof(CampaignView)] = new Dictionary<string, IReadOnlyList<string>>
+            {
+                [JsonNames.TargetingMode] = CampaignTargetingModes.Known,
+            },
+            [typeof(CampaignSummaryView)] = new Dictionary<string, IReadOnlyList<string>>
+            {
+                [JsonNames.TargetingMode] = CampaignTargetingModes.Known,
+            },
+            [typeof(CampaignRequest)] = new Dictionary<string, IReadOnlyList<string>>
+            {
+                [JsonNames.TargetingMode] = CampaignTargetingModes.Known,
+            },
+            [typeof(ContactView)] = new Dictionary<string, IReadOnlyList<string>>
+            {
+                [JsonNames.ClvSegment] = ClvSegmentNames.All,
+            },
+            [typeof(PriorityItemView)] = new Dictionary<string, IReadOnlyList<string>>
+            {
+                [JsonNames.ClvSegment] = ClvSegmentNames.All,
+            },
+            [typeof(ContactScoresView)] = new Dictionary<string, IReadOnlyList<string>>
+            {
+                [JsonNames.ClvSegment] = ClvSegmentNames.All,
+            },
         };
 
     public Task TransformAsync(OpenApiSchema schema, OpenApiSchemaTransformerContext context, CancellationToken cancellationToken)
@@ -70,8 +101,17 @@ public sealed class StringEnumSchemaTransformer : IOpenApiSchemaTransformer
                 && schema.Properties.TryGetValue(name, out var property)
                 && property is OpenApiSchema stringSchema)
             {
-                stringSchema.Type = JsonSchemaType.String;
-                stringSchema.Enum = [.. values.Select(JsonNode (value) => JsonValue.Create(value)!)];
+                var isNullable = stringSchema.Type?.HasFlag(JsonSchemaType.Null) == true;
+                stringSchema.Type = isNullable
+                    ? JsonSchemaType.String | JsonSchemaType.Null
+                    : JsonSchemaType.String;
+                var allowed = values.Select(JsonNode (value) => JsonValue.Create(value)!).ToList();
+                if (isNullable)
+                {
+                    allowed.Add(null!);
+                }
+
+                stringSchema.Enum = allowed;
             }
         }
 
@@ -96,5 +136,9 @@ public sealed class StringEnumSchemaTransformer : IOpenApiSchemaTransformer
         public const string Freshness = "freshness";
 
         public const string LastRunStatus = "lastRunStatus";
+
+        public const string TargetingMode = "targetingMode";
+
+        public const string ClvSegment = "clvSegment";
     }
 }

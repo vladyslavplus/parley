@@ -4,10 +4,12 @@ import en from "../../../../messages/en/insights.json";
 import uk from "../../../../messages/uk/insights.json";
 import {
   ACTION_LABEL_KEYS,
+  CLV_SEGMENT_LABEL_KEYS,
   REASON_LABEL_KEYS,
   SEGMENT_LABEL_KEYS,
   UPLIFT_SEGMENT_LABEL_KEYS,
   actionLabelKey,
+  clvSegmentLabelKey,
   reasonLabelKey,
   segmentLabelKey,
   upliftSegmentLabelKey,
@@ -21,6 +23,7 @@ const BACKEND_REASON_CODES = [
   "reason.task_due",
   "reason.deal_stale",
   "reason.uplift_high",
+  "reason.expected_value_high",
   "reason.do_not_disturb",
 ];
 const RETIRED_REASON_CODES = ["reason.at_risk", "reason.persuadable"];
@@ -40,6 +43,12 @@ const BACKEND_UPLIFT_SEGMENT_CODES = [
   "sure_thing",
   "lost_cause",
   "do_not_disturb",
+];
+const BACKEND_CLV_SEGMENT_CODES = [
+  "high_value_active",
+  "high_value_at_risk",
+  "low_value_active",
+  "low_value_at_risk",
 ];
 const BACKEND_ACTION_CODES = [
   "action.call",
@@ -76,6 +85,9 @@ describe("insights code labels", () => {
     for (const code of BACKEND_UPLIFT_SEGMENT_CODES) {
       expect(upliftSegmentLabelKey(code), code).not.toBeNull();
     }
+    for (const code of BACKEND_CLV_SEGMENT_CODES) {
+      expect(clvSegmentLabelKey(code), code).not.toBeNull();
+    }
     for (const code of BACKEND_ACTION_CODES) {
       expect(actionLabelKey(code), code).not.toBeNull();
     }
@@ -88,6 +100,9 @@ describe("insights code labels", () => {
     expect(Object.keys(UPLIFT_SEGMENT_LABEL_KEYS)).toHaveLength(
       BACKEND_UPLIFT_SEGMENT_CODES.length,
     );
+    expect(Object.keys(CLV_SEGMENT_LABEL_KEYS)).toHaveLength(
+      BACKEND_CLV_SEGMENT_CODES.length,
+    );
     expect(Object.keys(ACTION_LABEL_KEYS)).toHaveLength(
       BACKEND_ACTION_CODES.length,
     );
@@ -98,6 +113,7 @@ describe("insights code labels", () => {
       ...Object.values(REASON_LABEL_KEYS),
       ...Object.values(SEGMENT_LABEL_KEYS),
       ...Object.values(UPLIFT_SEGMENT_LABEL_KEYS),
+      ...Object.values(CLV_SEGMENT_LABEL_KEYS),
       ...Object.values(ACTION_LABEL_KEYS),
     ];
     for (const key of keys) {
@@ -120,6 +136,7 @@ describe("insights code labels", () => {
     expect(reasonLabelKey("reason.unknown_future")).toBeNull();
     expect(segmentLabelKey("unicorns")).toBeNull();
     expect(upliftSegmentLabelKey("unicorns")).toBeNull();
+    expect(clvSegmentLabelKey("unicorns")).toBeNull();
     expect(actionLabelKey("action.guess")).toBeNull();
   });
 

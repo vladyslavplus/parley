@@ -5,6 +5,7 @@ using Parley.Api.Controllers.Common;
 using Parley.Api.Controllers.Insights.Requests;
 using Parley.Api.Localization;
 using Parley.Identity.Contracts.Authorization;
+using Parley.Insights.Contracts.Errors;
 using Parley.Insights.Features.MlSettings.Get;
 using Parley.Insights.Features.MlSettings.Shared;
 using Parley.Insights.Features.MlSettings.Update;
@@ -19,6 +20,7 @@ using Parley.Insights.Features.Scoring.Read;
 using Parley.Insights.Features.Scoring.Shared;
 using Parley.Insights.Features.Scoring.Start;
 using Parley.Insights.Features.Scoring.Status;
+using Parley.Insights.Shared;
 using Parley.SharedKernel.Authorization;
 using Parley.SharedKernel.Errors;
 using Parley.SharedKernel.Results;
@@ -103,7 +105,30 @@ public sealed class InsightsController(IMediator mediator, ErrorTextLocalizer er
             return Problem(Error.Validation(ErrorCodes.ValidationFailed));
         }
 
-        var result = await mediator.Send(new UpdateMlSettingsCommand(mlEnabled, request.Version ?? 0, upliftChange), cancellationToken);
+        if (!TryReadClvChange(request.ActiveClvVersion, out var clvChange))
+        {
+            return Problem(Error.Validation(ErrorCodes.ValidationFailed));
+        }
+
+        if (request.ContactCost is { } contactCost && !IsValidContactCost(contactCost))
+        {
+            return Problem(Error.Validation(InsightsErrorCodes.MlSettingsContactCostInvalid));
+        }
+
+        if (!TryReadConversionValueChange(request.DefaultConversionValue, out var conversionValueChange))
+        {
+            return Problem(Error.Validation(InsightsErrorCodes.MlSettingsConversionValueInvalid));
+        }
+
+        var result = await mediator.Send(
+            new UpdateMlSettingsCommand(
+                mlEnabled,
+                request.Version ?? 0,
+                upliftChange,
+                clvChange,
+                request.ContactCost,
+                conversionValueChange),
+            cancellationToken);
         return FromResult(result, Ok);
     }
 
@@ -126,6 +151,54 @@ public sealed class InsightsController(IMediator mediator, ErrorTextLocalizer er
                 return false;
         }
     }
+
+    /// <summary>Reads the optional CLV choice: an absent value keeps the stored one, null resets it, a string selects that version.</summary>
+    private static bool TryReadClvChange(JsonElement value, out ActiveClvChange? change)
+    {
+        switch (value.ValueKind)
+        {
+            case JsonValueKind.Undefined:
+                change = null;
+                return true;
+            case JsonValueKind.Null:
+                change = new ActiveClvChange(null);
+                return true;
+            case JsonValueKind.String:
+                change = new ActiveClvChange(value.GetString());
+                return true;
+            default:
+                change = null;
+                return false;
+        }
+    }
+
+    /// <summary>Reads the optional default conversion value: absent keeps it, null clears it, a positive number sets it.</summary>
+    private static bool TryReadConversionValueChange(JsonElement value, out DefaultConversionValueChange? change)
+    {
+        switch (value.ValueKind)
+        {
+            case JsonValueKind.Undefined:
+                change = null;
+                return true;
+            case JsonValueKind.Null:
+                change = new DefaultConversionValueChange(null);
+                return true;
+            case JsonValueKind.Number when value.TryGetDecimal(out var number) && IsValidConversionValue(number):
+                change = new DefaultConversionValueChange(number);
+                return true;
+            default:
+                change = null;
+                return false;
+        }
+    }
+
+    private static bool IsValidContactCost(decimal value) =>
+        value is >= 0m and <= InsightsLimits.MaximumEconomicAmount
+        && decimal.Round(value, InsightsLimits.EconomicDecimalPlaces) == value;
+
+    private static bool IsValidConversionValue(decimal value) =>
+        value is > 0m and <= InsightsLimits.MaximumEconomicAmount
+        && decimal.Round(value, InsightsLimits.EconomicDecimalPlaces) == value;
 
     [HttpPost(InsightsRoutes.ModelsSync)]
     [RequiresPermission(Permissions.InsightsMlManage)]

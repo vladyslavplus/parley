@@ -11,5 +11,8 @@ public sealed record PriorityItemRow(
     string Segment,
     decimal? UpliftValue,
     string? UpliftSegment,
+    decimal? ExpectedValue,
+    decimal? ClvValue,
+    string? ClvSegment,
     string[] ReasonCodes,
     string SuggestedAction);

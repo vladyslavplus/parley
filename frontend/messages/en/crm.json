@@ -121,6 +121,8 @@
     "searchPlaceholder": "Search by name, email or phone...",
     "loadError": "Failed to load contacts.",
     "segmentFilterRejected": "This segment cannot filter the contacts right now. Pick another segment or clear the filter.",
+    "clvSegmentNotAvailable": "CLV filtering is not available yet. Run CLV scoring first.",
+    "clvSegmentFilterRejected": "This CLV segment cannot filter the contacts right now. Pick another segment or clear the filter.",
     "segmentTooLarge": "This segment is too large to filter; narrow the list with another filter first",
     "segmentNotCalculated": "Not calculated yet",
     "resetPaging": "Reset paging",
@@ -134,6 +136,8 @@
       "owner": "Owner",
       "tags": "Tags",
       "segment": "Segment",
+      "clvSegment": "CLV segment",
+      "clvValue": "CLV value",
       "created": "Created"
     },
     "empty": {

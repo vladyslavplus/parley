@@ -80,4 +80,24 @@ describe("ReviewStep", () => {
     await waitFor(() => expect(onPrepared).toHaveBeenCalledWith("campaign-1"));
     expect(mocks.prepareCampaign).toHaveBeenCalledWith("campaign-1");
   });
+
+  it("names top expected value targeting and asks for the model snapshot", () => {
+    render(
+      <ReviewStep
+        draft={{
+          ...initialDraft(),
+          name: "Value campaign",
+          templateId: "template-1",
+          targetingMode: "top_expected_value",
+          targetingShareBps: 2500,
+        }}
+        campaignId="campaign-1"
+        flush={() => Promise.resolve(true)}
+        onEditTargeting={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("topExpectedValue · 25%")).toBeInTheDocument();
+    expect(screen.getByText("scoreModelPending")).toBeInTheDocument();
+  });
 });

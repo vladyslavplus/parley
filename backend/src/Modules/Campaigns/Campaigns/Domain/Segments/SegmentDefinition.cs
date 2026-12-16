@@ -18,6 +18,9 @@ public sealed class SegmentDefinition
     /// <summary>RFM segment names. Not evaluated until the insights module provides RFM data; the preview reports this.</summary>
     public List<string> RfmSegments { get; set; } = [];
 
+    /// <summary>CLV segment names. Defaults to an empty list so stored definitions without the field read as open.</summary>
+    public List<string> ClvSegments { get; set; } = [];
+
     /// <summary>Contacts whose last order is at most this many days before the evaluation instant.</summary>
     public int? DaysSinceLastOrder { get; set; }
 }

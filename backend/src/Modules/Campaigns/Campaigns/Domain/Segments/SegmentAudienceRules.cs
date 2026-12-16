@@ -27,6 +27,9 @@ public static class SegmentAudienceRules
     /// <summary>True when the definition sets an RFM filter, which needs insights data.</summary>
     public static bool NeedsRfm(SegmentDefinition definition) => definition.RfmSegments.Count > 0;
 
+    /// <summary>True when the definition sets a CLV segment filter, which needs CLV scores.</summary>
+    public static bool NeedsClv(SegmentDefinition definition) => definition.ClvSegments.Count > 0;
+
     private static bool OwnerMatches(CrmAudienceRow row, SegmentDefinition definition) =>
         definition.OwnerUserIds.Count == 0
         || (row.OwnerUserId is { } owner && definition.OwnerUserIds.Contains(owner));
