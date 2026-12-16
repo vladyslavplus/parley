@@ -27,6 +27,7 @@ import type { CampaignModelSnapshot } from "@/features/campaigns/components/targ
 import { useOrganizationCurrency } from "@/features/deals/hooks/use-organization-currency";
 import { useErrorText } from "@/features/campaigns/hooks/use-error-text";
 import { useCampaignResults } from "@/features/campaigns/hooks/use-campaign-delivery";
+import { CampaignResultCharts } from "@/features/campaigns/results/campaign-result-charts";
 import { formatPValue } from "@/features/campaigns/results/format-p-value";
 import { LiftChart } from "@/features/campaigns/results/lift-chart";
 import {
@@ -385,6 +386,10 @@ export function ResultsPanel({
         ) : (
           <p className="text-xs text-muted-foreground">{t("noInterval")}</p>
         )
+      ) : null}
+
+      {!withheld ? (
+        <CampaignResultCharts campaignId={campaignId} enabled={enabled} />
       ) : null}
 
       <dl className="grid grid-cols-2 gap-4 rounded-[var(--radius-card)] border border-border bg-card/40 p-4 sm:grid-cols-4">

@@ -12,14 +12,14 @@ import {
   type TooltipContentProps,
 } from "recharts";
 
-import { ChartTooltip } from "@/features/insights/components/evaluation/chart-tooltip";
 import {
   AXIS_LINE_COLOR,
   AXIS_TICK,
   CHART_MARGIN,
-  SHARE_TICKS_PERCENT,
   type SeriesStyle,
-} from "@/features/insights/components/evaluation/chart-style";
+} from "@/components/charts/chart-style";
+import { ChartTooltip } from "@/components/charts/chart-tooltip";
+import { SHARE_TICKS_PERCENT } from "@/features/insights/components/evaluation/series-styles";
 import { formatNumber } from "@/lib/formatters";
 
 const VALUE_DIGITS = 2;

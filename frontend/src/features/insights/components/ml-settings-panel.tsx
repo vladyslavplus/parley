@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { Alert } from "@/components/ui/alert";
@@ -9,25 +9,116 @@ import { InfoHint } from "@/components/ui/info-hint";
 import { SimpleSelect } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ERROR_CODES } from "@/constants/error-codes";
+import { ROUTES } from "@/constants/routes";
 import { useErrorText } from "@/features/campaigns/hooks/use-error-text";
 import { toNumber } from "@/features/campaigns/types";
+import { ScoringFreshnessBadge } from "@/features/insights/components/scoring-freshness-badge";
 import {
   useMlSettings,
   useSaveMlSettings,
 } from "@/features/insights/hooks/use-insights";
-import { useScoringModels } from "@/features/insights/hooks/use-scoring";
+import {
+  useScoringModels,
+  useScoringStatus,
+} from "@/features/insights/hooks/use-scoring";
 import {
   resolveMlConflict,
   type MlConflictResolution,
 } from "@/features/insights/lib/ml-conflict";
 import { learnerKeyOf } from "@/features/insights/lib/scoring";
-import type { ScoringModel } from "@/features/insights/types";
+import type { ScoringModel, ScoringStatus } from "@/features/insights/types";
+import { Link } from "@/i18n/navigation";
 import { toApiError } from "@/lib/errors";
+import { formatDateTime, formatNumber } from "@/lib/formatters";
 import { showErrorToast, showSuccessToast } from "@/lib/toasts";
 import { cn } from "@/lib/utils";
 
+const SCORING_KINDS = ["uplift", "clv"] as const;
+
 // Sentinel for "follow the service default model". Saved as `null`.
 const FOLLOW_DEFAULT = "__follow_default__";
+
+function formatLocalHour(hour: number | string, locale: string): string {
+  const value = Math.trunc(toNumber(hour));
+  return `${formatNumber(value, locale, {
+    minimumIntegerDigits: 2,
+    useGrouping: false,
+  })}:00`;
+}
+
+function AutomaticScoringDetails({ status }: { status: ScoringStatus }) {
+  const t = useTranslations("insights.scoring.status");
+  const locale = useLocale();
+  return (
+    <div className="space-y-3">
+      <div className="space-y-1">
+        <div className="flex items-center justify-between gap-4">
+          <span className="text-xs font-medium text-foreground">
+            {t("automatic")}
+          </span>
+          <span className="text-xs tabular-nums text-muted-foreground">
+            {status.scheduleEnabled ? t("on") : t("off")}
+          </span>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {t(status.scheduleEnabled ? "scheduleEnabled" : "scheduleDisabled", {
+            hour: formatLocalHour(status.dailyRunLocalHour, locale),
+          })}
+        </p>
+        {status.ordersChangedAt ? (
+          <p className="text-xs tabular-nums text-muted-foreground">
+            {t("ordersChanged", {
+              when: formatDateTime(status.ordersChangedAt, locale),
+            })}
+          </p>
+        ) : null}
+      </div>
+      <ul className="space-y-3">
+        {SCORING_KINDS.map((kind) => {
+          const kindStatus = status[kind];
+          return (
+            <li
+              key={kind}
+              className="space-y-1 rounded-[var(--radius-control)] border border-border bg-card/40 p-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-medium text-foreground">
+                  {kind === "uplift" ? t("uplift") : t("clv")}
+                </span>
+                <ScoringFreshnessBadge status={kindStatus} showAge />
+              </div>
+              <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-[11px] tabular-nums text-muted-foreground">
+                <span>
+                  {kindStatus.lastCompletedAt
+                    ? t("lastCompleted", {
+                        when: formatDateTime(
+                          kindStatus.lastCompletedAt,
+                          locale,
+                        ),
+                      })
+                    : t("neverCompleted")}
+                </span>
+                {kindStatus.contactsScored !== null ? (
+                  <span>
+                    {t("contactsScored", {
+                      count: Number(kindStatus.contactsScored),
+                    })}
+                  </span>
+                ) : null}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <Link
+        href={ROUTES.settingsMlModels}
+        className="inline-block text-xs font-medium text-info hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        {t("openRegistry")}
+      </Link>
+    </div>
+  );
+}
 
 // The organization's machine learning switch and the uplift model it uses. Admins
 // only; the page checks the permission before this renders, and the server checks
@@ -40,6 +131,7 @@ export function MlSettingsPanel() {
   const errorText = useErrorText();
   const query = useMlSettings(true);
   const models = useScoringModels(true);
+  const status = useScoringStatus(true);
   const save = useSaveMlSettings();
   // The admin's choices and the version they were made against. Null or undefined
   // means "no choice yet": the controls follow the server.
@@ -217,6 +309,23 @@ export function MlSettingsPanel() {
             ? t("model.effective", { version: server.effectiveUpliftVersion })
             : t("model.none")}
         </p>
+      </div>
+
+      <div className="space-y-3 rounded-[var(--radius-card)] border border-border bg-background p-4">
+        <h2 className="text-sm font-semibold text-foreground">
+          {tScoring("status.title")}
+        </h2>
+        {status.isPending && !status.data ? (
+          <div className="space-y-2" aria-hidden="true">
+            <Skeleton className="h-4 w-40" />
+            <Skeleton className="h-16 w-full" />
+            <Skeleton className="h-16 w-full" />
+          </div>
+        ) : status.isError && !status.data ? (
+          <Alert tone="error">{tScoring("status.loadFailed")}</Alert>
+        ) : status.data ? (
+          <AutomaticScoringDetails status={status.data} />
+        ) : null}
       </div>
 
       {conflict?.changedElsewhere ? (

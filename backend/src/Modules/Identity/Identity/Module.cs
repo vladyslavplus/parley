@@ -132,6 +132,7 @@ public static class Module
         services.AddScoped<IUserDirectory, UserDirectory>();
         services.AddScoped<IOrganizationDirectory, OrganizationDirectory>();
         services.AddScoped<IOrganizationCurrencyReader, OrganizationCurrencyReader>();
+        services.AddScoped<IOrganizationTimeZoneReader, OrganizationTimeZoneReader>();
         services.AddScoped<IIdentityDemoSeeder, IdentityDemoSeeder>();
 
         return services;

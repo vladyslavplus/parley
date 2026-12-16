@@ -1,8 +1,12 @@
 "use client";
 
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useLocale } from "next-intl";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { LIMITS } from "@/constants/limits";
 import { queryKeys } from "@/constants/query-keys";
@@ -11,6 +15,7 @@ import { shouldPollProgress } from "@/features/campaigns/progress/progress-state
 import type {
   Campaign,
   CampaignProgress,
+  CampaignResultCharts,
   CampaignResults,
 } from "@/features/campaigns/types";
 import { backendJson, backendVoid } from "@/lib/api/bff-client";
@@ -70,15 +75,46 @@ export function useCampaignResults(id: string, enabled: boolean) {
     );
     setWaiting({ before });
     setTimeout(() => setWaiting(null), LIMITS.resultsRefreshMaxMs);
-    await queryClient.invalidateQueries({
-      queryKey: queryKeys.campaignResults(id),
-    });
+    await Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.campaignResults(id),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.campaignResultCharts(id),
+      }),
+    ]);
   }
 
-  const refreshing =
-    waiting !== null && query.data?.computedAt === waiting.before;
+  const computedAt = query.data?.computedAt ?? null;
+
+  // Once a refresh has moved `computedAt`, the charts read the same recomputed
+  // figures and are refreshed with them.
+  useEffect(() => {
+    if (waiting === null || computedAt === waiting.before) return;
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.campaignResultCharts(id),
+    });
+  }, [computedAt, id, queryClient, waiting]);
+
+  const refreshing = waiting !== null && computedAt === waiting.before;
 
   return { ...query, refresh, refreshing };
+}
+
+export function useCampaignResultCharts(campaignId: string, enabled: boolean) {
+  const locale = useLocale();
+  return useQuery({
+    queryKey: queryKeys.campaignResultCharts(campaignId),
+    queryFn: () =>
+      backendJson<CampaignResultCharts>(
+        BACKEND_PATHS.campaignResultCharts,
+        { locale },
+        { id: campaignId },
+      ),
+    enabled,
+    staleTime: 0,
+    placeholderData: keepPreviousData,
+  });
 }
 
 // Actions of the send step. Starting takes the Idempotency-Key of the current

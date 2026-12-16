@@ -14,6 +14,9 @@ public static class OrderSources
     /// <summary>Recorded by an order CSV import.</summary>
     public const string CsvImport = "csv_import";
 
+    /// <summary>Delivered by the signed inbound order webhook.</summary>
+    public const string Webhook = "webhook";
+
     /// <summary>Every source, in the order the filters list them.</summary>
-    public static IReadOnlyList<string> All { get; } = [DemoSeed, DemoSimulated, Manual, CsvImport];
+    public static IReadOnlyList<string> All { get; } = [DemoSeed, DemoSimulated, Manual, CsvImport, Webhook];
 }

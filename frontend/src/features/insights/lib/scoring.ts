@@ -1,6 +1,7 @@
+import type { BadgeTone } from "@/components/ui/badge";
 import { ERROR_CODES } from "@/constants/error-codes";
 import { LIMITS } from "@/constants/limits";
-import type { ScoringModel } from "@/features/insights/types";
+import type { ScoringFreshness, ScoringModel } from "@/features/insights/types";
 
 // Scoring vocabulary: model provenance, run status, the ML status of the
 // priority list and the message key that explains each one. Unknown codes map
@@ -34,6 +35,66 @@ export const SCORING_RUN_STATUSES = [
   "completed",
   "failed",
 ] as const;
+
+export type FreshnessKey =
+  | "freshness.mlDisabled"
+  | "freshness.noModel"
+  | "freshness.running"
+  | "freshness.neverScored"
+  | "freshness.staleModelChanged"
+  | "freshness.staleOrdersChanged"
+  | "freshness.staleAge"
+  | "freshness.fresh"
+  | "freshness.unknown";
+
+export interface FreshnessMeta {
+  key: FreshnessKey;
+  tone: BadgeTone;
+}
+
+// The closed freshness vocabulary of the API, mapped to its message key and
+// badge tone. Raw server codes are never shown.
+export const SCORING_FRESHNESS: Record<ScoringFreshness, FreshnessMeta> = {
+  ml_disabled: { key: "freshness.mlDisabled", tone: "neutral" },
+  no_model: { key: "freshness.noModel", tone: "neutral" },
+  running: { key: "freshness.running", tone: "info" },
+  never_scored: { key: "freshness.neverScored", tone: "warning" },
+  stale_model_changed: {
+    key: "freshness.staleModelChanged",
+    tone: "warning",
+  },
+  stale_orders_changed: {
+    key: "freshness.staleOrdersChanged",
+    tone: "warning",
+  },
+  stale_age: { key: "freshness.staleAge", tone: "warning" },
+  fresh: { key: "freshness.fresh", tone: "success" },
+};
+
+const UNKNOWN_FRESHNESS: FreshnessMeta = {
+  key: "freshness.unknown",
+  tone: "neutral",
+};
+
+export function freshnessMeta(freshness: string): FreshnessMeta {
+  return own(SCORING_FRESHNESS, freshness) ?? UNKNOWN_FRESHNESS;
+}
+
+// Which freshness states deserve a badge beside the priority list header: a
+// run in progress, a stale or missing score, or a fresh score with its age.
+export function showsPriorityFreshness(
+  freshness: string | undefined,
+  lastCompletedAt: string | null | undefined,
+): boolean {
+  if (freshness === "fresh") return Boolean(lastCompletedAt);
+  return (
+    freshness === "running" ||
+    freshness === "never_scored" ||
+    freshness === "stale_model_changed" ||
+    freshness === "stale_orders_changed" ||
+    freshness === "stale_age"
+  );
+}
 
 // The ML status the priority list reports; `ready` needs no explanation.
 export const ML_STATUS_KEYS = {

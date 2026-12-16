@@ -27,4 +27,10 @@ public static class CrmAuditActions
     public const string TaskDeleted = "crm.task.deleted";
 
     public const string NoteDeleted = "crm.note.deleted";
+
+    public const string OrderWebhookSecretRotated = "crm.order_webhook.secret_rotated";
+
+    public const string OrderWebhookUpdated = "crm.order_webhook.updated";
+
+    public const string OrderWebhookDeleted = "crm.order_webhook.deleted";
 }

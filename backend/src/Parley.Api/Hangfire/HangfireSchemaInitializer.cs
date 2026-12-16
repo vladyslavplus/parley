@@ -15,6 +15,7 @@ using Parley.Insights.Features.Daily;
 using Parley.Insights.Features.Refresh;
 using Parley.Insights.Features.Scoring.Models;
 using Parley.Insights.Features.Scoring.Run;
+using Parley.Insights.Features.Scoring.Schedule;
 using Parley.SharedKernel.BackgroundJobs;
 
 namespace Parley.Api.Hangfire;
@@ -220,6 +221,13 @@ public sealed class HangfireSchemaInitializer(
                 HangfireConstants.InsightsScoringRunSweepJobName,
                 Job.FromExpression<ScoringRunSweepJob>(job => job.ExecuteAsync(null, CancellationToken.None)),
                 HangfireConstants.InsightsScoringRunSweepCron,
+                new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
+
+            // Queues scoring runs when scores are stale by schedule, order change or model change.
+            recurringJobs.AddOrUpdate(
+                HangfireConstants.InsightsScheduledScoringSweepJobName,
+                Job.FromExpression<InsightsScheduledScoringSweepJob>(job => job.ExecuteAsync(null, CancellationToken.None)),
+                HangfireConstants.InsightsScheduledScoringSweepCron,
                 new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
         }
         catch (Exception exception)

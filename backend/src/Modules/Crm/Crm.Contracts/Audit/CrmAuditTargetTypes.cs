@@ -18,4 +18,6 @@ public static class CrmAuditTargetTypes
     public const string Task = "task";
 
     public const string Note = "note";
+
+    public const string OrderWebhook = "order_webhook";
 }

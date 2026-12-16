@@ -16,6 +16,8 @@ export const queryKeys = {
   insightsModels: () => [...queryKeys.all, "insights", "models"] as const,
   insightsScoringRun: (id: string) =>
     [...queryKeys.all, "insights", "scoring-run", id] as const,
+  insightsScoringStatus: () =>
+    [...queryKeys.all, "insights", "scoring-status"] as const,
   contactScores: (contactId: string) =>
     [...queryKeys.all, "contacts", "scores", contactId] as const,
   telegramStatus: () => [...queryKeys.all, "telegram", "status"] as const,
@@ -126,11 +128,14 @@ export const queryKeys = {
     [...queryKeys.all, "campaigns", "progress", id] as const,
   campaignResults: (id: string) =>
     [...queryKeys.all, "campaigns", "results", id] as const,
+  campaignResultCharts: (id: string) =>
+    [...queryKeys.all, "campaigns", "result-charts", id] as const,
   campaignRecipients: (id: string, filters: Record<string, unknown>) =>
     [...queryKeys.all, "campaigns", "recipients", id, filters] as const,
   campaignReview: (id: string) =>
     [...queryKeys.all, "campaigns", "review", id] as const,
   ordersAll: () => [...queryKeys.all, "orders"] as const,
+  orderWebhook: () => [...queryKeys.all, "orders", "webhook"] as const,
   ordersList: (filters?: Record<string, unknown>) =>
     [...queryKeys.all, "orders", "list", filters] as const,
   ordersSummary: (filters?: Record<string, unknown>) =>

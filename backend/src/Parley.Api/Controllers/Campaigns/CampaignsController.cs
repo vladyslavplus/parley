@@ -157,6 +157,17 @@ public sealed class CampaignsController(IMediator mediator, ErrorTextLocalizer e
         return FromResult(result, Ok);
     }
 
+    [HttpGet(CampaignsRoutes.CampaignResultsCharts)]
+    [RequiresPermission(Permissions.CampaignsRead)]
+    [ProducesResponseType<CampaignResultChartsView>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ResultCharts(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await mediator.Send(new GetCampaignResultChartsQuery(id), cancellationToken);
+        return FromResult(result, Ok);
+    }
+
     /// <summary>Queues a fresh attribution of a completed campaign. The result is written by the job; poll the results endpoint.</summary>
     [HttpPost(CampaignsRoutes.CampaignResultsRefresh)]
     [RequiresPermission(Permissions.CampaignsManage)]

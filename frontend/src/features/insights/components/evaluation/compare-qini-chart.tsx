@@ -2,11 +2,11 @@
 
 import { useLocale, useTranslations } from "next-intl";
 
-import { ChartFigure } from "@/features/insights/components/evaluation/chart-figure";
+import { ChartFigure } from "@/components/charts/chart-figure";
 import {
   COMPARE_STYLES,
   SERIES_STYLES,
-} from "@/features/insights/components/evaluation/chart-style";
+} from "@/features/insights/components/evaluation/series-styles";
 import {
   CurveLineChart,
   type CurveRow,
@@ -97,6 +97,7 @@ export function CompareQiniChart({ curves }: { curves: ComparedCurve[] }) {
       title={t("title")}
       description={t("description")}
       ariaLabel={summary}
+      tableToggleLabel={tCharts("dataTable")}
       legend={series.map((item) => ({
         id: item.key,
         name: item.name,

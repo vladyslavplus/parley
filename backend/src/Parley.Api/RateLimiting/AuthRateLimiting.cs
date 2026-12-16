@@ -7,6 +7,7 @@ using Microsoft.Net.Http.Headers;
 using Parley.Api.Localization;
 using Parley.Api.Networking;
 using Parley.Campaigns.Options;
+using Parley.Crm.Options;
 using Parley.Identity.Contracts.Errors;
 using Parley.Identity.Options.RateLimiting;
 using Parley.Notifications.Options;
@@ -46,6 +47,7 @@ public static class AuthRateLimiting
             AddPolicy(limiter, AuthRateLimitPolicies.InvitationAccept, options => options.InvitationAccept);
             AddUnsubscribePolicy(limiter);
             AddTelegramWebhookPolicy(limiter);
+            AddOrderWebhookPolicy(limiter);
         });
 
         return services;
@@ -68,6 +70,29 @@ public static class AuthRateLimiting
                 {
                     PermitLimit = settings.WebhookPermitLimit,
                     Window = settings.WebhookWindow,
+                    QueueLimit = QueueLimit,
+                    AutoReplenishment = true,
+                });
+        });
+    }
+
+    /// <summary>
+    /// The signed order webhook is public and carries no sign-in. Its limit is per client address with a window and permit
+    /// count from <see cref="CrmOrderWebhookOptions"/>, so a flood is stopped before any body is read.
+    /// </summary>
+    private static void AddOrderWebhookPolicy(RateLimiterOptions limiter)
+    {
+        limiter.AddPolicy<string>(CrmRateLimitPolicies.OrderWebhook, httpContext =>
+        {
+            var settings = httpContext.RequestServices.GetRequiredService<IOptions<CrmOrderWebhookOptions>>().Value;
+            var resolver = httpContext.RequestServices.GetRequiredService<ClientAddressResolver>();
+            var address = resolver.Resolve(httpContext)?.ToString() ?? AuthRateLimitPolicies.UnknownClientAddress;
+            return RateLimitPartition.GetFixedWindowLimiter(
+                $"{CrmRateLimitPolicies.OrderWebhook}:{address}",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = settings.PermitLimit,
+                    Window = settings.Window,
                     QueueLimit = QueueLimit,
                     AutoReplenishment = true,
                 });

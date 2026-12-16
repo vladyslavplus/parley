@@ -47,6 +47,7 @@ const SOURCE_LABEL_KEYS = {
   demo_seed: "sources.demoSeed",
   demo_simulated: "sources.demoSimulated",
   csv_import: "sources.csvImport",
+  webhook: "sources.webhook",
 } as const satisfies Record<OrderSource, string>;
 
 const CANCELLATION_LABEL_KEYS = {

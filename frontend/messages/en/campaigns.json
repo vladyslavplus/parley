@@ -404,7 +404,65 @@
       "closed": "Closed on {date}",
       "notStarted": "Not started"
     },
-    "mdeCaution": "A small holdout can only detect large differences. The smallest difference this campaign could detect is shown above; a smaller real effect would not show up as measurable."
+    "mdeCaution": "A small holdout can only detect large differences. The smallest difference this campaign could detect is shown above; a smaller real effect would not show up as measurable.",
+    "charts": {
+      "dataTable": "Data table",
+      "loadFailed": "Could not load the result charts.",
+      "title": "Campaign charts",
+      "emptySeries": "The chart data is not available yet.",
+      "emptyDecilesTitle": "Uplift by score decile",
+      "emptyDeciles": "Score deciles need at least {minimum} targeted recipients with scores. This campaign does not have enough scored recipients yet.",
+      "dayAxis": "Day",
+      "rateAxis": "Conversion rate",
+      "liftAxis": "Lift, percentage points",
+      "decileAxis": "Score decile",
+      "yAxisPp": "Lift, pp",
+      "series": {
+        "treatment": "Treatment (received email)",
+        "holdout": "Holdout",
+        "lift": "Cumulative lift",
+        "interval": "95% interval"
+      },
+      "rates": {
+        "title": "Cumulative conversion rate by arm",
+        "description": "Share of targeted recipients who converted by each day of the attribution window.",
+        "ariaLabel": "Cumulative conversion rate by arm over time: treatment and holdout.",
+        "tableCaption": "Cumulative conversion rate by arm over time",
+        "day": "Day",
+        "date": "Date",
+        "treatmentRate": "Treatment rate",
+        "holdoutRate": "Holdout rate"
+      },
+      "lift": {
+        "title": "Cumulative lift with 95% interval",
+        "description": "Difference in cumulative conversion between treatment and holdout, with its 95% interval. The dashed line is no difference.",
+        "ariaLabel": "Cumulative lift over time with its 95% interval.",
+        "tableCaption": "Cumulative lift with 95% interval over time",
+        "lift": "Lift",
+        "interval": "95% interval"
+      },
+      "deciles": {
+        "title": "Observed uplift by score decile",
+        "description": "Observed difference between treatment and holdout among targeted recipients in each score decile; decile 1 has the highest scores. Whiskers show the 95% interval.",
+        "ariaLabel": "Observed uplift by score decile among targeted recipients.",
+        "tableCaption": "Observed uplift by score decile values",
+        "decile": "Decile",
+        "scoreRange": "Score range",
+        "treatmentCount": "Treatment count",
+        "treatmentRate": "Treatment rate",
+        "holdoutCount": "Holdout count",
+        "holdoutRate": "Holdout rate",
+        "lift": "Observed lift",
+        "interval": "95% interval"
+      },
+      "decileTooltip": "Decile {decile}",
+      "dayTooltip": "Day {day}",
+      "intervalFormat": "[{low}, {high}]",
+      "notAvailable": "—",
+      "units": {
+        "pp": "pp"
+      }
+    }
   },
   "recipients": {
     "title": "Recipients",

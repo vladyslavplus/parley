@@ -1,17 +1,16 @@
 "use client";
 
-import { useTranslations } from "next-intl";
 import { useId, type ReactNode } from "react";
 
-import type { SeriesStyle } from "@/features/insights/components/evaluation/chart-style";
+import type { SeriesStyle } from "@/components/charts/chart-style";
 
-export interface LegendItem {
+export interface ChartLegendItem {
   id: string;
   name: string;
   style: SeriesStyle;
 }
 
-export interface ChartTable {
+export interface ChartTableData {
   caption: string;
   head: string[];
   rows: string[][];
@@ -51,16 +50,17 @@ export function ChartFigure({
   ariaLabel,
   legend,
   table,
+  tableToggleLabel,
   children,
 }: {
   title: string;
   description: string;
   ariaLabel: string;
-  legend: LegendItem[];
-  table: ChartTable;
+  legend: ChartLegendItem[];
+  table: ChartTableData;
+  tableToggleLabel: string;
   children: ReactNode;
 }) {
-  const t = useTranslations("insights.scoring.evaluation.charts");
   const headingId = useId();
   return (
     <section
@@ -86,7 +86,7 @@ export function ChartFigure({
       </div>
       <details className="mt-3 text-xs">
         <summary className="w-fit cursor-pointer rounded-sm text-foreground underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-          {t("dataTable")}
+          {tableToggleLabel}
         </summary>
         {/* Focusable so a keyboard user can scroll a long table. */}
         <div

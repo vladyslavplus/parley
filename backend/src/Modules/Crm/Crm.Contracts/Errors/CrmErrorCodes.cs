@@ -63,6 +63,12 @@ public static class CrmErrorCodes
     public const string OrderAlreadyCancelled = "crm.order.already_cancelled";
     public const string OrderNotCancellable = "crm.order.not_cancellable";
     public const string OrderCurrencyUnknown = "crm.order.currency_unknown";
+    public const string OrderWebhookNotConfigured = "crm.order_webhook.not_configured";
+    public const string OrderWebhookUnauthorized = "crm.order_webhook.unauthorized";
+    public const string OrderWebhookPayloadInvalid = "crm.order_webhook.payload_invalid";
+    public const string OrderWebhookContactRequired = "crm.order_webhook.contact_required";
+    public const string OrderWebhookContactNotFound = "crm.order_webhook.contact_not_found";
+    public const string OrderWebhookContactAmbiguous = "crm.order_webhook.contact_ambiguous";
     public const string ImportNotFound = "crm.import.not_found";
     public const string ImportNotReady = "crm.import.not_ready";
     public const string ImportExpired = "crm.import.expired";

@@ -1102,6 +1102,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/insights/scoring-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ScoringStatusView"];
+                        "application/json": components["schemas"]["ScoringStatusView"];
+                        "text/json": components["schemas"]["ScoringStatusView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/insights/models": {
         parameters: {
             query?: never;
@@ -5717,7 +5765,7 @@ export interface paths {
                     orderedFrom?: string;
                     /** @description Order instant the range ends before, exclusive, ISO 8601 with an offset. Must not be earlier than `orderedFrom`. */
                     orderedTo?: string;
-                    /** @description Only orders of this source: `manual`, `demo_seed`, `demo_simulated` or `csv_import`. */
+                    /** @description Only orders of this source: `manual`, `demo_seed`, `demo_simulated`, `csv_import` or `webhook`. */
                     source?: string;
                     /** @description Cancellation rows: `include` (default), `exclude` or `only`. */
                     cancellations?: string;
@@ -6030,6 +6078,306 @@ export interface paths {
                 };
                 /** @description Conflict */
                 409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/webhooks/orders/{organizationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    organizationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["OrderWebhookReceiptView"];
+                        "application/json": components["schemas"]["OrderWebhookReceiptView"];
+                        "text/json": components["schemas"]["OrderWebhookReceiptView"];
+                    };
+                };
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["OrderWebhookReceiptView"];
+                        "application/json": components["schemas"]["OrderWebhookReceiptView"];
+                        "text/json": components["schemas"]["OrderWebhookReceiptView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Payload Too Large */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orders/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["OrderWebhookConfigView"];
+                        "application/json": components["schemas"]["OrderWebhookConfigView"];
+                        "text/json": components["schemas"]["OrderWebhookConfigView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["UpdateOrderWebhookRequest"];
+                    "text/json": null | components["schemas"]["UpdateOrderWebhookRequest"];
+                    "application/*+json": null | components["schemas"]["UpdateOrderWebhookRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["OrderWebhookConfigView"];
+                        "application/json": components["schemas"]["OrderWebhookConfigView"];
+                        "text/json": components["schemas"]["OrderWebhookConfigView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orders/webhook/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["OrderWebhookSecretView"];
+                        "application/json": components["schemas"]["OrderWebhookSecretView"];
+                        "text/json": components["schemas"]["OrderWebhookSecretView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -8256,6 +8604,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/campaigns/{id}/results/charts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CampaignResultChartsView"];
+                        "application/json": components["schemas"]["CampaignResultChartsView"];
+                        "text/json": components["schemas"]["CampaignResultChartsView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/campaigns/{id}/results/refresh": {
         parameters: {
             query?: never;
@@ -10049,6 +10458,69 @@ export interface components {
              */
             version: null | number | string;
         };
+        /** @description One score decile of the targeted recipients, decile 1 holding the highest scores. */
+        CampaignResultChartDecile: {
+            /** Format: int32 */
+            decile: number | string;
+            /** Format: double */
+            scoreMin: null | number | string;
+            /** Format: double */
+            scoreMax: null | number | string;
+            /** Format: double */
+            scoreMean: null | number | string;
+            /** Format: int64 */
+            treatmentCount: number | string;
+            /** Format: int64 */
+            treatmentConversions: number | string;
+            /** Format: double */
+            treatmentRate: null | number | string;
+            /** Format: int64 */
+            holdoutCount: number | string;
+            /** Format: int64 */
+            holdoutConversions: number | string;
+            /** Format: double */
+            holdoutRate: null | number | string;
+            /** Format: double */
+            lift: null | number | string;
+            /** Format: double */
+            liftCiLow: null | number | string;
+            /** Format: double */
+            liftCiHigh: null | number | string;
+        };
+        /** @description One day of the cumulative conversion and lift series of a campaign. */
+        CampaignResultChartPoint: {
+            /** Format: int32 */
+            day: number | string;
+            /** Format: date */
+            date: string;
+            /** Format: int64 */
+            treatmentConversions: number | string;
+            /** Format: int64 */
+            holdoutConversions: number | string;
+            /** Format: double */
+            treatmentRate: number | string;
+            /** Format: double */
+            holdoutRate: number | string;
+            /** Format: double */
+            lift: number | string;
+            /** Format: double */
+            liftCiLow: number | string;
+            /** Format: double */
+            liftCiHigh: number | string;
+        };
+        /**
+         * @description The result charts of a campaign. `HasResults` is false before the first attribution computed a result, in which
+         *     case both lists are empty. `WindowClosed` says whether the stored result was computed at or after the window end.
+         */
+        CampaignResultChartsView: {
+            /** Format: uuid */
+            campaignId: string;
+            hasResults: boolean;
+            windowClosed: boolean;
+            scoreKind: null | string;
+            series: components["schemas"]["CampaignResultChartPoint"][];
+            deciles: components["schemas"]["CampaignResultChartDecile"][];
+        };
         /** @description One arm: frozen recipients, targeted recipients, conversions, the conversion rate and the net revenue. */
         CampaignResultsArmView: {
             /**
@@ -11378,6 +11850,41 @@ export interface components {
             /** @description True when a cancellation row exists for this order. */
             isCancelled: boolean;
         };
+        /**
+         * @description Configuration of the organization's order webhook. Never carries the signing secret: only its prefix, the signing
+         *     headers, the receiver path and the replay window are shown.
+         */
+        OrderWebhookConfigView: {
+            configured: boolean;
+            enabled: boolean;
+            /** Format: uuid */
+            organizationId: string;
+            endpointPath: string;
+            secretPrefix: null | string;
+            /** Format: date-time */
+            secretRotatedAt: null | string;
+            /** Format: date-time */
+            lastReceivedAt: null | string;
+            timestampHeader: string;
+            signatureHeader: string;
+            /** Format: int32 */
+            replayWindowSeconds: number | string;
+        };
+        /** @description Outcome of an inbound order webhook request. */
+        OrderWebhookReceiptView: {
+            /**
+             * Format: uuid
+             * @description The recorded order, or the existing order on a replay.
+             */
+            orderId: string;
+            /** @description True when an order with the same external reference already existed. */
+            duplicate: boolean;
+        };
+        /** @description The webhook configuration and the raw signing secret, returned only when a secret is issued or rotated. */
+        OrderWebhookSecretView: {
+            config: components["schemas"]["OrderWebhookConfigView"];
+            signingSecret: string;
+        };
         /** @description Settings of an organization as members and administrators read them. */
         OrganizationView: {
             /** Format: uuid */
@@ -11726,6 +12233,47 @@ export interface components {
              */
             count: number | string;
         };
+        /** @description Operational status and freshness of one scoring kind. Carries no ML probabilities. */
+        ScoringKindStatusView: {
+            /** @description Scoring kind: `uplift` or `clv`. */
+            kind: string;
+            /**
+             * @description One of the freshness status values.
+             * @enum {string}
+             */
+            freshness: "ml_disabled" | "no_model" | "running" | "never_scored" | "stale_model_changed" | "stale_orders_changed" | "stale_age" | "fresh";
+            /** @description The model version in use now, or null when unavailable. */
+            effectiveModelVersion: null | string;
+            /**
+             * Format: date-time
+             * @description When the latest completed run of the kind finished.
+             */
+            lastCompletedAt: null | string;
+            /** @description The model version of the latest completed run. */
+            lastCompletedModelVersion: null | string;
+            /**
+             * @description Status of the latest run of the kind.
+             * @enum {string}
+             */
+            lastRunStatus: "queued" | "running" | "completed" | "failed";
+            /**
+             * Format: uuid
+             * @description Identifier of the latest run of the kind.
+             */
+            lastRunId: null | string;
+            /**
+             * Format: uuid
+             * @description Identifier of the active run of the kind, or null.
+             */
+            activeRunId: null | string;
+            /**
+             * Format: int32
+             * @description Contacts scored by the latest completed run.
+             */
+            contactsScored: null | number | string;
+            /** @description True when orders changed after the latest completed run started, or no run completed yet. */
+            ordersChangedSinceLastRun: boolean;
+        };
         /** @description The outcome of an admin refresh of the model registry. */
         ScoringModelsSyncView: {
             /**
@@ -11788,6 +12336,17 @@ export interface components {
             startedAt: string;
             /** Format: date-time */
             finishedAt: null | string;
+        };
+        /** @description Operational freshness of both scoring kinds, the schedule settings and the latest order change instant. */
+        ScoringStatusView: {
+            mlEnabled: boolean;
+            scheduleEnabled: boolean;
+            /** Format: int32 */
+            dailyRunLocalHour: number | string;
+            /** Format: date-time */
+            ordersChangedAt: null | string;
+            uplift: components["schemas"]["ScoringKindStatusView"];
+            clv: components["schemas"]["ScoringKindStatusView"];
         };
         /** @description Global search result, best match first, capped by the search result limit. */
         SearchResponse: {
@@ -12189,6 +12748,10 @@ export interface components {
             /** Format: int64 */
             version: null | number | string;
             items: null | components["schemas"]["NotificationPreferenceChangeRequest"][];
+        };
+        /** @description Body of the order webhook update: whether the receiver accepts signed orders. */
+        UpdateOrderWebhookRequest: {
+            enabled: boolean;
         };
         /** @description Body of `PUT /organizations/{id}`. */
         UpdateOrganizationRequest: {

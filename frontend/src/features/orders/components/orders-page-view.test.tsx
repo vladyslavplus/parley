@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -66,6 +66,20 @@ const PAGE = {
       cancelledOrderId: "o3",
       source: "manual",
     },
+    {
+      id: "o3",
+      contactId: "c2",
+      contactName: "Grace Hopper",
+      externalRef: "WEB-2003",
+      orderedAt: "2026-03-07T10:00:00Z",
+      totalAmount: 240,
+      currency: "USD",
+      lineCount: 2,
+      isCancellation: false,
+      isCancelled: false,
+      cancelledOrderId: null,
+      source: "webhook",
+    },
   ],
   nextCursor: null,
 };
@@ -127,6 +141,8 @@ describe("orders page", () => {
     );
     expect(screen.getByText("$1,154.50")).toBeInTheDocument();
     expect(screen.getByText("Net revenue")).toBeInTheDocument();
+    expect(screen.getByText("WEB-2003")).toBeInTheDocument();
+    expect(screen.getByText(crmEn.orders.sources.webhook)).toBeInTheDocument();
     expect(mockBackendJson).toHaveBeenCalledWith(
       "/orders/summary",
       expect.any(Object),
@@ -137,6 +153,21 @@ describe("orders page", () => {
     expect(
       screen.queryByRole("button", { name: "Cancel order INV-1001" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("lists the webhook order source in the source filter", async () => {
+    renderPage(newClient());
+
+    expect(await screen.findByText("INV-1001")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: crmEn.filters.button }));
+    fireEvent.click(
+      screen.getByRole("button", { name: crmEn.orders.filters.source }),
+    );
+    expect(
+      await screen.findByRole("option", {
+        name: crmEn.orders.sources.webhook,
+      }),
+    ).toBeInTheDocument();
   });
 
   it("offers recording and cancelling to orders.write, never on cancellation rows", async () => {
@@ -150,12 +181,15 @@ describe("orders page", () => {
     expect(
       screen.getByRole("button", { name: "Record order" }),
     ).toBeInTheDocument();
-    // One cancel action: the normal order has it, the cancellation row does not.
+    // The two active orders have a cancel action; the cancellation row does not.
     expect(
       screen.getAllByRole("button", { name: /^Cancel order / }),
-    ).toHaveLength(1);
+    ).toHaveLength(2);
     expect(
       screen.getByRole("button", { name: "Cancel order INV-1001" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Cancel order WEB-2003" }),
     ).toBeInTheDocument();
   });
 });

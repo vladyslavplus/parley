@@ -8,6 +8,8 @@ using Parley.Crm.Features.Contacts.Exports.Shared;
 using Parley.Crm.Features.CustomFields.Shared;
 using Parley.Crm.Features.Imports.Shared;
 using Parley.Crm.Shared.CustomFields;
+using Parley.Insights.Domain.Ml;
+using Parley.Insights.Features.Scoring.Status;
 
 namespace Parley.Api.Startup.OpenApi;
 
@@ -48,6 +50,11 @@ public sealed class StringEnumSchemaTransformer : IOpenApiSchemaTransformer
                 [JsonNames.EntityType] = CustomFieldRules.EntityTypes,
                 [JsonNames.FieldType] = CustomFieldRules.FieldTypes,
             },
+            [typeof(ScoringKindStatusView)] = new Dictionary<string, IReadOnlyList<string>>
+            {
+                [JsonNames.Freshness] = ScoringFreshnessStatuses.All,
+                [JsonNames.LastRunStatus] = ScoringRunStatuses.All,
+            },
         };
 
     public Task TransformAsync(OpenApiSchema schema, OpenApiSchemaTransformerContext context, CancellationToken cancellationToken)
@@ -85,5 +92,9 @@ public sealed class StringEnumSchemaTransformer : IOpenApiSchemaTransformer
         public const string DuplicateMode = "duplicateMode";
 
         public const string Action = "action";
+
+        public const string Freshness = "freshness";
+
+        public const string LastRunStatus = "lastRunStatus";
     }
 }

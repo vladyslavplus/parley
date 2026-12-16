@@ -19,6 +19,9 @@ export const AUDIT_ACTIONS = [
   "crm.contacts.exported",
   "crm.contacts.imported",
   "crm.orders.imported",
+  "crm.order_webhook.secret_rotated",
+  "crm.order_webhook.updated",
+  "crm.order_webhook.deleted",
 ] as const;
 
 export type AuditActionCode = (typeof AUDIT_ACTIONS)[number];

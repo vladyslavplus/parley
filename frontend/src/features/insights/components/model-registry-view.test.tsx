@@ -54,6 +54,13 @@ vi.mock("@/features/insights/hooks/use-scoring", () => ({
   useScoringModels: () => ({ isPending: false, isError: false, data: rows }),
   useMlStatus: () => ({ data: { mlStatus: "ready" } }),
   useSyncScoringModels: () => ({ mutate: vi.fn(), isPending: false }),
+  useScoringStatus: () => ({
+    isPending: false,
+    isError: false,
+    data: null,
+  }),
+  useScoringRun: () => ({ data: undefined, isError: false }),
+  useStartScoringRun: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock("@/features/session/components/can", () => ({
   useCan: () => false,

@@ -467,6 +467,34 @@
       "activated": "{version} is now the uplift model in use.",
       "conflict": "The ML settings changed elsewhere. Reloaded; try again.",
       "activateFailed": "Could not change the model in use."
+    },
+    "freshness": {
+      "fresh": "Fresh",
+      "running": "Scoring in progress",
+      "neverScored": "Never scored",
+      "staleModelChanged": "Model changed",
+      "staleOrdersChanged": "Orders changed",
+      "staleAge": "Refresh due",
+      "mlDisabled": "ML is off",
+      "noModel": "No model",
+      "unknown": "Status unavailable"
+    },
+    "status": {
+      "title": "Automatic scoring & freshness",
+      "loading": "Loading scoring status...",
+      "loadFailed": "Could not load the scoring status.",
+      "automatic": "Automatic scoring",
+      "on": "On",
+      "off": "Off",
+      "scheduleEnabled": "Scores refresh daily around {hour} local organization time and when orders or the model change.",
+      "scheduleDisabled": "Automatic scoring is off. When on, it runs daily around {hour} local organization time; runs can still be started manually.",
+      "ordersChanged": "Orders last changed: {when}",
+      "uplift": "Uplift",
+      "clv": "Lifetime value",
+      "lastCompleted": "Last completed: {when}",
+      "neverCompleted": "No completed run yet",
+      "contactsScored": "{count, plural, one {# contact scored} other {# contacts scored}}",
+      "openRegistry": "Open model registry & manual run"
     }
   }
 }

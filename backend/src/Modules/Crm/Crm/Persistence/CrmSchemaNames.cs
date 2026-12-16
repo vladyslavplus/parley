@@ -34,6 +34,10 @@ public static class CrmSchemaNames
 
     public const string OrdersTable = "orders";
 
+    public const string OrderWebhooksTable = "order_webhooks";
+
+    public const string OrderWebhookOrganizationIndex = "ux_order_webhooks_organization_id";
+
     public const string OrderContactIndex = "ix_orders_organization_id_contact_id_ordered_at";
 
     public const string OrderSourceIndex = "ux_orders_organization_id_source_external_ref";

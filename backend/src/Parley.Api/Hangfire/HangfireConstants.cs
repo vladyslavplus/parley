@@ -45,6 +45,11 @@ public static class HangfireConstants
     /// <summary>Every 10 minutes: an abandoned run blocks its kind until the sweep fails it, so the sweep runs often.</summary>
     public const string InsightsScoringRunSweepCron = "*/10 * * * *";
 
+    public const string InsightsScheduledScoringSweepJobName = "insights-scheduled-scoring-sweep";
+
+    /// <summary>Every 15 minutes: the order-change debounce and local daily schedule are checked against this tick.</summary>
+    public const string InsightsScheduledScoringSweepCron = "*/15 * * * *";
+
     /// <summary>Cron of the daily attribution sweep, 04:00 UTC.</summary>
     public const string DailyAttributionCron = "0 4 * * *";
 

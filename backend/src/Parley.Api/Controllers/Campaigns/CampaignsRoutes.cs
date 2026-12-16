@@ -31,6 +31,8 @@ public static class CampaignsRoutes
 
     public const string CampaignResults = "campaigns/{id:guid}/results";
 
+    public const string CampaignResultsCharts = "campaigns/{id:guid}/results/charts";
+
     public const string CampaignResultsRefresh = "campaigns/{id:guid}/results/refresh";
 
     public const string CampaignRecipients = "campaigns/{id:guid}/recipients";

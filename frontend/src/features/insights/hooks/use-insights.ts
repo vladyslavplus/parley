@@ -108,12 +108,16 @@ export function useSaveMlSettings() {
       }),
     onSuccess: async (saved) => {
       queryClient.setQueryData(queryKeys.insightsMlSettings(), saved);
-      // The model in use changes which registry row is marked active.
+      // The model in use changes which registry row is marked active, and the
+      // freshness status depends on the switch and the active version.
       await Promise.all([
         queryClient.invalidateQueries({
           queryKey: queryKeys.insightsMlSettings(),
         }),
         queryClient.invalidateQueries({ queryKey: queryKeys.insightsModels() }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.insightsScoringStatus(),
+        }),
       ]);
     },
   });

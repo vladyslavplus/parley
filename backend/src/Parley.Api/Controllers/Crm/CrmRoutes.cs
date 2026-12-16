@@ -77,6 +77,12 @@ public static class CrmRoutes
     public const string OrderCancel = "orders/{id:guid}/cancel";
     public const string OrdersSummary = "orders/summary";
 
+    public const string OrderWebhook = "orders/webhook";
+
+    public const string OrderWebhookRotate = "orders/webhook/rotate";
+
+    public const string OrderWebhookIngest = Parley.Crm.Domain.Webhooks.OrderWebhookEndpoints.IngestTemplate;
+
     public const string OrderImportsPreview = "orders/imports/preview";
 
     public const string OrderImports = "orders/imports";

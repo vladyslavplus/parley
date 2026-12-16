@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
+import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import insightsEn from "../../../../messages/en/insights.json";
@@ -53,6 +54,45 @@ vi.mock("@/features/insights/hooks/use-insights", () => ({
 }));
 vi.mock("@/features/insights/hooks/use-scoring", () => ({
   useScoringModels: () => ({ data: models }),
+  useScoringStatus: () => ({
+    isPending: false,
+    isError: false,
+    data: {
+      mlEnabled: true,
+      scheduleEnabled: true,
+      dailyRunLocalHour: 3,
+      ordersChangedAt: null,
+      uplift: {
+        kind: "uplift",
+        freshness: "fresh",
+        effectiveModelVersion: "uplift-available",
+        lastCompletedAt: "2026-12-15T10:00:00Z",
+        lastCompletedModelVersion: "uplift-available",
+        lastRunStatus: "completed",
+        lastRunId: "run-1",
+        activeRunId: null,
+        contactsScored: 42,
+        ordersChangedSinceLastRun: false,
+      },
+      clv: {
+        kind: "clv",
+        freshness: "never_scored",
+        effectiveModelVersion: null,
+        lastCompletedAt: null,
+        lastCompletedModelVersion: null,
+        lastRunStatus: "completed",
+        lastRunId: null,
+        activeRunId: null,
+        contactsScored: null,
+        ordersChangedSinceLastRun: false,
+      },
+    },
+  }),
+}));
+vi.mock("@/i18n/navigation", () => ({
+  Link: ({ href, children }: { href: string; children: ReactNode }) => (
+    <a href={href}>{children}</a>
+  ),
 }));
 vi.mock("@/features/campaigns/hooks/use-error-text", () => ({
   useErrorText: () => (error: unknown) => String(error),
@@ -104,6 +144,21 @@ describe("ML settings model picker", () => {
       name: /uplift-unavailable · S-learner/,
     });
     expect(other.textContent).not.toContain(insightsEn.scoring.serviceDefault);
+  });
+
+  it("shows the automatic scoring schedule and both freshness states", () => {
+    renderPanel();
+
+    expect(
+      screen.getByText(insightsEn.scoring.status.title),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/03:00/)).toBeInTheDocument();
+    expect(
+      screen.getByText(insightsEn.scoring.freshness.fresh),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(insightsEn.scoring.freshness.neverScored),
+    ).toBeInTheDocument();
   });
 
   it("lists an unavailable model but does not let it be chosen", async () => {

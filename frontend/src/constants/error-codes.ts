@@ -59,6 +59,7 @@ export const ERROR_CODES = {
   orderExternalRefTaken: "crm.order.external_ref_taken",
   orderAlreadyCancelled: "crm.order.already_cancelled",
   orderNotCancellable: "crm.order.not_cancellable",
+  orderWebhookNotConfigured: "crm.order_webhook.not_configured",
   taskAssigneeNotAllowed: "crm.task.assignee_not_allowed",
   taskSubjectNotFound: "crm.task.subject_not_found",
 } as const;

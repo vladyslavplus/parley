@@ -5,6 +5,8 @@ import type { Schemas } from "@/lib/api/schemas";
 export type Order = Schemas["OrderView"];
 export type OrderPage = Schemas["KeysetCursorPageOfOrderView"];
 export type OrdersSummary = Schemas["OrdersSummaryView"];
+export type OrderWebhookConfig = Schemas["OrderWebhookConfigView"];
+export type OrderWebhookSecret = Schemas["OrderWebhookSecretView"];
 
 export const ORDER_SORTS = ["ordered", "amount"] as const;
 export type OrderSort = (typeof ORDER_SORTS)[number];
@@ -15,6 +17,7 @@ export const ORDER_SOURCES = [
   "demo_seed",
   "demo_simulated",
   "csv_import",
+  "webhook",
 ] as const;
 export type OrderSource = (typeof ORDER_SOURCES)[number];
 

@@ -193,7 +193,10 @@
       "crm_company_restored": "Company restored",
       "crm_contacts_exported": "Contacts exported",
       "crm_contacts_imported": "Contacts imported",
-      "crm_orders_imported": "Orders imported"
+      "crm_orders_imported": "Orders imported",
+      "crm_order_webhook_secret_rotated": "Order webhook secret rotated",
+      "crm_order_webhook_updated": "Order webhook updated",
+      "crm_order_webhook_deleted": "Order webhook deleted"
     },
     "invalidDateRange": "The start date must not be after the end date.",
     "empty": "No events yet.",
