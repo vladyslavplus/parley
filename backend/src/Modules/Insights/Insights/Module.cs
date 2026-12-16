@@ -28,6 +28,7 @@ using Parley.Insights.Features.Scores;
 using Parley.Insights.Features.Scoring.Client;
 using Parley.Insights.Features.Scoring.Models;
 using Parley.Insights.Features.Scoring.Run;
+using Parley.Insights.Features.Scoring.Schedule;
 using Parley.Insights.Options;
 using Parley.Insights.Persistence;
 using Parley.SharedKernel.Idempotency.Persistence;
@@ -76,6 +77,7 @@ public static class Module
         services.AddScoped<ScoringModelsSyncScheduler>();
         services.AddScoped<ScoringRunAbandonment>();
         services.AddScoped<ScoringRunSweepJob>();
+        services.AddScoped<InsightsScheduledScoringSweepJob>();
         services.AddScoped<InsightsDataRefreshJob>();
         services.AddScoped<InsightsDataRefreshSweepJob>();
         services.AddScoped<InsightsDataRefreshScheduler>();
@@ -120,6 +122,10 @@ public static class Module
         services.AddOptions<InsightsScoringOptions>()
             .Bind(configuration.GetSection(InsightsScoringOptions.SectionName))
             .Validate(InsightsOptionRules.ScoringIsValid, "Insights:Scoring needs an absolute http or https base address, valid timeouts, a batch of at most 1000, an evaluation cache lifetime of 1 to 3600 seconds, a rejected share between 0 and 1, a horizon of at most 3650 days and a queue name.")
+            .ValidateOnStart();
+        services.AddOptions<InsightsScoringScheduleOptions>()
+            .Bind(configuration.GetSection(InsightsScoringScheduleOptions.SectionName))
+            .Validate(InsightsOptionRules.ScoringScheduleIsValid, "Insights:Scoring:Schedule needs a local hour from 0 to 23, a debounce and interval up to 24 hours and a staleness between 1 hour and 30 days.")
             .ValidateOnStart();
     }
 

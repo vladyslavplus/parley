@@ -69,6 +69,11 @@ vi.mock("@/features/campaigns/hooks/use-campaign-delivery", () => ({
     refreshing: false,
     refresh: vi.fn(),
   }),
+  // The charts are withheld while provisional or unreliable, so the hook must
+  // not be reached by these tests at all.
+  useCampaignResultCharts: () => {
+    throw new Error("charts must stay withheld");
+  },
 }));
 vi.mock("@/features/campaigns/hooks/use-error-text", () => ({
   useErrorText: () => (error: unknown) => String(error),

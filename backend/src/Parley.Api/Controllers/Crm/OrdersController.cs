@@ -27,7 +27,7 @@ public sealed class OrdersController(IMediator mediator, ErrorTextLocalizer erro
     /// <param name="companyId">Only orders of contacts of this company.</param>
     /// <param name="orderedFrom">Earliest order instant, inclusive, ISO 8601 with an offset. Clients convert a calendar day in their own time zone to an instant.</param>
     /// <param name="orderedTo">Order instant the range ends before, exclusive, ISO 8601 with an offset. Must not be earlier than <c>orderedFrom</c>.</param>
-    /// <param name="source">Only orders of this source: <c>manual</c>, <c>demo_seed</c>, <c>demo_simulated</c> or <c>csv_import</c>.</param>
+    /// <param name="source">Only orders of this source: <c>manual</c>, <c>demo_seed</c>, <c>demo_simulated</c>, <c>csv_import</c> or <c>webhook</c>.</param>
     /// <param name="cancellations">Cancellation rows: <c>include</c> (default), <c>exclude</c> or <c>only</c>.</param>
     /// <param name="sort">Sort field.</param>
     /// <param name="order">Sort direction, <c>asc</c> or <c>desc</c>.</param>

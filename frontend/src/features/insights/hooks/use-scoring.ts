@@ -1,6 +1,11 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useLocale } from "next-intl";
 
 import { queryKeys } from "@/constants/query-keys";
@@ -13,6 +18,7 @@ import type {
   PriorityPage,
   ScoringModel,
   ScoringRun,
+  ScoringStatus,
 } from "@/features/insights/types";
 import { BACKEND_PATHS } from "@/constants/routes";
 import { backendJson } from "@/lib/api/bff-client";
@@ -57,6 +63,20 @@ export function useMlStatus(enabled: boolean) {
         query: { limit: 1 },
       }),
     enabled,
+  });
+}
+
+// Operational freshness of both scoring kinds and the schedule settings.
+export function useScoringStatus(enabled = true) {
+  const locale = useLocale();
+  return useQuery({
+    queryKey: queryKeys.insightsScoringStatus(),
+    queryFn: () =>
+      backendJson<ScoringStatus>(BACKEND_PATHS.insightsScoringStatus, {
+        locale,
+      }),
+    enabled,
+    placeholderData: keepPreviousData,
   });
 }
 

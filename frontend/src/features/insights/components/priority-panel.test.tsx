@@ -59,6 +59,24 @@ vi.mock("@/features/insights/hooks/use-scoring", () => ({
       },
     ],
   }),
+  useScoringStatus: () => ({
+    data: {
+      mlEnabled: true,
+      scheduleEnabled: true,
+      dailyRunLocalHour: 3,
+      ordersChangedAt: null,
+      uplift: {
+        kind: "uplift",
+        freshness: "fresh",
+        lastCompletedAt: "2026-12-15T10:00:00Z",
+      },
+      clv: {
+        kind: "clv",
+        freshness: "fresh",
+        lastCompletedAt: "2026-12-15T10:00:00Z",
+      },
+    },
+  }),
 }));
 vi.mock("@/features/crm/hooks/use-contacts", () => ({
   useContacts: () => ({ data: { items: [{ id: "c-1" }] } }),

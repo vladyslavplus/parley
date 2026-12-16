@@ -105,6 +105,16 @@ public static class InsightsOptionRules
         return !string.IsNullOrWhiteSpace(options.QueueName);
     }
 
+    /// <summary>The scheduled scoring options keep the hour, debounce, interval and staleness in their ranges.</summary>
+    public static bool ScoringScheduleIsValid(InsightsScoringScheduleOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        return options.DailyRunLocalHour is >= InsightsScoringScheduleOptions.MinimumDailyRunLocalHour and <= InsightsScoringScheduleOptions.MaximumDailyRunLocalHour
+            && options.ChangeDebounce >= TimeSpan.Zero && options.ChangeDebounce <= InsightsScoringScheduleOptions.MaximumChangeDebounce
+            && options.MinimumInterval >= TimeSpan.Zero && options.MinimumInterval <= InsightsScoringScheduleOptions.MaximumMinimumInterval
+            && options.StaleAfter >= InsightsScoringScheduleOptions.MinimumStaleAfter && options.StaleAfter <= InsightsScoringScheduleOptions.MaximumStaleAfter;
+    }
+
     /// <summary>The refresh debounce is between zero and the maximum, so a refresh is never held for long after an order.</summary>
     public static bool RefreshIsValid(InsightsRefreshOptions options)
     {

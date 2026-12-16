@@ -193,7 +193,10 @@
       "crm_company_restored": "Відновлено компанію",
       "crm_contacts_exported": "Експортовано контакти",
       "crm_contacts_imported": "Імпортовано контакти",
-      "crm_orders_imported": "Імпортовано замовлення"
+      "crm_orders_imported": "Імпортовано замовлення",
+      "crm_order_webhook_secret_rotated": "Змінено секрет вебхука замовлень",
+      "crm_order_webhook_updated": "Оновлено вебхук замовлень",
+      "crm_order_webhook_deleted": "Видалено вебхук замовлень"
     },
     "invalidDateRange": "Початкова дата не може бути пізнішою за кінцеву дату.",
     "empty": "Подій ще немає.",

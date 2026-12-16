@@ -303,6 +303,24 @@
   <data name="crm.order.currency_unknown" xml:space="preserve">
     <value>Валюту організації не задано.</value>
   </data>
+  <data name="crm.order_webhook.not_configured" xml:space="preserve">
+    <value>Вебхук замовлень не налаштовано.</value>
+  </data>
+  <data name="crm.order_webhook.unauthorized" xml:space="preserve">
+    <value>Підпис вебхука відсутній або недійсний.</value>
+  </data>
+  <data name="crm.order_webhook.payload_invalid" xml:space="preserve">
+    <value>Тіло запиту вебхука недійсне.</value>
+  </data>
+  <data name="crm.order_webhook.contact_required" xml:space="preserve">
+    <value>Тіло запиту вебхука має вказувати контакт за зовнішнім ідентифікатором або електронною поштою.</value>
+  </data>
+  <data name="crm.order_webhook.contact_not_found" xml:space="preserve">
+    <value>Контакт, вказаний у вебхуку, не знайдено.</value>
+  </data>
+  <data name="crm.order_webhook.contact_ambiguous" xml:space="preserve">
+    <value>Кілька контактів відповідають зовнішньому ідентифікатору у вебхуку.</value>
+  </data>
   <data name="crm.demo.deal_suffix.reorder" xml:space="preserve">
     <value>Повторне замовлення</value>
   </data>

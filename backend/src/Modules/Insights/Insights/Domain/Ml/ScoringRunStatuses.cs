@@ -16,4 +16,7 @@ public static class ScoringRunStatuses
     /// query binds the span overload of <c>Contains</c>, which the provider cannot translate.
     /// </summary>
     public static readonly IReadOnlyList<string> Active = [Queued, Running];
+
+    /// <summary>Every run status.</summary>
+    public static IReadOnlyList<string> All { get; } = [Queued, Running, Completed, Failed];
 }

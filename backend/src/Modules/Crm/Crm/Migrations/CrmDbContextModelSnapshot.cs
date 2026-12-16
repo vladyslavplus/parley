@@ -1121,6 +1121,45 @@ namespace Parley.Crm.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Parley.Crm.Domain.Webhooks.OrderWebhook", b =>
+                {
+                    b.HasBaseType("Parley.SharedKernel.Persistence.Entities.BusinessEntity");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("enabled");
+
+                    b.Property<DateTime?>("LastReceivedAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("last_received_at");
+
+                    b.Property<string>("SecretPrefix")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("secret_prefix");
+
+                    b.Property<DateTime>("SecretRotatedAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("secret_rotated_at");
+
+                    b.Property<string>("SigningSecret")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("signing_secret");
+
+                    b.Property<Guid>("UpdatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by_user_id");
+
+                    b.HasIndex("OrganizationId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_order_webhooks_organization_id");
+
+                    b.ToTable("order_webhooks", "crm");
+                });
+
             modelBuilder.Entity("Parley.SharedKernel.Idempotency.Persistence.IdempotencyKey", b =>
                 {
                     b.HasBaseType("Parley.SharedKernel.Persistence.Entities.BusinessEntity");

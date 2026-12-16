@@ -42,6 +42,15 @@ public static class CrmLimits
     /// <summary>Largest order total: below 2^53 hundredths, so every amount is an exact JSON number in the browser.</summary>
     public const decimal OrderTotalMaximum = 999_999_999_999.99m;
 
+    /// <summary>Largest raw body of an inbound order webhook request.</summary>
+    public const int OrderWebhookMaximumBodyBytes = 256 * 1024;
+
+    /// <summary>Column length of a webhook signing secret.</summary>
+    public const int OrderWebhookSecretMaximumLength = 128;
+
+    /// <summary>Column length of the displayed prefix of a webhook signing secret.</summary>
+    public const int OrderWebhookSecretPrefixMaximumLength = 16;
+
 
     /// <summary>
     /// Most contacts one segment filter of the contact list reads. A larger segment answers with a validation failure on

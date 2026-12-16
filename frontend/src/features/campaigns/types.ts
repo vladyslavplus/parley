@@ -16,6 +16,9 @@ export type CampaignReview = Schemas["CampaignReviewView"];
 export type CampaignProgress = Schemas["CampaignProgressView"];
 export type CampaignResults = Schemas["CampaignResultsView"];
 export type CampaignResultsArm = Schemas["CampaignResultsArmView"];
+export type CampaignResultCharts = Schemas["CampaignResultChartsView"];
+export type CampaignResultChartPoint = Schemas["CampaignResultChartPoint"];
+export type CampaignResultChartDecile = Schemas["CampaignResultChartDecile"];
 export type CampaignRecipient = Schemas["CampaignRecipientView"];
 export type CampaignRecipientPage =
   Schemas["KeysetCursorPageOfCampaignRecipientView"];

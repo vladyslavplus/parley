@@ -14,14 +14,14 @@ import {
   type TooltipContentProps,
 } from "recharts";
 
-import { ChartFigure } from "@/features/insights/components/evaluation/chart-figure";
+import { ChartFigure } from "@/components/charts/chart-figure";
 import {
   AXIS_LINE_COLOR,
   AXIS_TICK,
   CHART_MARGIN,
-  SERIES_STYLES,
-} from "@/features/insights/components/evaluation/chart-style";
-import { ChartTooltip } from "@/features/insights/components/evaluation/chart-tooltip";
+} from "@/components/charts/chart-style";
+import { ChartTooltip } from "@/components/charts/chart-tooltip";
+import { SERIES_STYLES } from "@/features/insights/components/evaluation/series-styles";
 import {
   toPercentScale,
   type EvaluationDecile,
@@ -102,6 +102,7 @@ export function DecileChart({ deciles }: { deciles: EvaluationDecile[] }) {
       description={t("deciles.description")}
       ariaLabel={summary}
       legend={legend}
+      tableToggleLabel={t("dataTable")}
       table={{
         caption: t("deciles.tableCaption"),
         head: [

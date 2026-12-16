@@ -69,6 +69,14 @@ public static class Module
                 options => options.FutureTolerance >= TimeSpan.Zero && options.FutureTolerance <= CrmOrderOptions.MaximumFutureTolerance,
                 "Crm:Orders future tolerance is out of range.")
             .ValidateOnStart();
+        services.AddOptions<CrmOrderWebhookOptions>()
+            .Bind(configuration.GetSection(CrmOrderWebhookOptions.SectionName))
+            .Validate(
+                options => options.ReplayWindow > TimeSpan.Zero && options.ReplayWindow <= CrmOrderWebhookOptions.MaximumReplayWindow,
+                "Crm:OrderWebhook replay window is out of range.")
+            .Validate(options => options.PermitLimit >= 1, "Crm:OrderWebhook permit limit must be positive.")
+            .Validate(options => options.Window > TimeSpan.Zero, "Crm:OrderWebhook window must be positive.")
+            .ValidateOnStart();
         services.AddSingleton<ContactExportStorage>();
         services.AddScoped<ContactExportScheduler>();
         services.AddSingleton<CrmImportStorage>();

@@ -98,6 +98,8 @@ export const LIMITS = {
   resultsRefreshMaxMs: 30_000,
   // Decimals shown for rates and lifts, in percent / percentage points.
   resultsPercentDigits: 1,
+  // Mirror CampaignChartConstants.MinimumScoredRecipientsForDeciles.
+  campaignChartMinimumScoredRecipients: 10,
   // A p-value below the floor is shown as "< floor", never as 0.
   pValueFloor: 0.001,
   pValueDigits: 3,

@@ -16,7 +16,10 @@ import { Alert } from "@/components/ui/alert";
 import { InfoHint } from "@/components/ui/info-hint";
 import { PERMISSIONS } from "@/constants/permissions";
 import { contactRecordRoute } from "@/constants/routes";
-import { useScoringModels } from "@/features/insights/hooks/use-scoring";
+import {
+  useScoringModels,
+  useScoringStatus,
+} from "@/features/insights/hooks/use-scoring";
 import { readSegmentRules } from "@/features/insights/lib/segment-rules";
 import { formatThresholdPoints } from "@/features/insights/lib/score-format";
 import { useErrorText } from "@/features/campaigns/hooks/use-error-text";
@@ -87,6 +90,7 @@ export function PriorityPanel() {
   const anyContact = useContacts({ limit: 1 }, { enabled: canReadContacts });
   const [taskFor, setTaskFor] = useState<PriorityItem | null>(null);
   const models = useScoringModels(canViewNumbers);
+  const scoringStatus = useScoringStatus(true);
   // The thresholds come from the active model's own manifest, never typed here.
   const segmentRules = readSegmentRules(
     models.data?.find((model) => model.kind === "uplift" && model.isActive)
@@ -379,6 +383,8 @@ export function PriorityPanel() {
         mlStatus={query.data?.mlStatus}
         modelProvenance={query.data?.modelProvenance}
         canRun={canRunScoring}
+        upliftFreshness={scoringStatus.data?.uplift.freshness}
+        upliftLastCompletedAt={scoringStatus.data?.uplift.lastCompletedAt}
       />
 
       {newOrganization ? (

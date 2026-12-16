@@ -18,6 +18,7 @@ using Parley.Insights.Features.Scoring.Models;
 using Parley.Insights.Features.Scoring.Read;
 using Parley.Insights.Features.Scoring.Shared;
 using Parley.Insights.Features.Scoring.Start;
+using Parley.Insights.Features.Scoring.Status;
 using Parley.SharedKernel.Authorization;
 using Parley.SharedKernel.Errors;
 using Parley.SharedKernel.Results;
@@ -162,6 +163,16 @@ public sealed class InsightsController(IMediator mediator, ErrorTextLocalizer er
     public async Task<IActionResult> GetScoringRun([FromRoute] Guid scoringRunId, CancellationToken cancellationToken)
     {
         var result = await mediator.Send(new GetScoringRunQuery(scoringRunId), cancellationToken);
+        return FromResult(result, Ok);
+    }
+
+    [HttpGet(InsightsRoutes.ScoringStatus)]
+    [RequiresPermission(Permissions.InsightsView)]
+    [ProducesResponseType<ScoringStatusView>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> ScoringStatus(CancellationToken cancellationToken)
+    {
+        var result = await mediator.Send(new GetScoringStatusQuery(), cancellationToken);
         return FromResult(result, Ok);
     }
 

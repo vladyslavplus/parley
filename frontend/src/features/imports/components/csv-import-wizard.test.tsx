@@ -102,7 +102,7 @@ const COMPLETED_JOB = {
   errorCode: null,
   createdAt: "2026-12-14T10:00:00Z",
   completedAt: "2026-12-14T10:00:02Z",
-  expiresAt: "2026-12-15T10:00:00Z",
+  expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
 };
 
 function newClient() {

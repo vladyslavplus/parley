@@ -11,6 +11,7 @@ using Parley.Crm.Domain.Orders;
 using Parley.Crm.Domain.Pipelines;
 using Parley.Crm.Domain.Tags;
 using Parley.Crm.Domain.Tasks;
+using Parley.Crm.Domain.Webhooks;
 using Parley.SharedKernel.Idempotency.Persistence;
 using Parley.SharedKernel.Outbox.Mapping;
 using Parley.SharedKernel.Persistence.Conventions;
@@ -47,6 +48,8 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options, ITenant
     public DbSet<CrmImport> CrmImports => Set<CrmImport>();
 
     public DbSet<Order> Orders => Set<Order>();
+
+    public DbSet<OrderWebhook> OrderWebhooks => Set<OrderWebhook>();
 
     public DbSet<Pipeline> Pipelines => Set<Pipeline>();
 

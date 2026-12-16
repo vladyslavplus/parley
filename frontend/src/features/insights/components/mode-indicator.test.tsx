@@ -42,6 +42,28 @@ describe("mode indicator", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("shows the uplift freshness badge in ML mode when the scores are stale", () => {
+    render(
+      <NextIntlClientProvider
+        locale="en"
+        messages={{ insights: insightsEn, hints: hintsEn }}
+      >
+        <ModeIndicator
+          mode="ml"
+          mlStatus="ready"
+          modelProvenance="semi_synthetic"
+          canRun
+          upliftFreshness="stale_orders_changed"
+          upliftLastCompletedAt="2026-12-15T10:00:00Z"
+        />
+      </NextIntlClientProvider>,
+    );
+
+    expect(
+      screen.getByText(insightsEn.scoring.freshness.staleOrdersChanged),
+    ).toBeInTheDocument();
+  });
+
   it("describes the model neutrally in both locales", () => {
     expect(insightsEn.mode.ml.body).not.toMatch(/demo/i);
     expect(insightsUk.mode.ml.body).not.toMatch(/демо/i);

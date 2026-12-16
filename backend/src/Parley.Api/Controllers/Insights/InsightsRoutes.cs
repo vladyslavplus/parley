@@ -15,6 +15,8 @@ public static class InsightsRoutes
 
     public const string ScoringRun = "insights/scoring-runs/{scoringRunId:guid}";
 
+    public const string ScoringStatus = "insights/scoring-status";
+
     public const string Models = "insights/models";
 
     public const string ModelEvaluation = "insights/models/{version}/evaluation";
