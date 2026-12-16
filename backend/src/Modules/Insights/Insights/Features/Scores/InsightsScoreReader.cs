@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Parley.Insights.Contracts.Scores;
 using Parley.Insights.Domain.Ml;
+using Parley.Insights.Domain.Priority;
 using Parley.Insights.Domain.Rfm;
 using Parley.Insights.Features.Daily;
 using Parley.Insights.Features.Scoring.Shared;
@@ -102,6 +103,75 @@ public sealed class InsightsScoreReader(InsightsDbContext dbContext) : IScoreRea
             .Select(snapshot => new { snapshot.ContactId, snapshot.Segment })
             .ToListAsync(cancellationToken);
         return segments.ToDictionary(row => row.ContactId, row => row.Segment);
+    }
+
+    public async Task<ExpectedValueEconomics> ReadExpectedValueEconomicsAsync(CancellationToken cancellationToken)
+    {
+        var setting = await dbContext.MlSettings.AsNoTracking()
+            .Select(row => new { row.ContactCost, row.DefaultConversionValue })
+            .FirstOrDefaultAsync(cancellationToken);
+        return new ExpectedValueEconomics(setting?.ContactCost ?? 0m, setting?.DefaultConversionValue);
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, ContactScore>> ReadExpectedValuesAsync(
+        IReadOnlyList<Guid> contactIds,
+        DateOnly? rfmDay,
+        Guid? upliftScoringRunId,
+        Guid? clvScoringRunId,
+        ExpectedValueEconomics economics,
+        CancellationToken cancellationToken)
+    {
+        var ids = contactIds.ToList();
+        if (ids.Count == 0)
+        {
+            return new Dictionary<Guid, ContactScore>();
+        }
+
+        var upliftScores = await ReadLatestScoresAsync(ScoreKinds.Uplift, ids, null, upliftScoringRunId, cancellationToken);
+        if (upliftScores.Count == 0)
+        {
+            return new Dictionary<Guid, ContactScore>();
+        }
+
+        var clvScores = clvScoringRunId is { } clvRunId
+            ? await ReadLatestScoresAsync(ScoreKinds.Clv, ids, null, clvRunId, cancellationToken)
+            : new Dictionary<Guid, ContactScore>();
+        var averageOrderValues = await ReadAverageOrderValuesAsync(ids, rfmDay, cancellationToken);
+
+        var values = new Dictionary<Guid, ContactScore>(upliftScores.Count);
+        foreach (var (contactId, uplift) in upliftScores)
+        {
+            var clvValue = clvScores.TryGetValue(contactId, out var clv) ? clv.Value : (decimal?)null;
+            var averageOrderValue = averageOrderValues.TryGetValue(contactId, out var average) ? average : (decimal?)null;
+            var expected = ExpectedContactValue.Compute(
+                uplift.Value,
+                clvValue,
+                economics.DefaultConversionValue,
+                averageOrderValue,
+                economics.ContactCost);
+            values[contactId] = new ContactScore(expected, uplift.ModelVersion, uplift.Segment);
+        }
+
+        return values;
+    }
+
+    private async Task<Dictionary<Guid, decimal>> ReadAverageOrderValuesAsync(
+        List<Guid> ids,
+        DateOnly? rfmDay,
+        CancellationToken cancellationToken)
+    {
+        if (rfmDay is not { } day)
+        {
+            return [];
+        }
+
+        var rows = await dbContext.RfmSnapshots.AsNoTracking()
+            .Where(snapshot => snapshot.AsOf == day && snapshot.Frequency > 0 && ids.Contains(snapshot.ContactId))
+            .Select(snapshot => new { snapshot.ContactId, snapshot.Monetary, snapshot.Frequency })
+            .ToListAsync(cancellationToken);
+        return rows.ToDictionary(
+            row => row.ContactId,
+            row => RfmSnapshot.AverageOrderValue(row.Frequency, row.Monetary)!.Value);
     }
 
     private async Task<IReadOnlyDictionary<Guid, ContactScore>> ReadRfmScoresAsync(List<Guid> ids, DateOnly? rfmDay, CancellationToken cancellationToken)

@@ -20,6 +20,7 @@ namespace Parley.Crm.Features.Contacts.List;
 /// <param name="CreatedFrom">First creation day, inclusive, UTC.</param>
 /// <param name="CreatedTo">Last creation day, inclusive, UTC.</param>
 /// <param name="Segment">Only contacts in this RFM segment on the latest snapshot day; a name outside the rule table is a validation failure.</param>
+/// <param name="ClvSegment">Only contacts in this CLV segment; a name outside the CLV segments is a validation failure.</param>
 /// <param name="Sort">Sort field: <c>name</c> (default) or <c>created</c>.</param>
 /// <param name="Order">Sort direction: <c>asc</c> (default) or <c>desc</c>.</param>
 [RequiresPermission(Permissions.ContactsRead)]
@@ -33,5 +34,6 @@ public sealed record ListContactsQuery(
     DateOnly? CreatedFrom,
     DateOnly? CreatedTo,
     string? Segment,
+    string? ClvSegment,
     string? Sort,
     string? Order) : IRequest<Result<KeysetCursorPage<ContactView>>>;

@@ -13,6 +13,8 @@ public sealed class MlSettingConfiguration : IEntityTypeConfiguration<MlSetting>
         builder.ToTable(InsightsSchemaNames.MlSettingsTable);
         builder.Property(setting => setting.ActiveUpliftVersion).HasMaxLength(InsightsLimits.VersionMaximumLength);
         builder.Property(setting => setting.ActiveClvVersion).HasMaxLength(InsightsLimits.VersionMaximumLength);
+        builder.Property(setting => setting.ContactCost).HasColumnType("numeric(18,2)").HasDefaultValue(0m);
+        builder.Property(setting => setting.DefaultConversionValue).HasColumnType("numeric(18,2)");
         builder.HasIndex(nameof(MlSetting.OrganizationId))
             .IsUnique()
             .HasDatabaseName(InsightsSchemaNames.MlSettingOrganizationIndex);

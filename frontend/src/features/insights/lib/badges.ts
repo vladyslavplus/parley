@@ -3,11 +3,14 @@ import {
   BellOff,
   Check,
   Circle,
+  CircleMinus,
   Clock,
+  Gem,
   Handshake,
   ListTodo,
   Minus,
   Target,
+  TriangleAlert,
   TrendingUp,
   type LucideIcon,
 } from "lucide-react";
@@ -30,10 +33,28 @@ export const UPLIFT_SEGMENT_STYLES: Record<string, BadgeStyle> = {
   do_not_disturb: { tone: "warning", variant: "filled", icon: BellOff },
 };
 
+// CLV quadrants are visible to every reader with insights access. Each quadrant
+// has its own icon and tone pair so the tint never carries the meaning alone.
+export const CLV_SEGMENT_STYLES: Record<string, BadgeStyle> = {
+  high_value_active: { tone: "success", variant: "filled", icon: Gem },
+  high_value_at_risk: {
+    tone: "warning",
+    variant: "filled",
+    icon: TriangleAlert,
+  },
+  low_value_active: { tone: "info", variant: "filled", icon: TrendingUp },
+  low_value_at_risk: { tone: "neutral", variant: "outline", icon: CircleMinus },
+};
+
 // Why a row is here. One tone group per kind of fact: a model signal, a
 // positive fact, a CRM action, a caution.
 export const REASON_STYLES: Record<string, BadgeStyle> = {
   "reason.uplift_high": { tone: "info", variant: "outline", icon: TrendingUp },
+  "reason.expected_value_high": {
+    tone: "success",
+    variant: "outline",
+    icon: TrendingUp,
+  },
   "reason.high_value": {
     tone: "success",
     variant: "outline",

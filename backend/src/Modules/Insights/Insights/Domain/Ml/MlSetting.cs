@@ -11,5 +11,11 @@ public sealed class MlSetting : BusinessEntity
 
     public string? ActiveClvVersion { get; set; }
 
+    /// <summary>Cost of contacting one customer, subtracted from the expected value of the contact.</summary>
+    public decimal ContactCost { get; set; }
+
+    /// <summary>Organization-wide fallback value of a conversion when a contact has no positive CLV.</summary>
+    public decimal? DefaultConversionValue { get; set; }
+
     public Guid? UpdatedBy { get; set; }
 }

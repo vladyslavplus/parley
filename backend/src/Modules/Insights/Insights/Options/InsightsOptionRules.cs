@@ -53,6 +53,13 @@ public static class InsightsOptionRules
         return options.CacheSeconds is >= InsightsDashboardOptions.MinimumCacheSeconds and <= InsightsDashboardOptions.MaximumCacheSeconds;
     }
 
+    /// <summary>Both CLV segment thresholds are fractions strictly between zero and one.</summary>
+    public static bool ClvSegmentsAreValid(InsightsClvSegmentOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        return options.AliveThreshold is > 0m and < 1m && options.HighValueQuantile is > 0m and < 1m;
+    }
+
     /// <summary>
     /// The scoring options name an absolute http or https base address, and the timeouts, the batch size, the rejected share
     /// and the horizon are in range. The total timeout is never shorter than one attempt. The API key is not checked here:

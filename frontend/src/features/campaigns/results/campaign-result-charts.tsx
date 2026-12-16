@@ -203,6 +203,7 @@ export function CampaignResultCharts({
   const hasScoreRange = deciles.some(
     (decile) => decile.scoreMin !== null && decile.scoreMax !== null,
   );
+  const expectedValueDeciles = charts.scoreKind === "expected_value";
 
   return (
     <div className="space-y-4">
@@ -457,9 +458,21 @@ export function CampaignResultCharts({
         </section>
       ) : (
         <ChartFigure
-          title={t("deciles.title")}
-          description={t("deciles.description")}
-          ariaLabel={t("deciles.ariaLabel")}
+          title={
+            expectedValueDeciles
+              ? t("decilesExpectedValue.title")
+              : t("deciles.title")
+          }
+          description={
+            expectedValueDeciles
+              ? t("decilesExpectedValue.description")
+              : t("deciles.description")
+          }
+          ariaLabel={
+            expectedValueDeciles
+              ? t("decilesExpectedValue.ariaLabel")
+              : t("deciles.ariaLabel")
+          }
           tableToggleLabel={t("dataTable")}
           legend={[
             {
@@ -474,10 +487,18 @@ export function CampaignResultCharts({
             },
           ]}
           table={{
-            caption: t("deciles.tableCaption"),
+            caption: expectedValueDeciles
+              ? t("decilesExpectedValue.tableCaption")
+              : t("deciles.tableCaption"),
             head: [
               t("deciles.decile"),
-              ...(hasScoreRange ? [t("deciles.scoreRange")] : []),
+              ...(hasScoreRange
+                ? [
+                    expectedValueDeciles
+                      ? t("decilesExpectedValue.scoreRange")
+                      : t("deciles.scoreRange"),
+                  ]
+                : []),
               t("deciles.treatmentCount"),
               t("deciles.treatmentRate"),
               t("deciles.holdoutCount"),
@@ -509,7 +530,11 @@ export function CampaignResultCharts({
                 tick={AXIS_TICK}
                 stroke={AXIS_LINE_COLOR}
                 label={{
-                  ...axisLabel(t("decileAxis")),
+                  ...axisLabel(
+                    expectedValueDeciles
+                      ? t("decileAxisExpectedValue")
+                      : t("decileAxis"),
+                  ),
                   position: "insideBottom",
                   offset: AXIS_LABEL_OFFSET,
                 }}

@@ -194,4 +194,26 @@ describe("campaign result charts", () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/at least 10/)).toBeInTheDocument();
   });
+
+  it("labels expected-value deciles in the decile chart and table", async () => {
+    charts = buildCharts({ scoreKind: "expected_value" });
+    mockBackendJson.mockResolvedValue(charts);
+    renderCharts();
+
+    expect(
+      await screen.findByText(
+        campaignsEn.results.charts.decilesExpectedValue.title,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", {
+        name: campaignsEn.results.charts.decilesExpectedValue.tableCaption,
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        campaignsEn.results.charts.decilesExpectedValue.scoreRange,
+      ),
+    ).toBeInTheDocument();
+  });
 });

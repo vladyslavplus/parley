@@ -12,7 +12,8 @@ namespace Parley.Insights.Features.Priority.Rebuild;
 
 /// <summary>
 /// Rebuilds the latest complete priority list of the organization against the scores and settings it has now. Queued when a
-/// scoring run completes, when the ML switch changes and when the active uplift model changes. The rebuild takes the day's
+/// scoring run of the uplift or CLV kind completes, when the ML switch changes and when the active uplift or CLV model
+/// changes. The rebuild takes the day's
 /// lock, so it never interleaves with the daily run of that day; when that run holds the lock, the rebuild is queued again.
 /// With no complete list yet (a fresh organization, or one whose first daily sweep has not run), it runs the first steps of the
 /// organization's today as the daily job does: the RFM snapshot when it is missing, then the priority list. Each step is skipped

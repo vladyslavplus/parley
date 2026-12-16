@@ -5,4 +5,5 @@ public sealed record ContactScoresView(
     Guid ContactId,
     string? RfmSegment,
     string? UpliftSegment,
+    string? ClvSegment,
     IReadOnlyList<ContactScoreItemView> Scores);

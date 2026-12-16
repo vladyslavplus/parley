@@ -24,6 +24,12 @@ public static class InsightsLimits
     /// <summary>Largest number of priority entries a caller can ask for at once.</summary>
     public const int MaximumTopLimit = 200;
 
+    /// <summary>Largest contact cost or default conversion value in the ML settings.</summary>
+    public const decimal MaximumEconomicAmount = 1_000_000m;
+
+    /// <summary>Decimal places accepted for the economic settings.</summary>
+    public const int EconomicDecimalPlaces = 2;
+
     /// <summary>Rows per insert when the priority items of one day are written.</summary>
     public const int PriorityWriteBatchSize = 500;
 

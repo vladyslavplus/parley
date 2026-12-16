@@ -109,6 +109,8 @@
       "tags": "Tags",
       "tagsHint": "Contacts with any of the chosen tags.",
       "noTags": "No tags yet.",
+      "clvSegments": "CLV segments",
+      "clvSegmentsHint": "Contacts in any of the chosen CLV value segments. Needs a completed CLV scoring run.",
       "daysSinceLastOrder": "Days since last order",
       "daysSinceLastOrderHint": "Contacts whose last order is at least this many days old. Leave empty to ignore.",
       "daysPlaceholder": "90",
@@ -180,11 +182,17 @@
         "top_rfm": {
           "title": "Top by RFM score",
           "description": "Email only the most recent, frequent and valuable customers."
+        },
+        "top_expected_value": {
+          "title": "Top by expected value",
+          "description": "Email contacts with a positive expected value — predicted uplift × customer value − contact cost — starting with the highest, within the chosen share."
         }
       },
+      "expectedValueFormula": "Expected value = predicted uplift × customer value − contact cost. Only contacts with a positive expected value within the selected share are targeted. Customer value comes from CLV, then the default conversion value, then average order value.",
       "uplift": {
         "checking": "Checking scores...",
         "notReady": "Run scoring first. Top uplift needs scores from a completed uplift run.",
+        "notReadyExpected": "Run scoring first. Top expected value needs scores from a completed uplift run.",
         "model": "Scores from {name} {version}"
       }
     },
@@ -195,6 +203,7 @@
       "everyone": "Everyone",
       "topUplift": "Top uplift",
       "topRfm": "Top RFM",
+      "topExpectedValue": "Top expected value",
       "status": "Status",
       "statuses": {
         "draft": "Draft",
@@ -416,6 +425,7 @@
       "rateAxis": "Conversion rate",
       "liftAxis": "Lift, percentage points",
       "decileAxis": "Score decile",
+      "decileAxisExpectedValue": "Expected-value decile",
       "yAxisPp": "Lift, pp",
       "series": {
         "treatment": "Treatment (received email)",
@@ -454,6 +464,13 @@
         "holdoutRate": "Holdout rate",
         "lift": "Observed lift",
         "interval": "95% interval"
+      },
+      "decilesExpectedValue": {
+        "title": "Observed uplift by expected-value decile",
+        "description": "Observed difference between treatment and holdout among targeted recipients in each decile of expected value; decile 1 has the highest expected value. Whiskers show the 95% interval.",
+        "ariaLabel": "Observed uplift by expected-value decile among targeted recipients.",
+        "tableCaption": "Observed uplift by expected-value decile values",
+        "scoreRange": "Expected value range"
       },
       "decileTooltip": "Decile {decile}",
       "dayTooltip": "Day {day}",

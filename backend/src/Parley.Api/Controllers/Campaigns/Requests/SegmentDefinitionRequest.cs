@@ -8,12 +8,14 @@ namespace Parley.Api.Controllers.Campaigns.Requests;
 /// <param name="TagIds">Tags a contact must carry.</param>
 /// <param name="RfmSegments">RFM segment names.</param>
 /// <param name="DaysSinceLastOrder">Recency filter in days.</param>
+/// <param name="ClvSegments">CLV segment names.</param>
 public sealed record SegmentDefinitionRequest(
     IReadOnlyList<Guid>? OwnerUserIds,
     IReadOnlyList<string>? CountryCodes,
     IReadOnlyList<Guid>? TagIds,
     IReadOnlyList<string>? RfmSegments,
-    int? DaysSinceLastOrder)
+    int? DaysSinceLastOrder,
+    IReadOnlyList<string>? ClvSegments = null)
 {
     public SegmentDefinition ToDefinition() => new()
     {
@@ -21,6 +23,7 @@ public sealed record SegmentDefinitionRequest(
         CountryCodes = CountryCodes?.ToList() ?? [],
         TagIds = TagIds?.ToList() ?? [],
         RfmSegments = RfmSegments?.ToList() ?? [],
+        ClvSegments = ClvSegments?.ToList() ?? [],
         DaysSinceLastOrder = DaysSinceLastOrder,
     };
 }

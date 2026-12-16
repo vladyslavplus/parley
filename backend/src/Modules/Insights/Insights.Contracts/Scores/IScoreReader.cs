@@ -40,11 +40,34 @@ public interface IScoreReader
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// The economics one expected-value calculation uses: the organization contact cost and default conversion value.
+    /// A caller that reads several batches resolves it once and passes it to every batch, so one audience never mixes two
+    /// settings.
+    /// </summary>
+    Task<ExpectedValueEconomics> ReadExpectedValueEconomicsAsync(CancellationToken cancellationToken);
+
+    /// <summary>
     /// The RFM segment name of each listed contact that has tiers on <paramref name="rfmDay"/>. A null day yields none.
     /// Contacts without orders are absent from the result.
     /// </summary>
     Task<IReadOnlyDictionary<Guid, string>> ReadRfmSegmentsAsync(
         IReadOnlyList<Guid> contactIds,
         DateOnly? rfmDay,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The expected value of each listed contact that has an uplift score: uplift times the contact value (CLV, then the
+    /// organization default conversion value, then the historical average order value) minus the contact cost. The model
+    /// version and the segment come from the uplift score, so a do-not-disturb contact carries its segment here too. The
+    /// CLV scores come from <paramref name="clvScoringRunId"/> when set; a null CLV run means no CLV scores, so the value
+    /// falls back to the default conversion value and then the average order value. The caller pins
+    /// <paramref name="economics"/> once for every batch.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, ContactScore>> ReadExpectedValuesAsync(
+        IReadOnlyList<Guid> contactIds,
+        DateOnly? rfmDay,
+        Guid? upliftScoringRunId,
+        Guid? clvScoringRunId,
+        ExpectedValueEconomics economics,
         CancellationToken cancellationToken);
 }

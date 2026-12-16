@@ -25,6 +25,9 @@ namespace Parley.Crm.Features.Contacts.Shared;
 /// <param name="OwnerEmail">Owner email, or null under the same conditions.</param>
 /// <param name="CompanyName">Company name, or null when unset or when the caller cannot read that company.</param>
 /// <param name="Segment">RFM segment on the latest snapshot day. Set on the contact list only; null on other contact responses and when there is no snapshot.</param>
+/// <param name="ClvSegment">CLV segment on the latest CLV scores. Set on the contact list only; visible to every caller who can read contacts.</param>
+/// <param name="ClvValue">CLV value; set on the contact list only and only for a caller with the ML view permission.</param>
+/// <param name="ClvCurrency">Organization currency of the CLV value; set on the contact list only and only for a caller with the ML view permission.</param>
 public sealed record ContactView(
     Guid Id,
     string FirstName,
@@ -44,4 +47,7 @@ public sealed record ContactView(
     string? OwnerDisplayName,
     string? OwnerEmail,
     string? CompanyName,
-    string? Segment);
+    string? Segment,
+    string? ClvSegment,
+    decimal? ClvValue,
+    string? ClvCurrency);

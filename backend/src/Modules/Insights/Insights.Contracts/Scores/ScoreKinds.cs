@@ -11,4 +11,7 @@ public static class ScoreKinds
 
     /// <summary>Recency, frequency and monetary tier ranking.</summary>
     public const string Rfm = "rfm";
+
+    /// <summary>Expected value of the contact: uplift times the contact value minus the contact cost.</summary>
+    public const string ExpectedValue = "expected_value";
 }

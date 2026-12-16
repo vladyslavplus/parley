@@ -9,7 +9,10 @@ import {
   isRankingMode,
   type CampaignDraft,
 } from "@/features/campaigns/lib/campaign-draft";
-import { TARGETING_MODES } from "@/features/campaigns/types";
+import {
+  TARGETING_MODES,
+  type TargetingMode,
+} from "@/features/campaigns/types";
 import { ProvenanceBadge } from "@/features/insights/components/provenance-badge";
 import { useUpliftReadiness } from "@/features/insights/hooks/use-scoring";
 import { TargetingHint } from "@/features/campaigns/components/campaign-hints";
@@ -21,13 +24,20 @@ interface Props {
   onChange: (patch: Partial<CampaignDraft>) => void;
 }
 
+// Top uplift and top expected value both rank by uplift scores, so both need a
+// completed uplift run before they can be selected.
+function needsUpliftScores(mode: TargetingMode): boolean {
+  return mode === "top_uplift" || mode === "top_expected_value";
+}
+
 // Top uplift needs a completed uplift run (`scores_unavailable` otherwise), so it
 // stays disabled with the reason until the priority list reports scores.
 export function TargetingStep({ draft, onChange }: Props) {
   const t = useTranslations("campaigns.builder.targeting");
   const canRank = useCan(PERMISSIONS.insightsMlRun);
   const uplift = useUpliftReadiness(canRank);
-  const upliftBlocked = draft.targetingMode === "top_uplift" && !uplift.ready;
+  const selectedNeedsUplift = needsUpliftScores(draft.targetingMode);
+  const upliftBlocked = selectedNeedsUplift && !uplift.ready;
 
   return (
     <div className="max-w-xl space-y-5">
@@ -37,17 +47,21 @@ export function TargetingStep({ draft, onChange }: Props) {
       </div>
       <div role="radiogroup" aria-label={t("title")} className="space-y-1.5">
         {TARGETING_MODES.map((mode) => {
+          const modeNeedsUplift = needsUpliftScores(mode);
           const isUplift = mode === "top_uplift";
           const disabled =
-            (isRankingMode(mode) && !canRank) || (isUplift && !uplift.ready);
+            (isRankingMode(mode) && !canRank) ||
+            (modeNeedsUplift && !uplift.ready);
           const selected = draft.targetingMode === mode;
           let description: string;
           if (isRankingMode(mode) && !canRank) {
             description = t("noPermission");
-          } else if (isUplift && uplift.isPending) {
+          } else if (modeNeedsUplift && uplift.isPending) {
             description = t("uplift.checking");
-          } else if (isUplift && !uplift.ready) {
-            description = t("uplift.notReady");
+          } else if (modeNeedsUplift && !uplift.ready) {
+            description = isUplift
+              ? t("uplift.notReady")
+              : t("uplift.notReadyExpected");
           } else {
             description = t(`modes.${mode}.description`);
           }
@@ -80,7 +94,13 @@ export function TargetingStep({ draft, onChange }: Props) {
         })}
       </div>
 
-      {draft.targetingMode === "top_uplift" && uplift.ready && uplift.model ? (
+      {draft.targetingMode === "top_expected_value" ? (
+        <p className="rounded-[var(--radius-control)] border border-border bg-card px-3 py-2.5 text-xs text-muted-foreground">
+          {t("expectedValueFormula")}
+        </p>
+      ) : null}
+
+      {selectedNeedsUplift && uplift.ready && uplift.model ? (
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <span>
             {t("uplift.model", {

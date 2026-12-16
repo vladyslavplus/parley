@@ -3805,6 +3805,8 @@ export interface paths {
                     createdFrom?: string;
                     createdTo?: string;
                     segment?: string;
+                    /** @description Only contacts in this CLV segment. */
+                    clvSegment?: "high_value_active" | "high_value_at_risk" | "low_value_active" | "low_value_at_risk";
                     /** @description Field to sort by. The allowed values are listed per endpoint. */
                     sort?: "name" | "created";
                     /** @description Sort direction: asc or desc. */
@@ -10445,8 +10447,11 @@ export interface components {
              * @description Holdout share in basis points; omit for the default.
              */
             holdoutShareBps: null | number | string;
-            /** @description `all`, `top_uplift` or `top_rfm`; omit for `all`. */
-            targetingMode: null | string;
+            /**
+             * @description `all`, `top_uplift`, `top_rfm` or `top_expected_value`; omit for `all`.
+             * @enum {null|string}
+             */
+            targetingMode: "all" | "top_uplift" | "top_rfm" | "top_expected_value" | null;
             /**
              * Format: int32
              * @description Share a ranking targets; required for ranking modes.
@@ -10686,8 +10691,11 @@ export interface components {
              * @description Share kept out of the email, in basis points.
              */
             holdoutShareBps: number | string;
-            /** @description How the audience is targeted. */
-            targetingMode: string;
+            /**
+             * @description How the audience is targeted.
+             * @enum {string}
+             */
+            targetingMode: "all" | "top_uplift" | "top_rfm" | "top_expected_value";
             /**
              * Format: date-time
              * @description Set once the audience is frozen; null while the campaign is a draft.
@@ -10749,8 +10757,11 @@ export interface components {
             holdoutShareBps: number | string;
             /** @description Seed of the holdout assignment; fixed at creation. */
             holdoutSeed: string;
-            /** @description How the audience is targeted. */
-            targetingMode: string;
+            /**
+             * @description How the audience is targeted.
+             * @enum {string}
+             */
+            targetingMode: "all" | "top_uplift" | "top_rfm" | "top_expected_value";
             /**
              * Format: int32
              * @description Share a score ranking targets; null when every recipient is targeted.
@@ -10913,6 +10924,8 @@ export interface components {
             contactId: string;
             rfmSegment: null | string;
             upliftSegment: null | string;
+            /** @enum {null|string} */
+            clvSegment: "high_value_active" | "high_value_at_risk" | "low_value_active" | "low_value_at_risk" | null;
             scores: components["schemas"]["ContactScoreItemView"][];
         };
         /**
@@ -10976,6 +10989,18 @@ export interface components {
             companyName: null | string;
             /** @description RFM segment on the latest snapshot day. Set on the contact list only; null on other contact responses and when there is no snapshot. */
             segment: null | string;
+            /**
+             * @description CLV segment on the latest CLV scores. Set on the contact list only; visible to every caller who can read contacts.
+             * @enum {null|string}
+             */
+            clvSegment: "high_value_active" | "high_value_at_risk" | "low_value_active" | "low_value_at_risk" | null;
+            /**
+             * Format: double
+             * @description CLV value; set on the contact list only and only for a caller with the ML view permission.
+             */
+            clvValue: null | number | string;
+            /** @description Organization currency of the CLV value; set on the contact list only and only for a caller with the ML view permission. */
+            clvCurrency: null | string;
         };
         /** @description One localized row error of a preview. */
         CrmImportPreviewErrorView: {
@@ -11614,8 +11639,20 @@ export interface components {
              *     selects that version (it must be an uplift model in the registry).
              */
             activeUpliftVersion: components["schemas"]["JsonElement"];
+            /**
+             * @description The CLV model to use. Omitted keeps the stored choice, null resets to the newest synced CLV model, and a string selects
+             *     that version (it must be an available CLV model in the registry).
+             */
+            activeClvVersion: components["schemas"]["JsonElement"];
+            /**
+             * Format: double
+             * @description Cost of contacting one customer; omitted or null keeps the stored value.
+             */
+            contactCost: null | number | string;
+            /** @description Fallback conversion value. Omitted keeps the stored value, null clears it, and a positive number sets it. */
+            defaultConversionValue: components["schemas"]["JsonElement"];
         };
-        /** @description The ML switch of the organization, the stored model choices, the model each kind scores with now, and the row version. */
+        /** @description The ML switch of the organization, the stored model choices, the effective models, the economics and the row version. */
         MlSettingsView: {
             /** @description True when ML scoring is switched on. */
             mlEnabled: boolean;
@@ -11632,6 +11669,18 @@ export interface components {
             effectiveUpliftVersion: null | string;
             /** @description CLV version the runs use now; null when the registry holds none. */
             effectiveClvVersion: null | string;
+            /**
+             * Format: double
+             * @description Cost of contacting one customer, subtracted from the expected value.
+             */
+            contactCost: number | string;
+            /**
+             * Format: double
+             * @description Fallback value of a conversion when a contact has no positive CLV; null when unset.
+             */
+            defaultConversionValue: null | number | string;
+            /** @description ISO 4217 currency of the organization, for labeling the economic values. */
+            currency: string;
         };
         /**
          * @description The quality report of a trained uplift model, measured on a held-out split of semi-synthetic data, as the scoring service
@@ -12090,6 +12139,21 @@ export interface components {
             upliftValue: null | number | string;
             /** @description Uplift segment the model gave the contact; visible to every caller with the insights permission, unlike the uplift value. Null in the RFM mode and for a contact without a score. */
             upliftSegment: null | string;
+            /**
+             * Format: double
+             * @description Expected value of the contact; null outside the ML mode, for an unscored contact, and for a caller without the ML view permission.
+             */
+            expectedValue: null | number | string;
+            /**
+             * Format: double
+             * @description CLV of the contact; null when there is no CLV score and for a caller without the ML view permission.
+             */
+            clvValue: null | number | string;
+            /**
+             * @description CLV segment of the contact; visible to every caller with the insights permission, unlike the CLV value.
+             * @enum {null|string}
+             */
+            clvSegment: "high_value_active" | "high_value_at_risk" | "low_value_active" | "low_value_at_risk" | null;
             /** @description Reason codes that explain the value. */
             reasonCodes: string[];
             /** @description Next action code. */
@@ -12104,6 +12168,7 @@ export interface components {
          *     `upliftValue`, 0.2 is 20 percentage points) at or above which a contact earns the high-uplift reason; it is
          *     configuration, not per-contact data, so every caller receives it. `staleDealDays` is the configured number of days
          *     without an update after which an open deal counts as stale, the rule behind the stale-deal reason and the review-deal step.
+         *     `currency` is the organization currency of the numeric values; null for a caller without the ML view permission.
          */
         PriorityListPageView: {
             items: components["schemas"]["PriorityItemView"][];
@@ -12115,6 +12180,7 @@ export interface components {
             upliftHighThreshold: number | string;
             /** Format: int32 */
             staleDealDays: number | string;
+            currency: null | string;
         };
         /**
          * @description Counts of both segment taxonomies for the latest completed priority day, in the caller's scope. `asOf` is the day of
@@ -12253,9 +12319,9 @@ export interface components {
             lastCompletedModelVersion: null | string;
             /**
              * @description Status of the latest run of the kind.
-             * @enum {string}
+             * @enum {null|string}
              */
-            lastRunStatus: "queued" | "running" | "completed" | "failed";
+            lastRunStatus: "queued" | "running" | "completed" | "failed" | null;
             /**
              * Format: uuid
              * @description Identifier of the latest run of the kind.
@@ -12378,6 +12444,8 @@ export interface components {
             tagIds?: string[];
             /** @description RFM segment names. Not evaluated until the insights module provides RFM data; the preview reports this. */
             rfmSegments?: string[];
+            /** @description CLV segment names. Defaults to an empty list so stored definitions without the field read as open. */
+            clvSegments?: string[];
             /**
              * Format: int32
              * @description Contacts whose last order is at most this many days before the evaluation instant.
@@ -12399,6 +12467,8 @@ export interface components {
              * @description Recency filter in days.
              */
             daysSinceLastOrder: null | number | string;
+            /** @description CLV segment names. */
+            clvSegments?: null | string[];
         };
         /**
          * @description Size of the audience a definition selects, and a sample of contact identifiers. The preview carries no contact

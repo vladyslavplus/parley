@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Parley.Campaigns.Contracts.Errors;
 using Parley.Campaigns.Domain.Campaigns;
 using Parley.Campaigns.Domain.Holdout;
 using Parley.Campaigns.Domain.Segments;
@@ -9,6 +10,7 @@ using Parley.Campaigns.Options;
 using Parley.Campaigns.Persistence;
 using Parley.Crm.Contracts.Audience;
 using Parley.Crm.Contracts.Metrics;
+using Parley.Insights.Contracts.Clv;
 using Parley.Insights.Contracts.Scores;
 using Parley.SharedKernel.Tenancy.Abstractions;
 
@@ -20,12 +22,14 @@ namespace Parley.Campaigns.Features.Campaigns.Prepare;
 /// deletes the recipients an earlier run left unfrozen, and writes the audience again from scratch: eligible contacts in
 /// batches, minus the suppressed ones, arm and bucket of each, ranks across both arms, and the insert in batches. The
 /// commit point is the last statement: it sets <c>audience_frozen_at</c> and moves the campaign to <c>ready</c>. Until
-/// then the rows are invisible to sending and to the review.
+/// then the rows are invisible to sending and to the review. A value-targeted campaign with no profitable recipient is
+/// marked failed instead of freezing an empty audience.
 /// </summary>
 public sealed class CampaignAudienceFreezer(
     CampaignsDbContext dbContext,
     ICrmAudienceReader audienceReader,
     IScoreReader scoreReader,
+    IClvSegmentReader clvSegments,
     ITenantContext tenantContext,
     IOptions<CampaignsPrepareOptions> prepareOptions,
     TimeProvider timeProvider)
@@ -103,10 +107,10 @@ public sealed class CampaignAudienceFreezer(
                 .ExecuteUpdateAsync(setters => setters.SetProperty(campaign => campaign.PrepareAsOf, asOfUtc), cancellationToken);
         }
 
-        ScoringRunModel? pinnedRun;
+        CampaignFreezeOutcome outcome;
         try
         {
-            pinnedRun = await WriteRecipientsAsync(input, asOfUtc, cancellationToken);
+            outcome = await WriteRecipientsAsync(input, asOfUtc, cancellationToken);
         }
         catch
         {
@@ -114,6 +118,14 @@ public sealed class CampaignAudienceFreezer(
             await MarkFailedAsync(campaignId, CancellationToken.None);
             throw;
         }
+
+        if (outcome.FailureCode is not null)
+        {
+            await MarkFailedAsync(campaignId, CancellationToken.None);
+            return;
+        }
+
+        var pinnedRun = outcome.PinnedRun;
 
         // Commit point: the audience becomes visible to sending only with this statement.
         await dbContext.Campaigns
@@ -128,8 +140,11 @@ public sealed class CampaignAudienceFreezer(
                 cancellationToken);
     }
 
-    /// <summary>Writes the audience rows and returns the scoring run the ML scores came from, or null when the campaign does not target by score.</summary>
-    private async Task<ScoringRunModel?> WriteRecipientsAsync(CampaignFreezeInput input, DateTime asOfUtc, CancellationToken cancellationToken)
+    /// <summary>
+    /// Writes the audience rows and returns the scoring run the ML scores came from, or null when the campaign does not target
+    /// by score. A value-targeted campaign with no profitable recipient is reported as a failure before any row is inserted.
+    /// </summary>
+    private async Task<CampaignFreezeOutcome> WriteRecipientsAsync(CampaignFreezeInput input, DateTime asOfUtc, CancellationToken cancellationToken)
     {
         // Rewritten from scratch on every run: rows of an earlier run that never reached the commit point are dropped here,
         // so a resumed or repeated freeze cannot mix two rankings or keep a contact that was suppressed since.
@@ -146,16 +161,31 @@ public sealed class CampaignAudienceFreezer(
             ?? throw new InvalidOperationException("The campaign template no longer exists.");
 
         var scoreKind = CampaignTargetingModes.ScoreKindOf(input.TargetingMode);
+        var expectedValueTargeting = input.TargetingMode == CampaignTargetingModes.TopExpectedValue;
         var candidates = new List<CampaignFreezeCandidate>();
         var scores = new Dictionary<Guid, ContactScore>();
 
         // One RFM day for the whole audience: every batch below reads the same complete day, so the freeze is never half of one day.
         var rfmDay = await scoreReader.ReadLatestRfmDayAsync(cancellationToken);
+        var segmentClvRunId = SegmentAudienceRules.NeedsClv(definition)
+            ? await scoreReader.ReadLatestScoringRunAsync(ScoreKinds.Clv, cancellationToken)
+            : null;
 
         // The ML scores come from one completed run, resolved once: every batch below reads that run, so the audience never mixes two runs.
         Guid? scoringRunId = null;
+        Guid? clvScoringRunId = null;
+        ExpectedValueEconomics? economics = null;
         ScoringRunModel? pinnedRun = null;
-        if (scoreKind is not null && scoreKind != ScoreKinds.Rfm)
+        if (expectedValueTargeting)
+        {
+            scoringRunId = await scoreReader.ReadLatestScoringRunAsync(ScoreKinds.Uplift, cancellationToken)
+                ?? throw new InvalidOperationException("No completed scoring run exists for the targeting score kind.");
+            clvScoringRunId = await scoreReader.ReadLatestScoringRunAsync(ScoreKinds.Clv, cancellationToken);
+            economics = await scoreReader.ReadExpectedValueEconomicsAsync(cancellationToken);
+            pinnedRun = await scoreReader.ReadScoringRunModelAsync(scoringRunId.Value, cancellationToken)
+                ?? throw new InvalidOperationException("The pinned scoring run no longer exists.");
+        }
+        else if (scoreKind is not null && scoreKind != ScoreKinds.Rfm)
         {
             scoringRunId = await scoreReader.ReadLatestScoringRunAsync(scoreKind, cancellationToken)
                 ?? throw new InvalidOperationException("No completed scoring run exists for the targeting score kind.");
@@ -172,12 +202,13 @@ public sealed class CampaignAudienceFreezer(
                 break;
             }
 
-            var matched = (await RfmSegmentFilter.ApplyAsync(
+            var matched = await RfmSegmentFilter.ApplyAsync(
                 batch.Where(row => SegmentAudienceRules.Matches(row, definition, asOfUtc)).ToList(),
                 definition,
                 scoreReader,
                 rfmDay,
-                cancellationToken)).ToList();
+                cancellationToken);
+            matched = await ClvSegmentFilter.ApplyAsync(matched, definition, clvSegments, segmentClvRunId, cancellationToken);
             var suppression = await ReadSuppressionAsync(matched, cancellationToken);
             var eligible = matched
                 .Where(row => !suppression.Contacts.Contains(row.ContactId)
@@ -186,12 +217,10 @@ public sealed class CampaignAudienceFreezer(
 
             if (scoreKind is not null && eligible.Count > 0)
             {
-                var batchScores = await scoreReader.ReadLatestScoresAsync(
-                    scoreKind,
-                    eligible.Select(row => row.ContactId).ToList(),
-                    rfmDay,
-                    scoringRunId,
-                    cancellationToken);
+                var contactIds = eligible.Select(row => row.ContactId).ToList();
+                var batchScores = expectedValueTargeting
+                    ? await scoreReader.ReadExpectedValuesAsync(contactIds, rfmDay, scoringRunId, clvScoringRunId, economics!, cancellationToken)
+                    : await scoreReader.ReadLatestScoresAsync(scoreKind, contactIds, rfmDay, scoringRunId, cancellationToken);
                 foreach (var (contactId, score) in batchScores)
                 {
                     scores[contactId] = score;
@@ -227,10 +256,34 @@ public sealed class CampaignAudienceFreezer(
                 rankByContact[ordered[index]] = index + 1;
             }
 
-            var targetCount = TargetingSelector.TargetCount(
-                candidates.Count,
-                input.TargetingShareBps ?? throw new InvalidOperationException("A ranking campaign has no targeting share."));
-            targeted = ordered.Take(targetCount).ToHashSet();
+            var shareBps = input.TargetingShareBps
+                ?? throw new InvalidOperationException("A ranking campaign has no targeting share.");
+            if (expectedValueTargeting)
+            {
+                var nonDndCount = candidates.Count(candidate =>
+                    !scores.TryGetValue(candidate.ContactId, out var score)
+                    || score.Segment != UpliftSegmentNames.DoNotDisturb);
+                var targetCount = TargetingSelector.TargetCount(nonDndCount, shareBps);
+                var targetable = candidates
+                    .Where(candidate => scores.TryGetValue(candidate.ContactId, out var score)
+                        && score.Segment != UpliftSegmentNames.DoNotDisturb)
+                    .Select(candidate => (candidate.ContactId, scores[candidate.ContactId].Value))
+                    .ToList();
+                var targetableOrdered = TargetingSelector.Order(targetable);
+                targeted = targetableOrdered
+                    .Take(targetCount)
+                    .Where(contactId => scores[contactId].Value > 0m)
+                    .ToHashSet();
+                if (targeted.Count == 0)
+                {
+                    return new CampaignFreezeOutcome(null, CampaignsErrorCodes.CampaignNoProfitableRecipients);
+                }
+            }
+            else
+            {
+                var targetCount = TargetingSelector.TargetCount(candidates.Count, shareBps);
+                targeted = ordered.Take(targetCount).ToHashSet();
+            }
         }
 
         var now = timeProvider.GetUtcNow();
@@ -246,7 +299,7 @@ public sealed class CampaignAudienceFreezer(
                 cancellationToken);
         }
 
-        return pinnedRun;
+        return new CampaignFreezeOutcome(pinnedRun, null);
     }
 
     private static RecipientInsertRow ToRow(
@@ -323,4 +376,6 @@ public sealed class CampaignAudienceFreezer(
             .ExecuteUpdateAsync(setters => setters.SetProperty(campaign => campaign.Status, CampaignStatuses.Failed), cancellationToken);
 
     private sealed record SuppressedAudience(HashSet<Guid> Contacts, HashSet<string> Emails);
+
+    private sealed record CampaignFreezeOutcome(ScoringRunModel? PinnedRun, string? FailureCode);
 }

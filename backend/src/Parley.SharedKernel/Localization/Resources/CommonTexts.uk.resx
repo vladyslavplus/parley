@@ -405,6 +405,9 @@
   <data name="campaigns.segment.rfm_not_available" xml:space="preserve">
     <value>Фільтр за RFM-сегментом поки недоступний.</value>
   </data>
+  <data name="campaigns.segment.clv_not_available" xml:space="preserve">
+    <value>Фільтр за CLV-сегментом поки недоступний.</value>
+  </data>
   <data name="campaigns.template.version_conflict" xml:space="preserve">
     <value>Шаблон змінив інший користувач. Оновіть його і спробуйте ще раз.</value>
   </data>
@@ -438,6 +441,9 @@
   <data name="campaigns.campaign.scores_unavailable" xml:space="preserve">
     <value>Оцінок ще немає, тому цей режим таргетингу не можна підготувати.</value>
   </data>
+  <data name="campaigns.campaign.no_profitable_recipients" xml:space="preserve">
+    <value>Жоден одержувач не має додатної очікуваної цінності після вартості контакту, тому нікого таргетувати.</value>
+  </data>
   <data name="campaigns.send.mail_unavailable" xml:space="preserve">
     <value>Поштовий сервер не прийняв з'єднання. Відправку буде повторено.</value>
   </data>
@@ -464,6 +470,15 @@
   </data>
   <data name="insights.ml_settings.version_conflict" xml:space="preserve">
     <value>Налаштування ML змінив інший користувач. Оновіть їх і спробуйте ще раз.</value>
+  </data>
+  <data name="insights.ml_settings.model_unknown" xml:space="preserve">
+    <value>Обрана модель не є доступною моделлю цього типу в реєстрі моделей.</value>
+  </data>
+  <data name="insights.ml_settings.contact_cost_invalid" xml:space="preserve">
+    <value>Вартість контакту має бути від 0 до 1 000 000 і містити не більше двох знаків після коми.</value>
+  </data>
+  <data name="insights.ml_settings.conversion_value_invalid" xml:space="preserve">
+    <value>Значення конверсії за замовчуванням має бути більше 0 і не більше 1 000 000, з не більш ніж двома знаками після коми.</value>
   </data>
   <data name="insights.scoring.ml_disabled" xml:space="preserve">
     <value>ML-оцінка вимкнена для цієї організації. Увімкніть її в налаштуваннях ML.</value>

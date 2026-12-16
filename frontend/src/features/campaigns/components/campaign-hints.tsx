@@ -155,6 +155,10 @@ export function TargetingHint() {
         { term: tUi0("all.title"), text: t("items.all.text") },
         { term: tUi0("top_uplift.title"), text: t("items.uplift.text") },
         { term: tUi0("top_rfm.title"), text: t("items.rfm.text") },
+        {
+          term: tUi0("top_expected_value.title"),
+          text: t("items.expectedValue.text"),
+        },
       ]}
       notes={[t("note1"), t("note2")]}
     />

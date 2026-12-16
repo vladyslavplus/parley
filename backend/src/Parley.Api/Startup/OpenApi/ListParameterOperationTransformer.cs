@@ -15,6 +15,7 @@ using Parley.Identity.Features.Audit.Shared;
 using Parley.Identity.Features.Invitations.Shared;
 using Parley.Identity.Features.Members.Shared;
 using Parley.Identity.Features.Teams.Shared;
+using Parley.Insights.Contracts.Clv;
 using Parley.SharedKernel.Paging;
 
 namespace Parley.Api.Startup.OpenApi;
@@ -47,6 +48,7 @@ public sealed class ListParameterOperationTransformer : IOpenApiOperationTransfo
     private const string ParameterDealId = "dealId";
     private const string ParameterAssigneeUserId = "assigneeUserId";
     private const string ParameterType = "type";
+    private const string ParameterClvSegment = "clvSegment";
 
     private const string SegmentSeparator = "/";
 
@@ -73,6 +75,7 @@ public sealed class ListParameterOperationTransformer : IOpenApiOperationTransfo
         [ParameterType] = "Only timeline entries of this type.",
         [ParameterCompanyId] = "Only records of this company (GUID).",
         [ParameterOwnerUserId] = "Only records owned by this user (GUID).",
+        [ParameterClvSegment] = "Only contacts in this CLV segment.",
     };
 
     private static readonly IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> RouteDescriptions =
@@ -139,6 +142,7 @@ public sealed class ListParameterOperationTransformer : IOpenApiOperationTransfo
             {
                 [ParameterSort] = ListSortFields.Values,
                 [ParameterOrder] = SortDirections.All,
+                [ParameterClvSegment] = ClvSegmentNames.All,
             },
             [CrmRoutes.Companies] = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
             {

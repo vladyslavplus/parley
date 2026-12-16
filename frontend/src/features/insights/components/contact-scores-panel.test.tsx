@@ -17,6 +17,7 @@ vi.mock("@/features/insights/hooks/use-scoring", () => ({
       contactId: "c-1",
       rfmSegment: "champions",
       upliftSegment: "persuadable",
+      clvSegment: "high_value_active",
       scores: [
         {
           kind: "uplift",
@@ -92,6 +93,7 @@ describe("contact scores panel", () => {
 
     expect(screen.getByText("Likely to respond")).toBeInTheDocument();
     expect(screen.getByText("Champions")).toBeInTheDocument();
+    expect(screen.getByText("High value, active")).toBeInTheDocument();
     expect(screen.queryByText(/pp/)).not.toBeInTheDocument();
     expect(screen.queryByText(/£/)).not.toBeInTheDocument();
     expect(
@@ -102,6 +104,9 @@ describe("contact scores panel", () => {
   it("formats uplift, probabilities, CLV and P(alive) for a viewer", () => {
     state.canViewNumbers = true;
     renderPanel();
+
+    // The CLV segment stays visible next to the other segment chips.
+    expect(screen.getByText("High value, active")).toBeInTheDocument();
 
     // Uplift is percentage points with a sign and one decimal.
     expect(screen.getByText("+2.3 pp")).toBeInTheDocument();

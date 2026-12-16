@@ -9,7 +9,11 @@ export type CompleteDefinition = Required<
 export function definitionFromValues(
   values: Pick<
     SegmentFormValues,
-    "ownerUserIds" | "countryCodes" | "tagIds" | "daysSinceLastOrder"
+    | "ownerUserIds"
+    | "countryCodes"
+    | "tagIds"
+    | "clvSegments"
+    | "daysSinceLastOrder"
   >,
   rfmSegments: readonly string[] = [],
 ): CompleteDefinition {
@@ -19,6 +23,7 @@ export function definitionFromValues(
     countryCodes: values.countryCodes,
     tagIds: values.tagIds,
     rfmSegments: [...rfmSegments],
+    clvSegments: [...values.clvSegments],
     daysSinceLastOrder: days === "" ? null : Number(days),
   };
 }
@@ -32,6 +37,7 @@ export function valuesFromDefinition(
     ownerUserIds: definition?.ownerUserIds ?? [],
     countryCodes: definition?.countryCodes ?? [],
     tagIds: definition?.tagIds ?? [],
+    clvSegments: definition?.clvSegments ?? [],
     daysSinceLastOrder:
       definition?.daysSinceLastOrder === null ||
       definition?.daysSinceLastOrder === undefined

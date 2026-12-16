@@ -10,6 +10,9 @@ namespace Parley.Insights.Domain.Priority;
 /// <param name="Mode">The mode the value was computed in: ml when the uplift scores were used, rfm otherwise.</param>
 /// <param name="UpliftValue">Uplift the model estimated for the contact; null outside the ML mode and for an unscored contact.</param>
 /// <param name="UpliftSegment">Uplift segment the model gave the contact; null outside the ML mode and for an unscored contact.</param>
+/// <param name="ExpectedValue">Expected value of the contact in the ML mode; null outside the ML mode and for an unscored contact.</param>
+/// <param name="ClvValue">CLV of the contact in the ML mode; null when there is no CLV score.</param>
+/// <param name="ClvSegment">CLV segment of the contact in the ML mode; null when there is no CLV segment.</param>
 public sealed record PriorityCandidate(
     Guid ContactId,
     Guid? OwnerUserId,
@@ -19,4 +22,7 @@ public sealed record PriorityCandidate(
     string SuggestedAction,
     string Mode = PriorityModes.Rfm,
     decimal? UpliftValue = null,
-    string? UpliftSegment = null);
+    string? UpliftSegment = null,
+    decimal? ExpectedValue = null,
+    decimal? ClvValue = null,
+    string? ClvSegment = null);

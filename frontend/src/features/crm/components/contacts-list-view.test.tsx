@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 let mockIsError = false;
 let mockIsFetching = false;
+let canViewMl = true;
+let lastFilters: Record<string, unknown> | null = null;
 const mockRefetch = vi.fn();
 
 vi.mock("next-intl", () => ({
@@ -25,7 +27,7 @@ vi.mock("@/i18n/navigation", () => ({
 
 vi.mock("@/features/session/components/can", () => ({
   Can: ({ children }: { children: React.ReactNode }) => children,
-  useCan: () => true,
+  useCan: () => canViewMl,
 }));
 
 const mockContacts = [
@@ -43,22 +45,29 @@ const mockContacts = [
     createdAt: "2026-01-01T10:00:00Z",
     updatedAt: "2026-01-01T10:00:00Z",
     version: 1,
+    segment: "champions",
+    clvSegment: "high_value_active",
+    clvValue: "1241.5",
+    clvCurrency: "GBP",
   },
 ];
 
 vi.mock("@/features/crm/hooks/use-contacts", () => ({
-  useContacts: () => ({
-    isPending: false,
-    isFetching: mockIsFetching,
-    isError: mockIsError,
-    refetch: mockRefetch,
-    data: mockIsError
-      ? undefined
-      : {
-          items: mockContacts,
-          nextCursor: "cursor-token-2",
-        },
-  }),
+  useContacts: (filters: Record<string, unknown>) => {
+    lastFilters = filters;
+    return {
+      isPending: false,
+      isFetching: mockIsFetching,
+      isError: mockIsError,
+      refetch: mockRefetch,
+      data: mockIsError
+        ? undefined
+        : {
+            items: mockContacts,
+            nextCursor: "cursor-token-2",
+          },
+    };
+  },
 }));
 
 vi.mock("@/features/crm/hooks/use-tags", () => ({
@@ -95,6 +104,8 @@ afterEach(() => {
   cleanup();
   mockIsError = false;
   mockIsFetching = false;
+  canViewMl = true;
+  lastFilters = null;
 });
 
 describe("ContactsListView", () => {
@@ -204,5 +215,47 @@ describe("ContactsListView", () => {
     );
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(screen.getByLabelText(/firstName/)).toBeInTheDocument();
+  });
+
+  it("shows the CLV segment column to every reader and gates the CLV value column", () => {
+    canViewMl = false;
+    render(
+      <NuqsTestingAdapter>
+        <ContactsListView />
+      </NuqsTestingAdapter>,
+    );
+
+    expect(
+      screen.getByRole("columnheader", { name: "columns.clvSegment" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("scoring.clvSegments.highValueActive"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("columnheader", { name: "columns.clvValue" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText("£1,241.50")).not.toBeInTheDocument();
+
+    cleanup();
+    canViewMl = true;
+    render(
+      <NuqsTestingAdapter>
+        <ContactsListView />
+      </NuqsTestingAdapter>,
+    );
+    expect(
+      screen.getByRole("columnheader", { name: "columns.clvValue" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("£1,241.50")).toBeInTheDocument();
+  });
+
+  it("wires the CLV segment URL filter into the contact query", () => {
+    render(
+      <NuqsTestingAdapter searchParams="?clvSegment=high_value_active">
+        <ContactsListView />
+      </NuqsTestingAdapter>,
+    );
+
+    expect(lastFilters?.clvSegment).toBe("high_value_active");
   });
 });

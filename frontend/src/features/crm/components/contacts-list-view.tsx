@@ -1,7 +1,7 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
-import { Download, Layers, Upload } from "lucide-react";
+import { Download, Gem, Layers, Upload } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { parseAsString, useQueryState } from "nuqs";
 import { useState } from "react";
@@ -16,6 +16,7 @@ import {
   contactRecordRoute,
   ROUTES,
 } from "@/constants/routes";
+import { toNumber } from "@/features/campaigns/types";
 import { ContactExportDialog } from "@/features/crm/components/contact-export-dialog";
 import { ContactPreviewDrawer } from "@/features/crm/components/contact-preview-drawer";
 import { ContactQuickCreateDialog } from "@/features/crm/components/contact-quick-create-dialog";
@@ -30,12 +31,20 @@ import {
   useTagDimension,
 } from "@/features/crm/filters/use-filter-dimensions";
 import { useTags } from "@/features/crm/hooks/use-tags";
-import { RfmSegmentBadge } from "@/features/insights/components/segment-badge";
-import { SEGMENT_CODES, segmentLabelKey } from "@/features/insights/lib/codes";
+import {
+  ClvSegmentBadge,
+  RfmSegmentBadge,
+} from "@/features/insights/components/segment-badge";
+import {
+  CLV_SEGMENT_CODES,
+  SEGMENT_CODES,
+  clvSegmentLabelKey,
+  segmentLabelKey,
+} from "@/features/insights/lib/codes";
 import type { Contact } from "@/features/crm/types";
-import { Can } from "@/features/session/components/can";
+import { Can, useCan } from "@/features/session/components/can";
 import { Link } from "@/i18n/navigation";
-import { formatDate } from "@/lib/formatters";
+import { formatCurrency, formatDate, formatNumber } from "@/lib/formatters";
 import { toApiError } from "@/lib/errors";
 
 export function ContactsListView() {
@@ -58,6 +67,11 @@ export function ContactsListView() {
     "segment",
     parseAsString.withDefault(""),
   );
+  const [clvSegment, setClvSegment] = useQueryState(
+    "clvSegment",
+    parseAsString.withDefault(""),
+  );
+  const canViewClvValue = useCan(PERMISSIONS.insightsMlView);
 
   const [quickCreateOpen, setQuickCreateOpen] = useContactCreateParam();
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
@@ -69,27 +83,39 @@ export function ContactsListView() {
     tagId: tagId || undefined,
     ownerUserId: ownerUserId || undefined,
     segment: segment || undefined,
+    clvSegment: clvSegment || undefined,
     after: list.paging.after || undefined,
     limit: list.paging.pageSize,
   });
 
   // A segment the server refuses comes back as a 400: too large to filter
-  // (its own code) or unknown (a validation error on the `segment` field, which
-  // the server names in PascalCase, so the match ignores case).
+  // (its own code), unavailable for scoring, or unknown (a validation error on
+  // the field, which the server names in PascalCase, so the match ignores case).
   const segmentRejection = contactsQuery.isError
     ? segmentRejectionKey(toApiError(contactsQuery.error))
     : null;
 
   function segmentRejectionKey(
     error: ReturnType<typeof toApiError>,
-  ): "segmentTooLarge" | "segmentFilterRejected" | null {
+  ):
+    | "segmentTooLarge"
+    | "segmentFilterRejected"
+    | "clvSegmentNotAvailable"
+    | "clvSegmentFilterRejected"
+    | null {
     if (error.code === ERROR_CODES.contactsSegmentTooLarge) {
       return "segmentTooLarge";
     }
-    const onSegment = Object.keys(error.fieldErrors).some(
-      (field) => field.toLowerCase() === "segment",
-    );
-    return onSegment ? "segmentFilterRejected" : null;
+    if (error.code === ERROR_CODES.segmentClvNotAvailable) {
+      return "clvSegmentNotAvailable";
+    }
+    const hasField = (name: string) =>
+      Object.keys(error.fieldErrors).some(
+        (field) => field.toLowerCase() === name,
+      );
+    if (hasField("segment")) return "segmentFilterRejected";
+    if (hasField("clvsegment")) return "clvSegmentFilterRejected";
+    return null;
   }
 
   const tagsQuery = useTags();
@@ -131,8 +157,30 @@ export function ContactsListView() {
     emptyLabel: tInsights("filters.noSegments"),
   });
 
+  const clvSegmentFilter = useStaticFilter({
+    key: "clvSegment",
+    label: t("columns.clvSegment"),
+    icon: Gem,
+    value: clvSegment,
+    onChange: (value) => {
+      void setClvSegment(value);
+      list.paging.resetPaging();
+    },
+    options: CLV_SEGMENT_CODES.map((code) => ({
+      id: code,
+      label: clvSegmentText(code) ?? code,
+    })),
+    searchPlaceholder: tInsights("filters.searchClvSegments"),
+    emptyLabel: tInsights("filters.noSegments"),
+  });
+
   function segmentText(code: string): string | null {
     const key = segmentLabelKey(code);
+    return key ? tInsights(key) : null;
+  }
+
+  function clvSegmentText(code: string): string | null {
+    const key = clvSegmentLabelKey(code);
     return key ? tInsights(key) : null;
   }
 
@@ -314,6 +362,19 @@ export function ContactsListView() {
       },
     },
     {
+      id: "clvSegment",
+      size: 150,
+      header: t("columns.clvSegment"),
+      enableSorting: false,
+      cell: ({ row }) => {
+        const code = row.original.clvSegment;
+        if (!code) {
+          return <span className="text-xs text-muted-foreground">—</span>;
+        }
+        return <ClvSegmentBadge code={code} />;
+      },
+    },
+    {
       id: "created",
       size: 110,
       accessorKey: "createdAt",
@@ -327,18 +388,46 @@ export function ContactsListView() {
     },
   ];
 
+  if (canViewClvValue) {
+    columns.push({
+      id: "clvValue",
+      size: 130,
+      header: t("columns.clvValue"),
+      enableSorting: false,
+      cell: ({ row }) => {
+        const value = row.original.clvValue;
+        if (value === null || value === undefined) {
+          return <span className="text-xs text-muted-foreground/40">—</span>;
+        }
+        const currency = row.original.clvCurrency;
+        const amount = toNumber(value);
+        return (
+          <span className="text-xs tabular-nums text-muted-foreground">
+            {currency
+              ? formatCurrency(amount, currency, locale)
+              : formatNumber(amount, locale, {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}
+          </span>
+        );
+      },
+    });
+  }
+
   return (
     <CrmRecordListView<Contact>
       namespace="crm.contacts"
       list={list}
       query={contactsQuery}
       columns={columns}
-      filters={[tagDimension, ownerDimension, segmentFilter]}
-      filtersActive={Boolean(tagId || ownerUserId || segment)}
+      filters={[tagDimension, ownerDimension, segmentFilter, clvSegmentFilter]}
+      filtersActive={Boolean(tagId || ownerUserId || segment || clvSegment)}
       onResetFilters={() => {
         void setTagId("");
         void setOwnerUserId("");
         void setSegment("");
+        void setClvSegment("");
       }}
       createPermission={PERMISSIONS.contactsWrite}
       onCreate={() => setQuickCreateOpen(true)}

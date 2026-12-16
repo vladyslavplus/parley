@@ -29,4 +29,13 @@ public sealed class PriorityItem : BusinessEntity
 
     /// <summary>Uplift segment the model gave the contact in ML mode; null in RFM mode and for a contact without a score.</summary>
     public string? UpliftSegment { get; set; }
+
+    /// <summary>Expected value of the contact in ML mode; null outside the ML mode and for an unscored contact.</summary>
+    public decimal? ExpectedValue { get; set; }
+
+    /// <summary>CLV of the contact in ML mode; null outside the ML mode and for a contact without a CLV score.</summary>
+    public decimal? ClvValue { get; set; }
+
+    /// <summary>CLV segment of the contact in ML mode; null outside the ML mode and for a contact without a CLV segment.</summary>
+    public string? ClvSegment { get; set; }
 }

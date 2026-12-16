@@ -66,7 +66,12 @@ export interface CampaignFilters {
   after?: string | null;
 }
 
-export const TARGETING_MODES = ["all", "top_uplift", "top_rfm"] as const;
+export const TARGETING_MODES = [
+  "all",
+  "top_uplift",
+  "top_rfm",
+  "top_expected_value",
+] as const;
 export type TargetingMode = (typeof TARGETING_MODES)[number];
 
 export const CAMPAIGN_STATUSES = {

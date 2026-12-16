@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Parley.Crm.Contracts.Recipients;
 using Parley.Identity.Contracts.Authorization;
+using Parley.Identity.Contracts.Organizations;
 using Parley.Insights.Domain.Priority;
 using Parley.Insights.Features.Daily;
 using Parley.Insights.Features.Priority.Shared;
@@ -30,6 +31,7 @@ public sealed class ListPriorityQueryHandler(
     IPermissionChecker permissions,
     ICurrentUser currentUser,
     ITenantContext tenantContext,
+    IOrganizationCurrencyReader organizationCurrency,
     IOptions<InsightsPriorityOptions> options) : IRequestHandler<ListPriorityQuery, Result<PriorityListPageView>>
 {
     /// <summary>The cursor orders by rank, never by value: a cursor that carried the value would hand it to every caller.</summary>
@@ -45,6 +47,9 @@ public sealed class ListPriorityQueryHandler(
         item.Segment,
         item.UpliftValue,
         item.UpliftSegment,
+        item.ExpectedValue,
+        item.ClvValue,
+        item.ClvSegment,
         item.ReasonCodes,
         item.SuggestedAction);
 
@@ -57,10 +62,13 @@ public sealed class ListPriorityQueryHandler(
             return Invalid();
         }
 
+        // Scores are the ML view's business: a caller without it sees the order and the reasons, never the value.
+        var showValue = currentUser.UserId is { } userId
+            && await permissions.HasPermissionAsync(userId, tenantContext.OrganizationId, Permissions.InsightsMlView, cancellationToken);
         var day = await DailyRunStamps.LatestPriorityDayAsync(dbContext, cancellationToken);
         if (day is null)
         {
-            return Empty(await CurrentStatusAsync(cancellationToken));
+            return Empty(await CurrentStatusAsync(cancellationToken), await ReadCurrencyAsync(showValue, cancellationToken));
         }
 
         var stamp = await dbContext.DailyRuns.AsNoTracking()
@@ -107,9 +115,6 @@ public sealed class ListPriorityQueryHandler(
         var names = contactIds.Count == 0
             ? new Dictionary<Guid, CrmRecipientProfileRow>()
             : (await profiles.ReadBatchAsync(contactIds, cancellationToken)).ToDictionary(profile => profile.ContactId);
-        // Scores are the ML view's business: a caller without it sees the order and the reasons, never the value.
-        var showValue = currentUser.UserId is { } userId
-            && await permissions.HasPermissionAsync(userId, tenantContext.OrganizationId, Permissions.InsightsMlView, cancellationToken);
         var views = page.Items
             .Where(row => names.ContainsKey(row.ContactId))
             .Select(row => ToView(row, names[row.ContactId], showValue))
@@ -119,8 +124,18 @@ public sealed class ListPriorityQueryHandler(
             : null;
         return Result<PriorityListPageView>.Success(
             new PriorityListPageView(
-                views, page.NextCursor, mode, mlStatus, provenance, options.Value.UpliftHighThreshold, options.Value.StaleDealDays));
+                views,
+                page.NextCursor,
+                mode,
+                mlStatus,
+                provenance,
+                options.Value.UpliftHighThreshold,
+                options.Value.StaleDealDays,
+                await ReadCurrencyAsync(showValue, cancellationToken)));
     }
+
+    private async Task<string?> ReadCurrencyAsync(bool showValue, CancellationToken cancellationToken) =>
+        showValue ? await organizationCurrency.ReadAsync(cancellationToken) : null;
 
     /// <summary>
     /// The status before the first complete day. No rows exist yet, so the list is RFM and cannot be ready: a ready switch
@@ -143,6 +158,9 @@ public sealed class ListPriorityQueryHandler(
         row.Segment,
         showValue ? row.UpliftValue : null,
         row.UpliftSegment,
+        showValue ? row.ExpectedValue : null,
+        showValue ? row.ClvValue : null,
+        row.ClvSegment,
         row.ReasonCodes,
         row.SuggestedAction);
 
@@ -151,10 +169,10 @@ public sealed class ListPriorityQueryHandler(
 
     private static string FormatRank(int? rank) => rank?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
 
-    private Result<PriorityListPageView> Empty((string Mode, string MlStatus) status) =>
+    private Result<PriorityListPageView> Empty((string Mode, string MlStatus) status, string? currency) =>
         Result<PriorityListPageView>.Success(
             new PriorityListPageView(
-                [], null, status.Mode, status.MlStatus, null, options.Value.UpliftHighThreshold, options.Value.StaleDealDays));
+                [], null, status.Mode, status.MlStatus, null, options.Value.UpliftHighThreshold, options.Value.StaleDealDays, currency));
 
     private static Result<PriorityListPageView> Invalid() =>
         Result<PriorityListPageView>.Failure(Error.Validation(ErrorCodes.ValidationFailed));

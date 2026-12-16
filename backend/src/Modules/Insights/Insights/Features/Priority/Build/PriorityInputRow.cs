@@ -7,10 +7,14 @@ namespace Parley.Insights.Features.Priority.Build;
 /// <param name="RTier">Recency tier; null without orders.</param>
 /// <param name="FTier">Frequency tier; null without orders.</param>
 /// <param name="MTier">Monetary tier; null without orders.</param>
+/// <param name="Frequency">Orders in the snapshot window.</param>
+/// <param name="Monetary">Value of the orders in the snapshot window.</param>
 public sealed record PriorityInputRow(
     Guid ContactId,
     Guid? OwnerUserId,
     string Segment,
     int? RTier,
     int? FTier,
-    int? MTier);
+    int? MTier,
+    int Frequency,
+    decimal Monetary);

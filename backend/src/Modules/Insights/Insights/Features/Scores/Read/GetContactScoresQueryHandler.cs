@@ -5,6 +5,7 @@ using Parley.Crm.Contracts.Errors;
 using Parley.Crm.Contracts.Recipients;
 using Parley.Identity.Contracts.Authorization;
 using Parley.Identity.Contracts.Organizations;
+using Parley.Insights.Contracts.Clv;
 using Parley.Insights.Contracts.Scores;
 using Parley.Insights.Domain.Ml;
 using Parley.Insights.Persistence;
@@ -21,6 +22,7 @@ public sealed class GetContactScoresQueryHandler(
     IPermissionChecker permissions,
     ICurrentUser currentUser,
     ITenantContext tenantContext,
+    IClvSegmentReader clvSegments,
     IOrganizationCurrencyReader organizationCurrency) : IRequestHandler<GetContactScoresQuery, Result<ContactScoresView>>
 {
     public async ValueTask<Result<ContactScoresView>> Handle(GetContactScoresQuery query, CancellationToken cancellationToken)
@@ -69,10 +71,21 @@ public sealed class GetContactScoresQueryHandler(
 
         var uplift = rows.FirstOrDefault(row => row.ScoreKind == ScoreKinds.Uplift);
         var upliftSegment = !mlOn || uplift is null ? null : ReadSegment(uplift.Payload);
+        var clv = rows.FirstOrDefault(row => row.ScoreKind == ScoreKinds.Clv);
+        string? clvSegment = null;
+        if (mlOn && clv is not null)
+        {
+            var clvSegmentsById = await clvSegments.ReadSegmentsForBatchAsync([query.ContactId], null, cancellationToken);
+            clvSegment = clvSegmentsById.TryGetValue(query.ContactId, out var foundSegment)
+                ? foundSegment
+                : ReadSegment(clv.Payload);
+        }
+
         return Result<ContactScoresView>.Success(new ContactScoresView(
             query.ContactId,
             segments.TryGetValue(query.ContactId, out var segment) ? segment : null,
             upliftSegment,
+            clvSegment,
             items));
     }
 

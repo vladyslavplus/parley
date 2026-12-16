@@ -9,6 +9,7 @@ namespace Parley.Insights.Features.Priority.Shared;
 /// <c>upliftValue</c>, 0.2 is 20 percentage points) at or above which a contact earns the high-uplift reason; it is
 /// configuration, not per-contact data, so every caller receives it. <c>staleDealDays</c> is the configured number of days
 /// without an update after which an open deal counts as stale, the rule behind the stale-deal reason and the review-deal step.
+/// <c>currency</c> is the organization currency of the numeric values; null for a caller without the ML view permission.
 /// </summary>
 public sealed record PriorityListPageView(
     IReadOnlyList<PriorityItemView> Items,
@@ -17,4 +18,5 @@ public sealed record PriorityListPageView(
     string MlStatus,
     string? ModelProvenance,
     decimal UpliftHighThreshold,
-    int StaleDealDays);
+    int StaleDealDays,
+    string? Currency);

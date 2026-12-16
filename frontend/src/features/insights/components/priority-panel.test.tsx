@@ -125,6 +125,9 @@ vi.mock("@/features/insights/hooks/use-insights", () => ({
           segment: "champions",
           upliftValue: state.mode === "ml" ? 0.123 : null,
           upliftSegment: state.mode === "ml" ? "persuadable" : null,
+          expectedValue: state.mode === "ml" ? 12.4 : null,
+          clvValue: state.mode === "ml" ? 1241 : null,
+          clvSegment: "high_value_active",
           reasonCodes: ["reason.uplift_high"],
           suggestedAction: state.action,
         },
@@ -135,6 +138,7 @@ vi.mock("@/features/insights/hooks/use-insights", () => ({
       nextCursor: null,
       upliftHighThreshold: 0.2,
       staleDealDays: 14,
+      currency: state.mode === "ml" ? "USD" : null,
     },
     isPending: false,
     isFetching: false,
@@ -232,6 +236,22 @@ describe("priority panel segments and numbers", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("shows the expected value column and CLV segment to an ML viewer", () => {
+    renderPanel();
+
+    const row = screen.getByText("Sarah Connor").closest("tr");
+    expect(row).not.toBeNull();
+    expect(
+      screen.getByRole("columnheader", {
+        name: new RegExp(insightsEn.home.priority.expectedValueColumn),
+      }),
+    ).toBeInTheDocument();
+    expect(within(row as HTMLElement).getByText("+$12.40")).toBeInTheDocument();
+    expect(
+      within(row as HTMLElement).getByText("CLV: High value, active"),
+    ).toBeInTheDocument();
+  });
+
   it("keeps the chips but hides the uplift column from a caller without the ML view", () => {
     state.canViewNumbers = false;
     renderPanel();
@@ -241,11 +261,20 @@ describe("priority panel segments and numbers", () => {
       within(row as HTMLElement).getByText("Likely to respond"),
     ).toBeInTheDocument();
     expect(
+      within(row as HTMLElement).getByText("CLV: High value, active"),
+    ).toBeInTheDocument();
+    expect(
       screen.queryByRole("columnheader", {
         name: insightsEn.home.priority.upliftColumn,
       }),
     ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("columnheader", {
+        name: new RegExp(insightsEn.home.priority.expectedValueColumn),
+      }),
+    ).not.toBeInTheDocument();
     expect(row?.textContent).not.toContain("+12.3");
+    expect(row?.textContent).not.toContain("+$12.40");
   });
 
   it("opens the follow-up step into the due task, a tel link and the missing email", () => {

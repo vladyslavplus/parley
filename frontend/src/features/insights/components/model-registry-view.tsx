@@ -1,6 +1,6 @@
 "use client";
 
-import { BadgeCheck } from "lucide-react";
+import { BadgeCheck, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 
@@ -8,12 +8,17 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { InfoHint } from "@/components/ui/info-hint";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ERROR_CODES } from "@/constants/error-codes";
 import { LIMITS } from "@/constants/limits";
 import { PERMISSIONS } from "@/constants/permissions";
 import { modelCompareRoute, modelEvaluationRoute } from "@/constants/routes";
 import { LearnerLabel } from "@/features/insights/components/learner-label";
 import { ProvenanceBadge } from "@/features/insights/components/provenance-badge";
 import { ScoringRunPanel } from "@/features/insights/components/scoring-run-panel";
+import {
+  useMlSettings,
+  useSaveMlSettings,
+} from "@/features/insights/hooks/use-insights";
 import {
   useMlStatus,
   useScoringModels,
@@ -24,6 +29,9 @@ import {
   registryMetricNameOf,
   scoringErrorKey,
 } from "@/features/insights/lib/scoring";
+import type { ScoringModel } from "@/features/insights/types";
+import { useErrorText } from "@/features/campaigns/hooks/use-error-text";
+import { toNumber } from "@/features/campaigns/types";
 import { toApiError } from "@/lib/errors";
 import { showErrorToast, showSuccessToast } from "@/lib/toasts";
 import { useCan } from "@/features/session/components/can";
@@ -41,11 +49,16 @@ export function ModelRegistryView() {
   const canManage = useCan(PERMISSIONS.insightsMlManage);
   const sync = useSyncScoringModels();
   const tScoring = useTranslations("insights.scoring");
+  const tMl = useTranslations("insights.ml");
   const tLearners = useTranslations("insights.scoring.learners");
   const tHints = useTranslations("hints");
   const tNames = useTranslations("insights.scoring.registry.metricNames");
+  const errorText = useErrorText();
   // The uplift versions ticked for comparison, in the order they were ticked.
   const [selected, setSelected] = useState<string[]>([]);
+  const [activating, setActivating] = useState<string | null>(null);
+  const mlSettings = useMlSettings(canManage);
+  const saveSettings = useSaveMlSettings();
 
   // Re-reads the registry from the scoring service; a service that cannot be
   // reached gets its own friendly message.
@@ -65,6 +78,34 @@ export function ModelRegistryView() {
         ? current.filter((item) => item !== version)
         : [...current, version],
     );
+  }
+  async function makeActive(model: ScoringModel) {
+    const settings = mlSettings.data;
+    if (!settings) return;
+    setActivating(model.version);
+    try {
+      await saveSettings.mutateAsync({
+        mlEnabled: settings.mlEnabled,
+        version: toNumber(settings.version),
+        ...(model.kind === "uplift"
+          ? { activeUpliftVersion: model.version }
+          : { activeClvVersion: model.version }),
+      });
+      showSuccessToast(t("activated", { version: model.version }));
+    } catch (error) {
+      const code = toApiError(error).code;
+      if (code === ERROR_CODES.mlSettingsModelUnknown) {
+        showErrorToast(tMl("errors.modelUnknown"));
+      } else if (code === ERROR_CODES.mlSettingsVersionConflict) {
+        // Changed elsewhere: read the new version so the next try can succeed.
+        await mlSettings.refetch();
+        showErrorToast(t("conflict"));
+      } else {
+        showErrorToast(errorText(error));
+      }
+    } finally {
+      setActivating(null);
+    }
   }
 
   // A stored metric name in plain words; a name the app does not know stays as
@@ -293,17 +334,42 @@ export function ModelRegistryView() {
                       )}
                     </td>
                     <td className="px-4 py-3">
-                      {isUplift ? (
-                        <Link
-                          href={modelEvaluationRoute(model.version)}
-                          aria-label={t("openEvaluationFor", {
-                            version: model.version,
-                          })}
-                          className="whitespace-nowrap rounded-sm font-medium text-info underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                        >
-                          {t("openEvaluation")}
-                        </Link>
-                      ) : null}
+                      <div className="flex flex-wrap items-center gap-2">
+                        {isUplift ? (
+                          <Link
+                            href={modelEvaluationRoute(model.version)}
+                            aria-label={t("openEvaluationFor", {
+                              version: model.version,
+                            })}
+                            className="whitespace-nowrap rounded-sm font-medium text-info underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                          >
+                            {t("openEvaluation")}
+                          </Link>
+                        ) : null}
+                        {canManage && model.isAvailable && !model.isActive ? (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            className="h-6 gap-1 px-2 text-[11px]"
+                            disabled={
+                              activating !== null ||
+                              saveSettings.isPending ||
+                              !mlSettings.data
+                            }
+                            aria-label={t("makeActiveFor", {
+                              version: model.version,
+                            })}
+                            onClick={() => void makeActive(model)}
+                          >
+                            {activating === model.version ? (
+                              <Loader2 className="h-3 w-3 animate-spin motion-reduce:animate-none" />
+                            ) : null}
+                            {activating === model.version
+                              ? t("makingActive")
+                              : t("makeActive")}
+                          </Button>
+                        ) : null}
+                      </div>
                     </td>
                   </tr>
                 );

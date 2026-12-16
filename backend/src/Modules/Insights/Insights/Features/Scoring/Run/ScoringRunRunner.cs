@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -12,6 +13,7 @@ using Parley.Insights.Features.Scoring.Client;
 using Parley.Insights.Features.Scoring.Shared;
 using Parley.Insights.Options;
 using Parley.Insights.Persistence;
+using Parley.Insights.Shared;
 using Parley.SharedKernel.Outbox.Publishing;
 using Parley.SharedKernel.Tenancy.Abstractions;
 
@@ -29,6 +31,7 @@ public sealed class ScoringRunRunner(
     ICrmCustomerMetricsReader metrics,
     ITenantContext tenantContext,
     IOptions<InsightsScoringOptions> options,
+    IOptions<InsightsClvSegmentOptions> clvSegmentOptions,
     IModuleOutbox<InsightsDbContext> outbox,
     TimeProvider timeProvider,
     ILogger<ScoringRunRunner> logger)
@@ -165,8 +168,66 @@ public sealed class ScoringRunRunner(
             throw new ScoringServiceException(InsightsErrorCodes.ScoringTooManyRejected);
         }
 
+        if (kind == ScoreKinds.Clv)
+        {
+            await StampClvSegmentsAsync(runId, clvSegmentOptions.Value, cancellationToken);
+        }
+
         await SwapAsync(runId, kind, startedBy, model.Version, total, scored, rejected, skipped, cancellationToken);
     }
+
+    /// <summary>
+    /// Stamps the CLV quadrant of every score of the run into its payload before the swap, so the live scores and the run
+    /// history carry the same segment label. The cutoff is the configured quantile of the run's positive CLV values.
+    /// </summary>
+    private async Task StampClvSegmentsAsync(Guid runId, InsightsClvSegmentOptions segmentOptions, CancellationToken cancellationToken)
+    {
+        var values = await dbContext.Scores.AsNoTracking()
+            .Where(row => row.ScoringRunId == runId && row.ScoreKind == ScoreKinds.Clv)
+            .Select(row => row.Value)
+            .ToListAsync(cancellationToken);
+        if (values.Count == 0)
+        {
+            return;
+        }
+
+        var cutoff = ClvSegmentClassifier.ComputeCutoff(values, segmentOptions.HighValueQuantile);
+        Guid? afterId = null;
+        while (true)
+        {
+            var query = dbContext.Scores
+                .Where(row => row.ScoringRunId == runId && row.ScoreKind == ScoreKinds.Clv);
+            if (afterId is { } after)
+            {
+                query = query.Where(row => row.Id > after);
+            }
+
+            var batch = await query
+                .OrderBy(row => row.Id)
+                .Take(InsightsLimits.PriorityWriteBatchSize)
+                .ToListAsync(cancellationToken);
+            if (batch.Count == 0)
+            {
+                break;
+            }
+
+            foreach (var score in batch)
+            {
+                var payload = JsonNode.Parse(score.Payload)?.AsObject() ?? new JsonObject();
+                var pAlive = ReadDecimal(payload, ScorePayloadKeys.PAlive);
+                var segment = ClvSegmentClassifier.Classify(score.Value, pAlive, cutoff, segmentOptions.AliveThreshold);
+                payload[ScorePayloadKeys.Segment] = segment;
+                score.Payload = payload.ToJsonString();
+            }
+
+            await dbContext.SaveChangesAsync(cancellationToken);
+            afterId = batch[^1].Id;
+            dbContext.ChangeTracker.Clear();
+        }
+    }
+
+    private static decimal ReadDecimal(JsonObject payload, string key) =>
+        payload[key] is JsonValue value && value.TryGetValue<decimal>(out var number) ? number : 0m;
 
     private async Task<BatchOutcome> ScoreUpliftBatchAsync(
         Guid runId,

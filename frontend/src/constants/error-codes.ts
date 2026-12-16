@@ -27,6 +27,11 @@ export const ERROR_CODES = {
   scoringRunAbandoned: "insights.scoring.run_abandoned",
   scoringEvaluationNotFound: "insights.scoring.evaluation_not_found",
   mlSettingsModelUnknown: "insights.ml_settings.model_unknown",
+  mlSettingsContactCostInvalid: "insights.ml_settings.contact_cost_invalid",
+  mlSettingsConversionValueInvalid:
+    "insights.ml_settings.conversion_value_invalid",
+  segmentClvNotAvailable: "campaigns.segment.clv_not_available",
+  campaignNoProfitableRecipients: "campaigns.campaign.no_profitable_recipients",
   telegramNotConfigured: "telegram.not_configured",
   telegramLinkAlreadyExists: "telegram.link.already_exists",
   telegramLinkCodeRateLimited: "telegram.link_code.rate_limited",

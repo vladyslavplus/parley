@@ -325,6 +325,16 @@ namespace Parley.Insights.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("active_uplift_version");
 
+                    b.Property<decimal>("ContactCost")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("numeric(18,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("contact_cost");
+
+                    b.Property<decimal?>("DefaultConversionValue")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("default_conversion_value");
+
                     b.Property<bool>("MlEnabled")
                         .HasColumnType("boolean")
                         .HasColumnName("ml_enabled");
@@ -478,9 +488,22 @@ namespace Parley.Insights.Migrations
                         .HasColumnType("date")
                         .HasColumnName("as_of");
 
+                    b.Property<string>("ClvSegment")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("clv_segment");
+
+                    b.Property<decimal?>("ClvValue")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("clv_value");
+
                     b.Property<Guid>("ContactId")
                         .HasColumnType("uuid")
                         .HasColumnName("contact_id");
+
+                    b.Property<decimal?>("ExpectedValue")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("expected_value");
 
                     b.Property<string>("Mode")
                         .IsRequired()

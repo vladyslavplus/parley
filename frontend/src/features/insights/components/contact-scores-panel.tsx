@@ -10,11 +10,13 @@ import {
   useScoringModels,
 } from "@/features/insights/hooks/use-scoring";
 import {
+  ClvSegmentsHint,
   RfmSegmentsHint,
   UpliftSegmentsHint,
 } from "@/features/insights/components/priority-hints";
 import { ProvenanceBadge } from "@/features/insights/components/provenance-badge";
 import {
+  ClvSegmentBadge,
   RfmSegmentBadge,
   UpliftSegmentBadge,
 } from "@/features/insights/components/segment-badge";
@@ -136,6 +138,10 @@ export function ContactScoresPanel({ contactId }: { contactId: string }) {
             code={data.upliftSegment}
             rule={upliftRule(data.upliftSegment)}
           />
+          <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+            {t("clvSegment")}:<ClvSegmentsHint />
+          </span>
+          <ClvSegmentBadge code={data.clvSegment ?? null} />
         </div>
       </div>
 

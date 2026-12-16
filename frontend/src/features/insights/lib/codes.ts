@@ -8,6 +8,7 @@ export const REASON_LABEL_KEYS = {
   "reason.task_due": "reasons.taskDue",
   "reason.deal_stale": "reasons.dealStale",
   "reason.uplift_high": "reasons.upliftHigh",
+  "reason.expected_value_high": "reasons.expectedValueHigh",
   "reason.do_not_disturb": "reasons.doNotDisturb",
 } as const;
 
@@ -30,6 +31,15 @@ export const UPLIFT_SEGMENT_LABEL_KEYS = {
   sure_thing: "scoring.upliftSegments.sureThing",
   lost_cause: "scoring.upliftSegments.lostCause",
   do_not_disturb: "scoring.upliftSegments.doNotDisturb",
+} as const;
+
+// CLV value and activity quadrants. They are visible to every caller with
+// `insights.view`; the raw CLV amounts stay behind `insights.ml.view`.
+export const CLV_SEGMENT_LABEL_KEYS = {
+  high_value_active: "scoring.clvSegments.highValueActive",
+  high_value_at_risk: "scoring.clvSegments.highValueAtRisk",
+  low_value_active: "scoring.clvSegments.lowValueActive",
+  low_value_at_risk: "scoring.clvSegments.lowValueAtRisk",
 } as const;
 
 // The codes the server sends as the suggested next step.
@@ -57,6 +67,8 @@ export type SegmentLabelKey =
   (typeof SEGMENT_LABEL_KEYS)[keyof typeof SEGMENT_LABEL_KEYS];
 export type UpliftSegmentLabelKey =
   (typeof UPLIFT_SEGMENT_LABEL_KEYS)[keyof typeof UPLIFT_SEGMENT_LABEL_KEYS];
+export type ClvSegmentLabelKey =
+  (typeof CLV_SEGMENT_LABEL_KEYS)[keyof typeof CLV_SEGMENT_LABEL_KEYS];
 export type ActionLabelKey =
   (typeof ACTION_LABEL_KEYS)[keyof typeof ACTION_LABEL_KEYS];
 
@@ -67,6 +79,10 @@ export const SEGMENT_CODES = Object.keys(SEGMENT_LABEL_KEYS) as Array<
 export const UPLIFT_SEGMENT_CODES = Object.keys(
   UPLIFT_SEGMENT_LABEL_KEYS,
 ) as Array<keyof typeof UPLIFT_SEGMENT_LABEL_KEYS>;
+
+export const CLV_SEGMENT_CODES = Object.keys(CLV_SEGMENT_LABEL_KEYS) as Array<
+  keyof typeof CLV_SEGMENT_LABEL_KEYS
+>;
 
 function lookup<T extends Record<string, string>>(
   map: T,
@@ -89,6 +105,10 @@ export function upliftSegmentLabelKey(
   code: string,
 ): UpliftSegmentLabelKey | null {
   return lookup(UPLIFT_SEGMENT_LABEL_KEYS, code);
+}
+
+export function clvSegmentLabelKey(code: string): ClvSegmentLabelKey | null {
+  return lookup(CLV_SEGMENT_LABEL_KEYS, code);
 }
 
 export function actionLabelKey(code: string): ActionLabelKey | null {

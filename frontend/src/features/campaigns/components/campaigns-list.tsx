@@ -125,7 +125,9 @@ export function CampaignsList() {
               ? tReview("topUplift")
               : mode === "top_rfm"
                 ? tReview("topRfm")
-                : tReview("everyone")}
+                : mode === "top_expected_value"
+                  ? tReview("topExpectedValue")
+                  : tReview("everyone")}
           </span>
         );
       },

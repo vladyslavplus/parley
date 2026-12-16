@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using Parley.Campaigns.Domain.Segments;
 using Parley.Campaigns.Features.Segments.Shared;
+using Parley.Insights.Contracts.Clv;
 using Xunit;
 
 namespace Parley.UnitTests.Campaigns.Segments;
@@ -45,5 +46,32 @@ public sealed class SegmentDefinitionValidatorTests
         var definition = new SegmentDefinition { CountryCodes = [GermanyCode] };
 
         _validator.Validate(definition).IsValid.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Validate_AcceptsKnownClvSegments()
+    {
+        var definition = new SegmentDefinition { ClvSegments = [ClvSegmentNames.HighValueActive, ClvSegmentNames.HighValueAtRisk] };
+
+        _validator.Validate(definition).IsValid.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Validate_RejectsUnknownClvSegment()
+    {
+        var definition = new SegmentDefinition { ClvSegments = ["champions"] };
+
+        var result = _validator.Validate(definition);
+
+        result.IsValid.Should().BeFalse();
+        result.Errors.Should().ContainSingle(error => error.PropertyName == nameof(SegmentDefinition.ClvSegments));
+    }
+
+    [Fact]
+    public void Validate_RejectsNullClvSegmentList()
+    {
+        var definition = new SegmentDefinition { ClvSegments = null! };
+
+        _validator.Validate(definition).IsValid.Should().BeFalse();
     }
 }

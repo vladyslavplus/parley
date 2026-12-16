@@ -9,6 +9,8 @@ export const LIMITS = {
   notificationsPopoverSize: 5,
   // The comparison page shows at most this many model versions at once.
   maxComparedModels: 4,
+  // Mirror the server bound on contact cost and default conversion value.
+  mlEconomicAmountMax: 1_000_000,
   // A scoring run is polled this often while it is queued or running.
   scoringRunPollIntervalMs: 2_000,
   // The Telegram link is polled this often while a link code is pending.
