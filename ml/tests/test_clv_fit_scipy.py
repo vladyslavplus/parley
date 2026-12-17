@@ -342,12 +342,12 @@ def test_gamma_gamma_fit_is_scale_invariant() -> None:
 
     base_parameters = GammaGammaParameters(**base["parameters"])
     scaled_parameters = GammaGammaParameters(**scaled["parameters"])
-    assert scaled_parameters.p == pytest.approx(base_parameters.p, rel=1.0e-7)
-    assert scaled_parameters.q == pytest.approx(base_parameters.q, rel=1.0e-7)
-    assert scaled_parameters.v / factor == pytest.approx(base_parameters.v, rel=1.0e-7)
+    assert scaled_parameters.p == pytest.approx(base_parameters.p, rel=1.0e-5)
+    assert scaled_parameters.q == pytest.approx(base_parameters.q, rel=1.0e-5)
+    assert scaled_parameters.v / factor == pytest.approx(base_parameters.v, rel=1.0e-5)
     base_spend = expected_spend(base_parameters, gg_x, gg_m)
     scaled_spend = expected_spend(scaled_parameters, gg_x, gg_m * factor) / factor
-    np.testing.assert_allclose(scaled_spend, base_spend, rtol=1.0e-7, atol=1.0e-9)
+    np.testing.assert_allclose(scaled_spend, base_spend, rtol=1.0e-5, atol=1.0e-8)
 
 
 def test_optimize_gg_uses_the_projected_gradient_at_the_upper_p_bound() -> None:

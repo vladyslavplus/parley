@@ -302,7 +302,11 @@ def build_samples(workdir: Path) -> dict[str, dict[str, Any]]:
         health = client.get("/health")
         models = client.get("/models", headers={KEY_HEADER: SAMPLE_KEY})
         outputs["health_response.json"] = health.json()
-        outputs["models_response.json"] = _round_floats(models.json())
+        models_payload = models.json()
+        for entry in models_payload.get("models", []):
+            if entry.get("organization_id") is not None:
+                entry["metrics"] = _round_floats(entry.get("metrics", {}), FIT_SAMPLE_FLOAT_DIGITS)
+        outputs["models_response.json"] = _round_floats(models_payload)
     outputs["model_evaluation.json"] = _evaluation_sample()
     outputs[INDEX_FILE] = {
         "description": (

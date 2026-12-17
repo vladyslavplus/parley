@@ -47,12 +47,12 @@
       "metrics": {
         "bootstrap_replicates_succeeded": 10,
         "customers": 60,
-        "frequency_monetary_pearson": 0.029571012,
-        "frequency_monetary_spearman": 0.0235446132,
+        "frequency_monetary_pearson": 0.0296,
+        "frequency_monetary_spearman": 0.0235,
         "gg_customers": 48,
-        "population_mean_spend": 67.5474645976,
-        "population_prior_clv": 130.9312229903,
-        "purchase_rate_per_day": 0.0112935349,
+        "population_mean_spend": 67.5475,
+        "population_prior_clv": 130.9312,
+        "purchase_rate_per_day": 0.0113,
         "repeat_customers": 48
       },
       "model_name": "clv_bgnbd_gg",
