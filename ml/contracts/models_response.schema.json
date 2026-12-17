@@ -52,6 +52,19 @@
           "title": "Model Name",
           "type": "string"
         },
+        "organization_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Owning organization UUID for tenant-trained models; null for platform models.",
+          "title": "Organization Id"
+        },
         "provenance": {
           "description": "public_dataset, semi_synthetic, stub, or unknown when the manifest is unreadable.",
           "title": "Provenance",

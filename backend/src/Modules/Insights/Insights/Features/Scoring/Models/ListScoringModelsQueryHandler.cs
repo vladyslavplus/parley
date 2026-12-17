@@ -13,16 +13,19 @@ public sealed class ListScoringModelsQueryHandler(InsightsDbContext dbContext)
 {
     public async ValueTask<Result<IReadOnlyList<ScoringModelView>>> Handle(ListScoringModelsQuery query, CancellationToken cancellationToken)
     {
+        var organizationId = dbContext.TenantContext.OrganizationId;
         var setting = await dbContext.MlSettings.AsNoTracking()
             .Select(row => new { row.ActiveUpliftVersion, row.ActiveClvVersion })
             .FirstOrDefaultAsync(cancellationToken);
         var effective = await ActiveModelResolver.ReadEffectiveAsync(
             dbContext,
+            organizationId,
             setting?.ActiveUpliftVersion,
             setting?.ActiveClvVersion,
             cancellationToken);
 
         var models = await dbContext.ModelVersions.AsNoTracking()
+            .VisibleTo(organizationId)
             .OrderBy(row => row.ModelName)
             .ThenByDescending(row => row.TrainedAt)
             .ToListAsync(cancellationToken);
@@ -40,7 +43,8 @@ public sealed class ListScoringModelsQueryHandler(InsightsDbContext dbContext)
                 model.Learner,
                 model.IsServiceDefault,
                 model.IsAvailable,
-                model.IsAvailable && IsActive(model, effective)))
+                model.IsAvailable && IsActive(model, effective),
+                model.OrganizationId is not null))
             .ToList();
         return Result<IReadOnlyList<ScoringModelView>>.Success(views);
     }

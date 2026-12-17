@@ -1,0 +1,234 @@
+{
+  "$defs": {
+    "ClvFitDiagnostics": {
+      "additionalProperties": false,
+      "properties": {
+        "bootstrap_replicates_succeeded": {
+          "minimum": 0,
+          "title": "Bootstrap Replicates Succeeded",
+          "type": "integer"
+        },
+        "customers": {
+          "minimum": 0,
+          "title": "Customers",
+          "type": "integer"
+        },
+        "frequency_monetary_pearson": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Frequency Monetary Pearson"
+        },
+        "frequency_monetary_spearman": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Frequency Monetary Spearman"
+        },
+        "gg_customers": {
+          "minimum": 0,
+          "title": "Gg Customers",
+          "type": "integer"
+        },
+        "population_mean_spend": {
+          "title": "Population Mean Spend",
+          "type": "number"
+        },
+        "population_prior_clv": {
+          "title": "Population Prior Clv",
+          "type": "number"
+        },
+        "purchase_rate_per_day": {
+          "title": "Purchase Rate Per Day",
+          "type": "number"
+        },
+        "repeat_customers": {
+          "minimum": 0,
+          "title": "Repeat Customers",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "customers",
+        "repeat_customers",
+        "gg_customers",
+        "frequency_monetary_pearson",
+        "frequency_monetary_spearman",
+        "population_mean_spend",
+        "purchase_rate_per_day",
+        "population_prior_clv",
+        "bootstrap_replicates_succeeded"
+      ],
+      "title": "ClvFitDiagnostics",
+      "type": "object"
+    },
+    "ModelEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "error_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Model status code (ml.model.*) when unavailable, else null.",
+          "title": "Error Code"
+        },
+        "feature_schema_version": {
+          "minimum": 0,
+          "title": "Feature Schema Version",
+          "type": "integer"
+        },
+        "is_default": {
+          "description": "True for exactly one model per kind: the one the service scores with when model_version is omitted.",
+          "title": "Is Default",
+          "type": "boolean"
+        },
+        "kind": {
+          "description": "uplift or clv; unknown when the manifest is unreadable.",
+          "title": "Kind",
+          "type": "string"
+        },
+        "learner": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Uplift learner named by the manifest, one of the served learner names. Null for clv and for an unreadable manifest.",
+          "title": "Learner"
+        },
+        "metrics": {
+          "additionalProperties": true,
+          "description": "Evaluation metrics from the manifest; empty when unavailable.",
+          "title": "Metrics",
+          "type": "object"
+        },
+        "model_name": {
+          "title": "Model Name",
+          "type": "string"
+        },
+        "organization_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Owning organization UUID for tenant-trained models; null for platform models.",
+          "title": "Organization Id"
+        },
+        "provenance": {
+          "description": "public_dataset, semi_synthetic, stub, or unknown when the manifest is unreadable.",
+          "title": "Provenance",
+          "type": "string"
+        },
+        "segment_rules": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UpliftSegmentRules"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Segment thresholds from the manifest; null for a model without segment rules (clv) and for an unavailable model."
+        },
+        "status": {
+          "enum": [
+            "available",
+            "unavailable"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "trained_at": {
+          "title": "Trained At",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "model_name",
+        "version",
+        "kind",
+        "feature_schema_version",
+        "provenance",
+        "trained_at",
+        "metrics",
+        "segment_rules",
+        "learner",
+        "is_default",
+        "status",
+        "error_code"
+      ],
+      "title": "ModelEntry",
+      "type": "object"
+    },
+    "UpliftSegmentRules": {
+      "additionalProperties": false,
+      "description": "Segment thresholds of an uplift artifact, exactly as the manifest holds them.",
+      "properties": {
+        "do_not_disturb_uplift_below": {
+          "description": "Uplift below this value labels a contact do_not_disturb.",
+          "title": "Do Not Disturb Uplift Below",
+          "type": "number"
+        },
+        "persuadable_uplift_at_least": {
+          "description": "Uplift at or above this value labels a contact persuadable.",
+          "title": "Persuadable Uplift At Least",
+          "type": "number"
+        },
+        "sure_thing_control_rate_at_least": {
+          "description": "Control response rate at or above this value labels a contact sure_thing.",
+          "title": "Sure Thing Control Rate At Least",
+          "type": "number"
+        }
+      },
+      "required": [
+        "do_not_disturb_uplift_below",
+        "persuadable_uplift_at_least",
+        "sure_thing_control_rate_at_least"
+      ],
+      "title": "UpliftSegmentRules",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "diagnostics": {
+      "$ref": "#/$defs/ClvFitDiagnostics"
+    },
+    "model": {
+      "$ref": "#/$defs/ModelEntry"
+    }
+  },
+  "required": [
+    "model",
+    "diagnostics"
+  ],
+  "title": "ClvFitResponse",
+  "type": "object"
+}

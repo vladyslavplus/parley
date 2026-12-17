@@ -35,7 +35,7 @@ public sealed class StartScoringRunCommandHandler(
             .Select(row => new { row.MlEnabled, row.ActiveUpliftVersion, row.ActiveClvVersion })
             .FirstOrDefaultAsync(cancellationToken);
         var configuredVersion = command.Kind == ScoreKinds.Uplift ? setting?.ActiveUpliftVersion : setting?.ActiveClvVersion;
-        var model = await ActiveModelResolver.FindAsync(dbContext, command.Kind, configuredVersion, cancellationToken);
+        var model = await ActiveModelResolver.FindAsync(dbContext, organizationId, command.Kind, configuredVersion, cancellationToken);
         if (model is null)
         {
             // No synced model yet: queue a registry sync so a later start can pin one. This start is refused below.

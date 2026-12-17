@@ -1,9 +1,15 @@
 namespace Parley.Insights.Domain.Ml;
 
-/// <summary>A trained model version of the platform. Platform row: it has no organization and is not tenant-filtered.</summary>
+/// <summary>
+/// A trained model version in the shared registry. Platform rows have no organization; a tenant-trained model carries its
+/// owning organization and is visible to that tenant only. Not tenant-filtered by EF: readers apply the visibility rule.
+/// </summary>
 public sealed class ModelVersion
 {
     public Guid Id { get; set; } = Guid.CreateVersion7();
+
+    /// <summary>Owning organization of a tenant-trained model; null for a platform model.</summary>
+    public Guid? OrganizationId { get; set; }
 
     public string ModelName { get; set; } = string.Empty;
 

@@ -119,6 +119,10 @@ namespace Parley.Insights.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("model_name");
 
+                    b.Property<Guid?>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
                     b.Property<string>("Provenance")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -149,6 +153,9 @@ namespace Parley.Insights.Migrations
                     b.HasIndex("ModelName", "Version")
                         .IsUnique()
                         .HasDatabaseName("ux_model_versions_model_name_version");
+
+                    b.HasIndex("OrganizationId", "ModelName", "IsAvailable")
+                        .HasDatabaseName("ix_model_versions_org_name_available");
 
                     b.ToTable("model_versions", "insights");
                 });
@@ -309,6 +316,58 @@ namespace Parley.Insights.Migrations
                         .HasDatabaseName("ux_daily_runs_organization_id_as_of");
 
                     b.ToTable("daily_runs", "insights");
+                });
+
+            modelBuilder.Entity("Parley.Insights.Domain.Ml.ClvRefitRun", b =>
+                {
+                    b.HasBaseType("Parley.SharedKernel.Persistence.Entities.BusinessEntity");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("completed_at");
+
+                    b.Property<int>("CustomersUsed")
+                        .HasColumnType("integer")
+                        .HasColumnName("customers_used");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("error_code");
+
+                    b.Property<string>("ModelVersion")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("model_version");
+
+                    b.Property<int>("RepeatCustomersUsed")
+                        .HasColumnType("integer")
+                        .HasColumnName("repeat_customers_used");
+
+                    b.Property<DateTime?>("StartedAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("started_at");
+
+                    b.Property<Guid?>("StartedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("started_by");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.HasIndex("OrganizationId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_clv_refit_runs_active_org")
+                        .HasFilter("status IN ('queued', 'running')");
+
+                    b.HasIndex("OrganizationId", "CreatedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_clv_refit_runs_organization_id_created_at");
+
+                    b.ToTable("clv_refit_runs", "insights");
                 });
 
             modelBuilder.Entity("Parley.Insights.Domain.Ml.MlSetting", b =>

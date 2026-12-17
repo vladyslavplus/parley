@@ -7,6 +7,7 @@ namespace Parley.Insights.Features.Scoring.Models;
 /// <c>SegmentRules</c> are the uplift segment thresholds of the manifest; null for a model without them. <c>Learner</c> is the
 /// uplift learner (null for other kinds). <c>IsDefault</c> is true for the version the scoring service uses by default.
 /// <c>IsAvailable</c> is false for a row the last successful sync no longer saw: it stays as history and can never be used.
+/// <c>IsOrganizationOwned</c> is true for a model trained on the organization's own orders; platform models are shared.
 /// </summary>
 public sealed record ScoringModelView(
     string ModelName,
@@ -21,4 +22,5 @@ public sealed record ScoringModelView(
     string? Learner,
     bool IsDefault,
     bool IsAvailable,
-    bool IsActive);
+    bool IsActive,
+    bool IsOrganizationOwned);

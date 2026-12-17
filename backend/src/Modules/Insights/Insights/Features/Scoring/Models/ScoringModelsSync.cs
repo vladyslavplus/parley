@@ -38,6 +38,7 @@ public sealed class ScoringModelsSync(ScoringServiceClient client, InsightsDbCon
             var existing = await dbContext.ModelVersions
                 .FirstOrDefaultAsync(row => row.ModelName == entry.ModelName && row.Version == entry.Version, cancellationToken);
             var target = existing ?? new ModelVersion { ModelName = entry.ModelName, Version = entry.Version };
+            target.OrganizationId = entry.OrganizationId;
             target.Kind = entry.Kind;
             target.FeatureSchemaVersion = entry.FeatureSchemaVersion;
             target.Provenance = entry.Provenance;
@@ -45,7 +46,7 @@ public sealed class ScoringModelsSync(ScoringServiceClient client, InsightsDbCon
             target.Metrics = JsonSerializer.Serialize(entry.Metrics);
             target.SegmentRules = SerializeRules(entry.SegmentRules);
             target.Learner = entry.Learner;
-            target.IsServiceDefault = entry.IsDefault;
+            target.IsServiceDefault = entry.IsDefault && entry.OrganizationId is null;
             target.SyncedAt = syncedAt;
             target.IsAvailable = true;
             if (existing is null)

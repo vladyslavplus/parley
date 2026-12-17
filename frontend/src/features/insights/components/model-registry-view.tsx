@@ -1,6 +1,6 @@
 "use client";
 
-import { BadgeCheck, Loader2 } from "lucide-react";
+import { BadgeCheck, Building2, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 
@@ -12,6 +12,7 @@ import { ERROR_CODES } from "@/constants/error-codes";
 import { LIMITS } from "@/constants/limits";
 import { PERMISSIONS } from "@/constants/permissions";
 import { modelCompareRoute, modelEvaluationRoute } from "@/constants/routes";
+import { ClvRefitPanel } from "@/features/insights/components/clv-refit-panel";
 import { LearnerLabel } from "@/features/insights/components/learner-label";
 import { ProvenanceBadge } from "@/features/insights/components/provenance-badge";
 import { ScoringRunPanel } from "@/features/insights/components/scoring-run-panel";
@@ -45,6 +46,7 @@ import { formatDateTime, formatNumber } from "@/lib/formatters";
 export function ModelRegistryView() {
   const t = useTranslations("insights.scoring.registry");
   const locale = useLocale();
+  const canView = useCan(PERMISSIONS.insightsMlView);
   const canRun = useCan(PERMISSIONS.insightsMlRun);
   const canManage = useCan(PERMISSIONS.insightsMlManage);
   const sync = useSyncScoringModels();
@@ -270,16 +272,28 @@ export function ModelRegistryView() {
                           ),
                         })}
                       </p>
-                      {model.isDefault ? (
-                        <div className="mt-1.5">
-                          <Badge
-                            tone="info"
-                            variant="outline"
-                            shape="pill"
-                            icon={BadgeCheck}
-                          >
-                            {tScoring("serviceDefault")}
-                          </Badge>
+                      {model.isOrganizationOwned || model.isDefault ? (
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                          {model.isOrganizationOwned ? (
+                            <Badge
+                              tone="info"
+                              variant="outline"
+                              shape="pill"
+                              icon={Building2}
+                            >
+                              {t("organizationOwned")}
+                            </Badge>
+                          ) : null}
+                          {model.isDefault ? (
+                            <Badge
+                              tone="info"
+                              variant="outline"
+                              shape="pill"
+                              icon={BadgeCheck}
+                            >
+                              {tScoring("serviceDefault")}
+                            </Badge>
+                          ) : null}
                         </div>
                       ) : null}
                     </td>
@@ -382,6 +396,7 @@ export function ModelRegistryView() {
       {canRun ? (
         <ScoringRunPanel mlStatus={status.data?.mlStatus} models={rows} />
       ) : null}
+      {canView ? <ClvRefitPanel /> : null}
     </div>
   );
 }

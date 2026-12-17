@@ -14,6 +14,10 @@ export const queryKeys = {
   insightsModelEvaluation: (version: string) =>
     [...queryKeys.all, "insights", "model-evaluation", version] as const,
   insightsModels: () => [...queryKeys.all, "insights", "models"] as const,
+  insightsClvRefitReadiness: () =>
+    [...queryKeys.all, "insights", "clv-refit-readiness"] as const,
+  insightsClvRefitRun: (id: string) =>
+    [...queryKeys.all, "insights", "clv-refit-run", id] as const,
   insightsScoringRun: (id: string) =>
     [...queryKeys.all, "insights", "scoring-run", id] as const,
   insightsScoringStatus: () =>

@@ -7,17 +7,23 @@
   "scores": [
     {
       "clv": 944.9288199335,
+      "clv_high": 949.4905333659,
+      "clv_low": 939.6442855569,
       "expected_avg_value": 210.7426894038,
       "expected_purchases": 4.483803555,
       "horizon_days": 365,
+      "is_cold_start": false,
       "p_alive": 0.9814765879,
       "subject_id": "0192f5a1-0000-7000-8000-000000000001"
     },
     {
       "clv": 944.9288199335,
+      "clv_high": 949.4905333659,
+      "clv_low": 939.6442855569,
       "expected_avg_value": 210.7426894038,
       "expected_purchases": 4.483803555,
       "horizon_days": 365,
+      "is_cold_start": false,
       "p_alive": 0.9814765879,
       "subject_id": "0192f5a1-0000-7000-8000-000000000002"
     }

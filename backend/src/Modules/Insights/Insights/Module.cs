@@ -13,6 +13,7 @@ using Parley.Insights.Contracts.MlStatus;
 using Parley.Insights.Contracts.Priority;
 using Parley.Insights.Contracts.Rfm;
 using Parley.Insights.Contracts.Scores;
+using Parley.Insights.Features.Clv.Refit.Run;
 using Parley.Insights.Features.Clv.Segments;
 using Parley.Insights.Features.Daily;
 using Parley.Insights.Features.DemoSeed;
@@ -84,6 +85,10 @@ public static class Module
         services.AddScoped<InsightsDataRefreshJob>();
         services.AddScoped<InsightsDataRefreshSweepJob>();
         services.AddScoped<InsightsDataRefreshScheduler>();
+        services.AddScoped<ClvRefitRunner>();
+        services.AddScoped<RunClvRefitJob>();
+        services.AddScoped<ClvRefitRunScheduler>();
+        services.AddScoped<ClvRefitRunSweepJob>();
         AddScoringClient(services, configuration);
         services.AddIdempotencyStore<InsightsDbContext>();
 
@@ -134,6 +139,10 @@ public static class Module
             .Bind(configuration.GetSection(InsightsScoringScheduleOptions.SectionName))
             .Validate(InsightsOptionRules.ScoringScheduleIsValid, "Insights:Scoring:Schedule needs a local hour from 0 to 23, a debounce and interval up to 24 hours and a staleness between 1 hour and 30 days.")
             .ValidateOnStart();
+        services.AddOptions<InsightsClvRefitOptions>()
+            .Bind(configuration.GetSection(InsightsClvRefitOptions.SectionName))
+            .Validate(InsightsOptionRules.ClvRefitIsValid, "Insights:ClvRefit needs positive customer thresholds with the repeat minimum at most the customer minimum, a maximum not below it, bootstrap replicates from 10 to 200, a timeout from 10 to 600 seconds, a positive stale window and a queue name.")
+            .ValidateOnStart();
     }
 
     /// <summary>
@@ -160,6 +169,16 @@ public static class Module
                 resilience.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(scoring.TotalTimeoutSeconds);
                 resilience.CircuitBreaker.SamplingDuration = samplingWindow;
             });
+
+        // The refit client has no retry handler: a fit is heavy and must not be duplicated by the transport. Its own client
+        // timeout enforces the fit budget.
+        services.AddHttpClient<ClvRefitServiceClient>((provider, client) =>
+        {
+            var scoringOptions = provider.GetRequiredService<IOptions<InsightsScoringOptions>>().Value;
+            var refitOptions = provider.GetRequiredService<IOptions<InsightsClvRefitOptions>>().Value;
+            client.BaseAddress = new Uri(scoringOptions.BaseUrl.TrimEnd('/') + "/");
+            client.Timeout = TimeSpan.FromSeconds(refitOptions.TimeoutSeconds);
+        });
     }
 
     /// <summary>The sampling window of the circuit breaker when the attempt timeout is short: the handler's own default.</summary>

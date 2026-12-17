@@ -265,6 +265,7 @@ export function MlSettingsPanel() {
     return [
       model.version,
       learner ? tLearners(`${learner}.label`) : null,
+      model.isOrganizationOwned ? tScoring("registry.organizationOwned") : null,
       model.isDefault ? tScoring("serviceDefault") : null,
       model.isActive ? t("model.inUse") : null,
       model.isAvailable ? null : t("model.unavailable"),

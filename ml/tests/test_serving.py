@@ -37,6 +37,7 @@ from parley_ml.serving.artifacts import (
 )
 from parley_ml.serving.contracts import CONTRACTS_DIR, MODEL_CONTRACTS, SAMPLES_DIR, generated_files, render_schema
 from parley_ml.serving.schemas import (
+    ClvFitResponse,
     ClvScoreResponse,
     ErrorBody,
     HealthResponse,
@@ -131,6 +132,7 @@ def test_health_is_open_and_reveals_only_counts(client: TestClient) -> None:
         ("GET", "/models", None),
         ("POST", "/score/uplift", {"not": "a valid body"}),
         ("POST", "/score/clv", {"not": "a valid body"}),
+        ("POST", "/fit/clv", {"not": "a valid body"}),
     ],
 )
 def test_every_score_and_model_endpoint_needs_the_key_before_the_body_is_read(
@@ -169,6 +171,7 @@ def test_models_lists_the_stub_with_provenance(client: TestClient, stub_root: Pa
     assert models["uplift"]["is_default"] is True
     assert models["clv"]["learner"] is None
     assert models["clv"]["is_default"] is True
+    assert models["clv"]["organization_id"] is None
     ModelsResponse.model_validate(response.json())
 
 
@@ -335,7 +338,13 @@ def test_clv_scores_with_closed_forms_and_provenance(client: TestClient, stub_ro
     assert first["clv"] == pytest.approx(first["expected_purchases"] * first["expected_avg_value"], rel=1e-9)
     assert 0.0 <= first["p_alive"] <= 1.0
     assert first["horizon_days"] == 365
+    assert first["is_cold_start"] is False
+    assert first["clv_low"] is not None and first["clv_high"] is not None
+    assert 0.0 <= first["clv_low"] <= first["clv"] <= first["clv_high"]
+    assert second["is_cold_start"] is True
     assert second["expected_avg_value"] > 0.0
+    assert second["clv_low"] is not None and second["clv_high"] is not None
+    assert 0.0 <= second["clv_low"] <= second["clv_high"]
 
 
 def test_clv_rejects_items_outside_the_model_domain_with_a_reason(client: TestClient) -> None:
@@ -369,6 +378,185 @@ def test_clv_without_an_available_model_is_a_404(stub_root: Path, tmp_path: Path
 
     assert response.status_code == 404
     assert response.json()["code"] == "ml.score.unknown_model_version"
+
+
+# Per-organization CLV fit and serving -----------------------------------------------------------------------------
+
+ORG_A = "0192f5a1-0000-7000-8000-0000000000a1"
+ORG_B = "0192f5a1-0000-7000-8000-0000000000a2"
+
+
+def _fit_items(count: int = 60, repeat_count: int | None = None) -> list[dict[str, Any]]:
+    items = []
+    for index in range(count):
+        frequency = index % 5 if repeat_count is None else (1 if index < repeat_count else 0)
+        tenure = 180 + (index * 37) % 500
+        recency = 0 if frequency == 0 else min(tenure, 20 + frequency * 45 + (index % 23))
+        monetary = 0.0 if frequency == 0 else round(18.0 + 9.5 * (index % 11) + 2.25 * (index % 4), 2)
+        items.append(
+            {
+                "frequency": frequency,
+                "recency_days_since_first": recency,
+                "tenure_days": tenure,
+                "monetary_value": monetary,
+            }
+        )
+    return items
+
+
+def _fit_body(organization_id: str = ORG_A, items: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    return {
+        "organization_id": organization_id,
+        "horizon_days": 365,
+        "bootstrap_replicates": 10,
+        "items": items if items is not None else _fit_items(),
+    }
+
+
+def test_clv_fit_rejects_insufficient_data(tmp_path: Path) -> None:
+    root = tmp_path / "models"
+    write_stub_uplift(root)
+    write_clv_fixture(root)
+    with _client(root) as test_client:
+        too_few_customers = test_client.post(
+            "/fit/clv", json=_fit_body(items=_fit_items(count=20)), headers=KEY_HEADER
+        )
+        too_few_repeat = test_client.post(
+            "/fit/clv", json=_fit_body(items=_fit_items(count=60, repeat_count=10)), headers=KEY_HEADER
+        )
+
+    assert too_few_customers.status_code == 422
+    assert too_few_customers.json()["code"] == "ml.clv_fit.insufficient_data"
+    assert too_few_repeat.status_code == 422
+    assert too_few_repeat.json()["code"] == "ml.clv_fit.insufficient_data"
+
+
+def test_clv_fit_writes_an_org_scoped_model_and_enforces_tenant_isolation(tmp_path: Path) -> None:
+    root = tmp_path / "models"
+    write_stub_uplift(root)
+    write_clv_fixture(root)
+    org_dir = tmp_path / "org_models"
+    settings = ServiceSettings(
+        key=KEY,
+        artifacts_dir=root,
+        org_artifacts_dir=org_dir,
+        config=ServingConfig(max_batch_size=1000),
+    )
+    with TestClient(create_app(settings), raise_server_exceptions=False) as test_client:
+        platform_models = test_client.get("/models", headers=KEY_HEADER).json()["models"]
+        platform_clv = next(m for m in platform_models if m["kind"] == "clv")
+        assert platform_clv["is_default"] is True and platform_clv["organization_id"] is None
+
+        response = test_client.post("/fit/clv", json=_fit_body(), headers=KEY_HEADER)
+
+        assert response.status_code == 200, response.text
+        payload = ClvFitResponse.model_validate(response.json())
+        model = payload.model
+        assert model.organization_id == ORG_A
+        assert model.provenance == "org_orders"
+        assert model.kind == "clv"
+        assert model.is_default is False
+        assert model.version.startswith("clv_bgnbd_gg-org-0192f5a1-")
+        assert len(model.version) <= 64
+        artifact_dir = org_dir / model.version
+        assert (artifact_dir / MANIFEST_FILE).exists()
+        assert (artifact_dir / "parameters.json").exists()
+        parameters = json.loads((artifact_dir / "parameters.json").read_text(encoding="utf-8"))
+        assert parameters["posterior_draws"]["method"] == "bootstrap"
+        assert parameters["posterior_draws"]["count"] == payload.diagnostics.bootstrap_replicates_succeeded
+
+        listed = test_client.get("/models", headers=KEY_HEADER).json()["models"]
+        assert len([m for m in listed if m["organization_id"] == ORG_A]) == 1
+        defaults = [m for m in listed if m["kind"] == "clv" and m["is_default"]]
+        assert len(defaults) == 1 and defaults[0]["organization_id"] is None
+
+        score_body = {
+            "model_version": model.version,
+            "horizon_days": 365,
+            "feature_schema_version": 1,
+            "organization_id": ORG_A,
+            "items": [
+                _clv_item(),
+                _clv_item("0192f5a1-0000-7000-8000-000000000002", frequency=0, monetary_value=0.0),
+            ],
+        }
+        scored = test_client.post("/score/clv", json=score_body, headers=KEY_HEADER)
+        assert scored.status_code == 200, scored.text
+        scores = scored.json()["scores"]
+        assert scores[0]["is_cold_start"] is False
+        assert scores[0]["clv_low"] is not None and scores[0]["clv_high"] is not None
+        assert scores[0]["clv_low"] <= scores[0]["clv"] <= scores[0]["clv_high"]
+        assert scores[1]["is_cold_start"] is True
+
+        platform = test_client.post(
+            "/score/clv",
+            json={**_clv_body([_clv_item()]), "organization_id": ORG_A},
+            headers=KEY_HEADER,
+        )
+        missing_org = {key: value for key, value in score_body.items() if key != "organization_id"}
+        wrong_org = {**score_body, "organization_id": ORG_B}
+        denied_missing = test_client.post("/score/clv", json=missing_org, headers=KEY_HEADER)
+        denied_wrong = test_client.post("/score/clv", json=wrong_org, headers=KEY_HEADER)
+
+    for denied in (denied_missing, denied_wrong):
+        assert denied.status_code == 404
+        assert denied.json()["code"] == "ml.score.unknown_model_version"
+    assert platform.status_code == 200
+    assert platform.json()["model_version"] == platform_clv["version"]
+
+
+def test_a_non_uuid_manifest_organization_id_marks_the_model_unavailable(stub_root: Path, tmp_path: Path) -> None:
+    root = _copy_stub(stub_root, tmp_path / "models")
+    clv_dir = next(p for p in root.iterdir() if p.name.startswith("clv_bgnbd_gg-"))
+    manifest = json.loads((clv_dir / MANIFEST_FILE).read_text(encoding="utf-8"))
+    manifest["organization_id"] = "not-a-uuid"
+    (clv_dir / MANIFEST_FILE).write_text(json.dumps(manifest), encoding="utf-8")
+
+    entry = next(m for m in load_registry(root).models if m.kind == "clv")
+
+    assert entry.available is False
+    assert entry.error_code == CODE_MANIFEST_INVALID
+
+
+@pytest.mark.parametrize("organization_value", [None, "omitted"])
+def test_an_org_orders_manifest_without_an_organization_id_is_unavailable(
+    stub_root: Path, tmp_path: Path, organization_value: str | None
+) -> None:
+    root = _copy_stub(stub_root, tmp_path / "models")
+    clv_dir = next(p for p in root.iterdir() if p.name.startswith("clv_bgnbd_gg-"))
+    manifest = json.loads((clv_dir / MANIFEST_FILE).read_text(encoding="utf-8"))
+    manifest["provenance"] = "org_orders"
+    if organization_value == "omitted":
+        manifest.pop("organization_id", None)
+    else:
+        manifest["organization_id"] = organization_value
+    (clv_dir / MANIFEST_FILE).write_text(json.dumps(manifest), encoding="utf-8")
+
+    registry = load_registry(root)
+    entry = next(m for m in registry.models if m.kind == "clv")
+
+    assert entry.available is False
+    assert entry.error_code == CODE_MANIFEST_INVALID
+    assert registry.default("clv") is None
+
+
+def test_clv_fit_convergence_failure_maps_to_a_422(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from parley_ml.serving import service as serving_service
+    from parley_ml.serving.clv_fit import FitConvergenceError
+
+    root = tmp_path / "models"
+    write_stub_uplift(root)
+    write_clv_fixture(root)
+
+    def fail(*_args: Any, **_kwargs: Any) -> Any:
+        raise FitConvergenceError("did not converge")
+
+    monkeypatch.setattr(serving_service, "fit_org_clv", fail)
+    with _client(root) as test_client:
+        response = test_client.post("/fit/clv", json=_fit_body(), headers=KEY_HEADER)
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "ml.clv_fit.convergence_failed"
 
 
 # Artifact checks -------------------------------------------------------------------------------------------------
@@ -544,6 +732,7 @@ def test_committed_samples_validate_against_the_contract_models() -> None:
         "uplift_response_valid.json": UpliftScoreResponse,
         "uplift_response_partial_rejection.json": UpliftScoreResponse,
         "clv_response_valid.json": ClvScoreResponse,
+        "clv_fit_response_valid.json": ClvFitResponse,
         "health_response.json": HealthResponse,
         "models_response.json": ModelsResponse,
         "error_unauthorized.json": ErrorBody,
@@ -562,12 +751,15 @@ def test_committed_samples_validate_against_the_contract_models() -> None:
         "uplift_request_batch_too_large": 413,
         "uplift_request_unauthorized": 401,
         "clv_request_valid": 200,
+        "clv_fit_request_valid": 200,
     }
 
 
-def test_the_contract_samples_still_produce_their_recorded_answers(stub_root: Path) -> None:
+def test_the_contract_samples_still_produce_their_recorded_answers(stub_root: Path, tmp_path: Path) -> None:
     index = json.loads((SAMPLES_DIR / "index.json").read_text(encoding="utf-8"))
-    with _client(stub_root) as test_client:
+    root = tmp_path / "models"
+    shutil.copytree(stub_root, root)
+    with _client(root) as test_client:
         for sample in index["samples"]:
             body = json.loads((SAMPLES_DIR / sample["request"]).read_text(encoding="utf-8"))
             headers = {"X-Request-Id": f"sample-{sample['name'].replace('_', '-')}"}
@@ -768,16 +960,27 @@ def test_an_uplift_manifest_without_a_known_learner_is_refused(stub_root: Path, 
 
 
 def test_the_serving_config_names_only_known_learners(tmp_path: Path) -> None:
+    import yaml
+
+    from parley_ml.serving.settings import SERVING_CONFIG
+
+    production = yaml.safe_load(SERVING_CONFIG.read_text(encoding="utf-8"))
     path = tmp_path / "serving.yaml"
-    path.write_text("max_batch_size: 10\ndefault_learners:\n  crm_uplift: unknown_learner\n", encoding="utf-8")
+    path.write_text(
+        yaml.safe_dump({**production, "max_batch_size": 10, "default_learners": {"crm_uplift": "unknown_learner"}}),
+        encoding="utf-8",
+    )
     with pytest.raises(ValueError, match="default_learners"):
         load_serving_config(path)
 
-    path.write_text("max_batch_size: 10\n", encoding="utf-8")
+    path.write_text(yaml.safe_dump({**production, "max_batch_size": 10, "default_learners": {}}), encoding="utf-8")
     with pytest.raises(ValueError, match="default_learners"):
         load_serving_config(path)
 
-    path.write_text("max_batch_size: 10\ndefault_learners:\n  crm_uplift: t_learner\n", encoding="utf-8")
+    path.write_text(
+        yaml.safe_dump({**production, "max_batch_size": 10, "default_learners": {"crm_uplift": "t_learner"}}),
+        encoding="utf-8",
+    )
     assert load_serving_config(path).default_learners == {"crm_uplift": UPLIFT_LEARNER_T}
 
 

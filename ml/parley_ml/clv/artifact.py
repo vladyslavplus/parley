@@ -36,6 +36,8 @@ def write_artifact(
     horizon_days: int,
     evaluation: dict[str, Any],
     evaluation_run: str,
+    posterior_draws: dict[str, Any],
+    population_prior: dict[str, Any],
 ) -> Path:
     """Write ``<root>/clv_bgnbd_gg-<yyyymmdd>-<config hash>/`` and return the directory."""
     config_hash = str(fit["config_sha256"])[:HASH_CHARS]
@@ -51,6 +53,19 @@ def write_artifact(
             "b": transaction_parameters.b,
         },
         "gamma_gamma": {"p": spend_parameters.p, "q": spend_parameters.q, "v": spend_parameters.v},
+        "posterior_draws": {
+            "method": str(posterior_draws["method"]),
+            "count": int(posterior_draws["count"]),
+            "bg_nbd": {
+                name: [float(value) for value in posterior_draws["bg_nbd"][name]]
+                for name in ("alpha", "r", "a", "b")
+            },
+            "gamma_gamma": {
+                name: [float(value) for value in posterior_draws["gamma_gamma"][name]]
+                for name in ("p", "q", "v")
+            },
+        },
+        "population_prior": dict(population_prior),
     }
     write_json(directory / PARAMETERS_FILE, parameters)
 
@@ -62,6 +77,9 @@ def write_artifact(
         "kind": "clv",
         "feature_schema_version": FEATURE_SCHEMA_VERSION,
         "provenance": "public_dataset",
+        "organization_id": None,
+        "horizon_days": horizon_days,
+        "uncertainty_method": str(posterior_draws["method"]),
         "training_data": {
             "dataset": fit["dataset"]["name"],
             "creator": "Daqing Chen",
@@ -76,6 +94,7 @@ def write_artifact(
         },
         "method": {
             "fit": "MAP (PyMC-Marketing fit method map), library default priors",
+            "posterior": "NUTS posterior draws after MAP, thinned to saved_draws; used for parameter uncertainty",
             "closed_form": "parley_ml.serving.clv: BG/NBD expected purchases and P(alive); Gamma-Gamma expected spend",
             "horizon_days_default": horizon_days,
             "value_definition": "expected purchase days over the horizon times expected spend, undiscounted",
@@ -89,6 +108,8 @@ def write_artifact(
             "metrics": evaluation["metrics"],
             "intervals": evaluation["metrics_intervals"],
             "calibration": evaluation["calibration"],
+            "uncertainty": evaluation.get("uncertainty"),
+            "population_prior": evaluation.get("population_prior"),
         },
         "libraries": {
             "pymc_marketing": importlib.metadata.version("pymc-marketing"),

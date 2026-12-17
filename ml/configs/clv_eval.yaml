@@ -2,8 +2,8 @@
 # Run: uv run --directory ml python -m parley_ml.clv.evaluate --config configs/clv_eval.yaml
 
 paths:
-  # Fit run from parley_ml.clv.fit: provides the split dates, MAP parameters and checksums.
-  fit_run_dir: "artifacts/runs/clv_fit-14e62fd3ac3c"
+  # Fit run from parley_ml.clv.fit: provides the split dates, MAP parameters, NUTS draws and checksums.
+  fit_run_dir: "artifacts/runs/clv_fit-fe02c8312fca"
   # Clean data (checked against the fit run's transactions checksum).
   input_dir: "artifacts/online_retail"
   # Committed results (metrics CSV, curves PNG, report).
@@ -23,13 +23,27 @@ evaluation:
   frequency_bin_edges: [0, 1, 2, 3, 5, 10]
   # Last-period spend baseline: net spend of all lines in this many days before calibration_end.
   # Equal to the holdout length, so both baselines look at the same span.
-  last_period_days: 183
+  last_period_days: 365
   # RFM baseline: frequency and monetary value over this many days before calibration_end.
   rfm_window_days: 365
   rfm_tiers: 5
 
+uncertainty:
+  # Parameter-uncertainty intervals from the saved NUTS posterior draws (percentiles alpha/2 and 1 - alpha/2).
+  level: 0.95
+
+spend_alternatives:
+  # Gamma-Gamma alternatives on the same holdout, paired with the same BG/NBD expected purchases.
+  ridge_alpha: 1.0
+  xgb_max_depth: 3
+  xgb_learning_rate: 0.05
+  xgb_n_estimators: 200
+  xgb_validation_fraction: 0.2
+  xgb_early_stopping_rounds: 20
+  random_seed: 20261216
+
 artifact:
   # Version date in the artifact name (yyyymmdd). Fixed in config so the name is reproducible.
-  version_date: "2026-11-09"
+  version_date: "2026-12-16"
   # Default horizon written to the manifest (serving takes the horizon per request).
   horizon_days: 365

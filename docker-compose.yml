@@ -62,8 +62,10 @@ services:
     environment:
       PARLEY_ML_KEY: ${PARLEY_ML_KEY:?Set PARLEY_ML_KEY in .env or the environment}
       PARLEY_ML_ARTIFACTS_DIR: /artifacts/models
+      PARLEY_ML_ORG_ARTIFACTS_DIR: /artifacts/org-models
     volumes:
       - ./ml/artifacts/models:/artifacts/models:ro
+      - ml-org-models:/artifacts/org-models
     networks:
       - ml-internal
     healthcheck:
@@ -206,3 +208,4 @@ networks:
 
 volumes:
   pgdata:
+  ml-org-models:

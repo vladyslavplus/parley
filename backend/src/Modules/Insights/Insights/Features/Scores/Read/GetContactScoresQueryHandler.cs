@@ -8,6 +8,7 @@ using Parley.Identity.Contracts.Organizations;
 using Parley.Insights.Contracts.Clv;
 using Parley.Insights.Contracts.Scores;
 using Parley.Insights.Domain.Ml;
+using Parley.Insights.Features.Scoring.Shared;
 using Parley.Insights.Persistence;
 using Parley.SharedKernel.Results;
 using Parley.SharedKernel.Tenancy.Abstractions;
@@ -50,6 +51,7 @@ public sealed class GetContactScoresQueryHandler(
         var provenance = versions.Count == 0
             ? new Dictionary<(string, string), string>()
             : (await dbContext.ModelVersions.AsNoTracking()
+                .VisibleTo(tenantContext.OrganizationId)
                 .Where(model => versions.Contains(model.Version))
                 .Select(model => new { model.ModelName, model.Version, model.Provenance })
                 .ToListAsync(cancellationToken))
@@ -103,11 +105,12 @@ public sealed class GetContactScoresQueryHandler(
         if (!mlViewer)
         {
             return new ContactScoreItemView(
-                kind, modelName, modelVersion, provenance, scoredAt, null, null, null, null, null, null, null, null);
+                kind, modelName, modelVersion, provenance, scoredAt, null, null, null, null, null, null, null, null, null, null, null);
         }
 
         using var document = JsonDocument.Parse(payload);
         var root = document.RootElement;
+        var isClv = kind == ScoreKinds.Clv;
         return new ContactScoreItemView(
             kind,
             modelName,
@@ -121,7 +124,10 @@ public sealed class GetContactScoresQueryHandler(
             ReadDecimal(root, ScorePayloadKeys.ExpectedPurchases),
             ReadDecimal(root, ScorePayloadKeys.ExpectedAverageValue),
             ReadInt(root, ScorePayloadKeys.HorizonDays),
-            kind == ScoreKinds.Clv ? currency : null);
+            isClv ? currency : null,
+            isClv ? ReadDecimal(root, ScorePayloadKeys.ClvLow) : null,
+            isClv ? ReadDecimal(root, ScorePayloadKeys.ClvHigh) : null,
+            isClv ? ReadBool(root, ScorePayloadKeys.IsColdStart) : null);
     }
 
     private static decimal? ReadDecimal(JsonElement root, string key) =>
@@ -132,6 +138,11 @@ public sealed class GetContactScoresQueryHandler(
     private static int? ReadInt(JsonElement root, string key) =>
         root.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number)
             ? number
+            : null;
+
+    private static bool? ReadBool(JsonElement root, string key) =>
+        root.TryGetProperty(key, out var value) && value.ValueKind is JsonValueKind.True or JsonValueKind.False
+            ? value.GetBoolean()
             : null;
 
     private static string? ReadSegment(string payload)

@@ -34,6 +34,7 @@ public sealed class GetScoringStatusQueryHandler(
         var mlEnabled = setting?.MlEnabled ?? false;
         var effective = await ActiveModelResolver.ReadEffectiveAsync(
             dbContext,
+            tenantContext.OrganizationId,
             setting?.ActiveUpliftVersion,
             setting?.ActiveClvVersion,
             cancellationToken);

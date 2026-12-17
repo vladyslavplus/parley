@@ -89,7 +89,12 @@ public sealed class InsightsScheduledScoringSweepJob(
         foreach (var kind in Kinds)
         {
             var configuredVersion = kind == ScoreKinds.Uplift ? setting.ActiveUpliftVersion : setting.ActiveClvVersion;
-            var model = await ActiveModelResolver.FindAsync(dbContext, kind, configuredVersion, cancellationToken);
+            var model = await ActiveModelResolver.FindAsync(
+                dbContext,
+                organization.OrganizationId,
+                kind,
+                configuredVersion,
+                cancellationToken);
             if (model is null)
             {
                 continue;

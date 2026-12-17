@@ -24,4 +24,10 @@ public static class InsightsRoutes
     public const string ModelsSync = "insights/models/sync";
 
     public const string ContactScores = "contacts/{contactId:guid}/scores";
+
+    public const string ClvRefitReadiness = "insights/clv-refit/readiness";
+
+    public const string ClvRefitRuns = "insights/clv-refit-runs";
+
+    public const string ClvRefitRun = "insights/clv-refit-runs/{runId:guid}";
 }

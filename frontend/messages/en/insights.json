@@ -234,13 +234,25 @@
       "tooManyRejected": "Too many contacts could not be scored, so the run stopped. Existing scores are unchanged.",
       "runFailed": "The scoring run failed. Existing scores are unchanged.",
       "cancelled": "The scoring run was cancelled. Existing scores are unchanged.",
-      "runAbandoned": "The scoring run was abandoned before it finished. Existing scores are unchanged."
+      "runAbandoned": "The scoring run was abandoned before it finished. Existing scores are unchanged.",
+      "clvRefitMlDisabled": "ML is off. Turn it on in ML settings before refitting the CLV model.",
+      "clvRefitAlreadyRunning": "A CLV refit is already running. Wait for it to finish.",
+      "clvRefitInsufficientData": "Not enough customers or repeat buyers yet to fit a CLV model.",
+      "clvRefitTooManyCustomers": "There are more customers than one refit can handle.",
+      "clvRefitNotFound": "The CLV refit run was not found.",
+      "clvRefitFailed": "The CLV refit failed. The active model is unchanged.",
+      "clvRefitStale": "The CLV refit stopped responding and was ended. Start it again.",
+      "clvRefitConvergenceFailed": "The CLV model could not converge on this organization's data. The active model is unchanged.",
+      "clvRefitServiceUnavailable": "The scoring service cannot be reached right now. The active model is unchanged.",
+      "clvRefitServiceRejected": "The scoring service rejected the refit request. The active model is unchanged.",
+      "clvRefitCancelled": "The CLV refit was cancelled."
     },
     "provenance": {
       "publicDataset": "Public dataset model",
       "semiSynthetic": "Semi-synthetic demo data",
       "stub": "Stub model: placeholder output, not a real model",
-      "unknown": "Unknown model source"
+      "unknown": "Unknown model source",
+      "orgOrders": "Organization orders"
     },
     "mlStatus": {
       "disabled": "ML is off for this organization, so the list ranks by RFM.",
@@ -281,7 +293,10 @@
       "sureThingRule": "Why: chance to buy without the message ≥ {percent}",
       "doNotDisturbRule": "Why: uplift < {points} pp",
       "numbersHidden": "Numbers are visible to managers and marketers.",
-      "honestNote": "An estimate of a demo model on semi-synthetic data. It shows that the pipeline works and is not proof of a real effect; an individual treatment effect is never observed."
+      "honestNote": "An estimate of a demo model on semi-synthetic data. It shows that the pipeline works and is not proof of a real effect; an individual treatment effect is never observed.",
+      "clvRange": "95% parameter range: {low} – {high}",
+      "expectedAverageValueLabel": "Expected average order value",
+      "coldStartNote": "This estimate uses the population average because the contact has no repeat orders yet."
     },
     "learners": {
       "column": "Learner",
@@ -366,8 +381,32 @@
         "auc_persuadable": "AUC for persuadable contacts",
         "spearman_effect": "Rank correlation with the true effect",
         "pearson_effect": "Correlation with the true effect",
-        "share_of_perfect_gain": "Share of perfect gain"
-      }
+        "share_of_perfect_gain": "Share of perfect gain",
+        "all_customers": "All customers",
+        "repeat_buyers": "Repeat buyers",
+        "single_order": "Single-order buyers",
+        "spearman_model": "Rank correlation (model)",
+        "spearman_rfm_score": "Rank correlation (RFM score)",
+        "spearman_last_period_spend": "Rank correlation (last period spend)",
+        "top_decile_capture_model": "Top decile capture (model)",
+        "top_decile_capture_rfm_score": "Top decile capture (RFM score)",
+        "top_decile_capture_last_period_spend": "Top decile capture (last period spend)",
+        "gini_model": "Gini coefficient (model)",
+        "gini_rfm_score": "Gini coefficient (RFM score)",
+        "gini_last_period_spend": "Gini coefficient (last period spend)",
+        "total_purchase_error": "Total purchase error",
+        "mae_purchases": "Purchase count error (MAE)",
+        "customers": "Customers",
+        "repeat_customers": "Repeat buyers",
+        "gg_customers": "Gamma-Gamma customers",
+        "population_mean_spend": "Population mean spend",
+        "purchase_rate_per_day": "Purchase rate per day",
+        "population_prior_clv": "Population prior CLV",
+        "frequency_monetary_pearson": "Frequency–spend Pearson correlation",
+        "frequency_monetary_spearman": "Frequency–spend Spearman correlation",
+        "bootstrap_replicates_succeeded": "Successful bootstrap draws"
+      },
+      "organizationOwned": "Organization"
     },
     "run": {
       "title": "Run scoring",
@@ -545,6 +584,26 @@
       "neverCompleted": "No completed run yet",
       "contactsScored": "{count, plural, one {# contact scored} other {# contacts scored}}",
       "openRegistry": "Open model registry & manual run"
+    },
+    "clvRefit": {
+      "title": "Organization CLV model",
+      "subtitle": "Train a CLV model on this organization's own order history. The model stays private to the organization and appears in the registry as an organization model.",
+      "customers": "Customers with orders",
+      "repeatCustomers": "Repeat buyers",
+      "ready": "Ready to refit",
+      "insufficient": "Not enough data yet",
+      "inProgress": "Refit in progress",
+      "limitExceeded": "Customer limit exceeded",
+      "customerLimit": "One refit can handle up to {maximum} customers.",
+      "mlDisabled": "ML is off",
+      "start": "Refit CLV model",
+      "starting": "Starting...",
+      "queued": "Waiting to start training",
+      "running": "Training the organization model...",
+      "completed": "New CLV model {version} is ready.",
+      "completedGeneric": "The CLV model was trained.",
+      "completedCounts": "Used {customers, plural, one {# customer} other {# customers}} and {repeat, plural, one {# repeat buyer} other {# repeat buyers}}.",
+      "failed": "The CLV refit did not finish. The active model is unchanged."
     }
   }
 }

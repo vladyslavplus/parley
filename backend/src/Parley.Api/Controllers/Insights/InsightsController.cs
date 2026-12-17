@@ -6,6 +6,9 @@ using Parley.Api.Controllers.Insights.Requests;
 using Parley.Api.Localization;
 using Parley.Identity.Contracts.Authorization;
 using Parley.Insights.Contracts.Errors;
+using Parley.Insights.Features.Clv.Refit.Read;
+using Parley.Insights.Features.Clv.Refit.Shared;
+using Parley.Insights.Features.Clv.Refit.Start;
 using Parley.Insights.Features.MlSettings.Get;
 using Parley.Insights.Features.MlSettings.Shared;
 using Parley.Insights.Features.MlSettings.Update;
@@ -270,6 +273,47 @@ public sealed class InsightsController(IMediator mediator, ErrorTextLocalizer er
         var result = await mediator.Send(new GetModelEvaluationQuery(version), cancellationToken);
         return FromResult(result, Ok);
     }
+
+    [HttpGet(InsightsRoutes.ClvRefitReadiness)]
+    [RequiresPermission(Permissions.InsightsMlView)]
+    [EndpointDescription(
+        "Whether the organization can start a per-organization CLV refit now: the ML switch, the customer and repeat customer "
+        + "counts against the configured thresholds, the active refit run and the latest run.")]
+    [ProducesResponseType<ClvRefitReadinessView>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> ClvRefitReadiness(CancellationToken cancellationToken)
+    {
+        var result = await mediator.Send(new GetClvRefitReadinessQuery(), cancellationToken);
+        return FromResult(result, Ok);
+    }
+
+    [HttpPost(InsightsRoutes.ClvRefitRuns)]
+    [RequiresPermission(Permissions.InsightsMlManage)]
+    [EndpointDescription(
+        "Queues a CLV refit on the organization's own anonymized order summaries. The fit runs in the background; poll the run "
+        + "at the Location header.")]
+    [ProducesResponseType<ClvRefitRunView>(StatusCodes.Status202Accepted)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> StartClvRefit(CancellationToken cancellationToken)
+    {
+        var result = await mediator.Send(new StartClvRefitCommand(), cancellationToken);
+        return FromResult(result, view => Accepted(ClvRefitRunLocation(view.Id), view));
+    }
+
+    [HttpGet(InsightsRoutes.ClvRefitRun)]
+    [RequiresPermission(Permissions.InsightsMlView)]
+    [ProducesResponseType<ClvRefitRunView>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetClvRefitRun([FromRoute] Guid runId, CancellationToken cancellationToken)
+    {
+        var result = await mediator.Send(new GetClvRefitRunQuery(runId), cancellationToken);
+        return FromResult(result, Ok);
+    }
+
+    private static string ClvRefitRunLocation(Guid runId) => $"{InsightsRoutes.ClvRefitRuns}/{runId:D}";
 
     [HttpGet(InsightsRoutes.ContactScores)]
     [RequiresPermission(Permissions.InsightsView)]

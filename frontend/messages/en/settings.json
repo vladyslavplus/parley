@@ -196,7 +196,9 @@
       "crm_orders_imported": "Orders imported",
       "crm_order_webhook_secret_rotated": "Order webhook secret rotated",
       "crm_order_webhook_updated": "Order webhook updated",
-      "crm_order_webhook_deleted": "Order webhook deleted"
+      "crm_order_webhook_deleted": "Order webhook deleted",
+      "insights_ml_settings_changed": "ML settings changed",
+      "insights_clv_refit_started": "CLV refit started"
     },
     "invalidDateRange": "The start date must not be after the end date.",
     "empty": "No events yet.",

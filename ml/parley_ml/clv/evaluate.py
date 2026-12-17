@@ -37,6 +37,14 @@ from matplotlib.figure import Figure
 from parley_ml.clv.artifact import write_artifact
 from parley_ml.clv.config import RUN_HASH_CHARS
 from parley_ml.clv.fit import CALIBRATION_FILE, FIT_FILE, TRANSACTIONS_FILE, _calibration_summary
+from parley_ml.clv.spend_alternatives import (
+    POPULATIONS as SPEND_POPULATIONS,
+)
+from parley_ml.clv.spend_alternatives import (
+    SpendAlternativesConfig,
+    compare_spend_alternatives,
+    first_order_values,
+)
 from parley_ml.clv.split import daily_purchase_days, holdout_outcomes, split_daily, utc_midnight
 from parley_ml.datasets.checksums import sha256_bytes, sha256_file, write_json
 from parley_ml.evaluation.intervals import interval
@@ -51,8 +59,12 @@ from parley_ml.evaluation.ranking import (
 from parley_ml.serving.clv import (
     BetaGeoParameters,
     GammaGammaParameters,
+    clv_draw_values,
     expected_purchases,
     expected_spend,
+    is_cold_start,
+    parse_posterior_draws,
+    population_prior_clv,
 )
 
 _ML_ROOT = Path(__file__).resolve().parents[2]
@@ -61,7 +73,7 @@ CURVE_POINTS: Final = 101
 RANK_METRICS: Final[tuple[str, ...]] = ("spearman", "top_decile_capture", "gini")
 COMPARATORS: Final[tuple[str, ...]] = ("model", "rfm_score", "last_period_spend")
 BASELINES: Final[tuple[str, ...]] = ("rfm_score", "last_period_spend")
-POPULATIONS: Final[tuple[str, ...]] = ("all_customers", "repeat_buyers")
+POPULATIONS: Final[tuple[str, ...]] = SPEND_POPULATIONS
 
 
 @dataclass(frozen=True)
@@ -80,6 +92,8 @@ class EvalConfig:
     rfm_tiers: int
     artifact_version_date: date
     artifact_horizon_days: int
+    uncertainty_level: float
+    spend_alternatives: SpendAlternativesConfig
     config_sha256: str
 
 
@@ -102,9 +116,29 @@ def main(argv: list[str] | None = None) -> int:
 def load_eval_config(path: Path, root: Path) -> EvalConfig:
     payload = path.read_bytes()
     raw = yaml.safe_load(payload)
+    if not isinstance(raw, dict):
+        raise ValueError("clv_eval.yaml must hold a mapping")
     paths = raw["paths"]
     evaluation = raw["evaluation"]
     artifact = raw["artifact"]
+    uncertainty = raw.get("uncertainty")
+    if not isinstance(uncertainty, dict):
+        raise ValueError("uncertainty section is missing or not a mapping")
+    level = float(uncertainty["level"])
+    if not 0.0 < level < 1.0:
+        raise ValueError("uncertainty.level must be between 0 and 1")
+    spend_raw = raw.get("spend_alternatives")
+    if not isinstance(spend_raw, dict):
+        raise ValueError("spend_alternatives section is missing or not a mapping")
+    spend_config = SpendAlternativesConfig(
+        ridge_alpha=float(spend_raw["ridge_alpha"]),
+        xgb_max_depth=int(spend_raw["xgb_max_depth"]),
+        xgb_learning_rate=float(spend_raw["xgb_learning_rate"]),
+        xgb_n_estimators=int(spend_raw["xgb_n_estimators"]),
+        xgb_validation_fraction=float(spend_raw["xgb_validation_fraction"]),
+        xgb_early_stopping_rounds=int(spend_raw["xgb_early_stopping_rounds"]),
+        random_seed=int(spend_raw["random_seed"]),
+    )
     edges = tuple(int(edge) for edge in evaluation["frequency_bin_edges"])
     if list(edges) != sorted(set(edges)) or edges[0] != 0:
         raise ValueError("evaluation.frequency_bin_edges must be strictly increasing and start at 0")
@@ -113,6 +147,9 @@ def load_eval_config(path: Path, root: Path) -> EvalConfig:
     fraction = float(evaluation["decile_fraction"])
     if not 0 < fraction < 1:
         raise ValueError("evaluation.decile_fraction must be between 0 and 1")
+    horizon_days = int(artifact["horizon_days"])
+    if horizon_days < 1:
+        raise ValueError("artifact.horizon_days must be positive")
     return EvalConfig(
         fit_run_dir=root / paths["fit_run_dir"],
         input_dir=root / paths["input_dir"],
@@ -127,7 +164,9 @@ def load_eval_config(path: Path, root: Path) -> EvalConfig:
         rfm_window_days=int(evaluation["rfm_window_days"]),
         rfm_tiers=int(evaluation["rfm_tiers"]),
         artifact_version_date=date.fromisoformat(str(artifact["version_date"])),
-        artifact_horizon_days=int(artifact["horizon_days"]),
+        artifact_horizon_days=horizon_days,
+        uncertainty_level=level,
+        spend_alternatives=spend_config,
         config_sha256=sha256_bytes(payload),
     )
 
@@ -137,6 +176,13 @@ def run(config: EvalConfig) -> dict[str, Any]:
     cal_end = date.fromisoformat(fit["counts"]["split"]["calibration_end"])
     hold_end = date.fromisoformat(fit["counts"]["split"]["holdout_end"])
     horizon = (hold_end - cal_end).days
+    if horizon != config.artifact_horizon_days:
+        raise ValueError(
+            f"holdout horizon {horizon} days differs from artifact.horizon_days {config.artifact_horizon_days}"
+        )
+    if "posterior_draws" not in fit:
+        raise ValueError("fit.json has no posterior_draws; rerun parley_ml.clv.fit with NUTS sampling")
+    draws = parse_posterior_draws(fit["posterior_draws"])
     bg = BetaGeoParameters(**_select(fit["bg_nbd"]["parameters"], ("alpha", "r", "a", "b")))
     gg = GammaGammaParameters(**_select(fit["gamma_gamma"]["parameters"], ("p", "q", "v")))
 
@@ -167,20 +213,64 @@ def run(config: EvalConfig) -> dict[str, Any]:
     frame["predicted_value"] = frame["predicted_purchases"] * frame["predicted_spend"]
     frame["rfm_score"] = rfm.reindex(frame.index).astype(float)
     frame["last_period_spend"] = last_period.reindex(frame.index).fillna(0.0)
+    frame["first_order_value"] = first_order_values(split.calibration, frame.index)
+    draw_values = clv_draw_values(
+        draws,
+        frame["frequency"].to_numpy(),
+        frame["recency"].to_numpy(),
+        frame["tenure"].to_numpy(),
+        frame["mean_repeat_value"].to_numpy(),
+        horizon,
+    )
+    if not np.isfinite(draw_values).any(axis=0).all():
+        raise ValueError("parameter uncertainty intervals are not finite for some calibration customers")
+    quantile_low = (1.0 - config.uncertainty_level) / 2.0
+    interval_low = np.nanquantile(draw_values, quantile_low, axis=0)
+    interval_high = np.nanquantile(draw_values, 1.0 - quantile_low, axis=0)
+    if not (np.all(np.isfinite(interval_low)) and np.all(np.isfinite(interval_high))):
+        raise ValueError("parameter uncertainty intervals are not finite for some calibration customers")
+    frame["clv_low"] = interval_low
+    frame["clv_high"] = interval_high
+    frame["is_cold_start"] = is_cold_start(frame["frequency"].to_numpy(), frame["mean_repeat_value"].to_numpy())
+
+    prior = population_prior_clv(bg, gg, horizon, draws, config.uncertainty_level)
+    population_prior_payload = {
+        "profile": "newly acquired customer: frequency=0, recency=0, tenure=0, monetary_value=0",
+        "horizon_days": horizon,
+        "expected_purchases": prior.expected_purchases,
+        "expected_spend": prior.expected_spend,
+        "clv": prior.clv,
+        "clv_low": prior.clv_low,
+        "clv_high": prior.clv_high,
+    }
 
     excluded = purchase_outcomes.loc[purchase_outcomes["first_seen_in_holdout"]]
+    excluded_revenue = float(holdout_revenue.reindex(excluded.index).fillna(0).sum())
     exclusion = {
         "customers_first_seen_in_holdout": int(len(excluded)),
-        "holdout_revenue_of_excluded_customers": round(float(holdout_revenue.reindex(excluded.index).fillna(0).sum()), 2),
+        "holdout_revenue_of_excluded_customers": round(excluded_revenue, 2),
+        "excluded_customers_average_holdout_revenue": round(excluded_revenue / len(excluded), 2) if len(excluded) else None,
         "holdout_revenue_all_customers": round(float(total_holdout_revenue), 2),
-        "holdout_revenue_share_excluded": float(
-            holdout_revenue.reindex(excluded.index).fillna(0).sum() / total_holdout_revenue
+        "holdout_revenue_share_excluded": float(excluded_revenue / total_holdout_revenue),
+        "note": (
+            "Customers first seen in the holdout have truncated calibration observation windows (< 365 days) and "
+            "unknown acquisition timing; the population prior is reported separately and is not fitted to them."
         ),
     }
 
     metrics = _evaluate(frame, config)
+    uncertainty = _uncertainty_summary(frame, draws, config, draw_values)
     calibration_bins = _calibration_by_frequency(frame, config)
     curves = _cumulative_gains(frame)
+    spend_result = compare_spend_alternatives(
+        frame,
+        gg,
+        config.spend_alternatives,
+        bootstrap_replicates=config.bootstrap_replicates,
+        bootstrap_seed=config.bootstrap_seed,
+        decile_fraction=config.decile_fraction,
+    )
+    spend_frame = pd.DataFrame(spend_result["rows"])
 
     results_dir = config.results_dir / "clv"
     results_dir.mkdir(parents=True, exist_ok=True)
@@ -188,6 +278,7 @@ def run(config: EvalConfig) -> dict[str, Any]:
         "metrics.csv": _write_csv(metrics["table"], results_dir / "metrics.csv"),
         "calibration_by_frequency.csv": _write_csv(calibration_bins, results_dir / "calibration_by_frequency.csv"),
         "cumulative_gains.csv": _write_csv(curves, results_dir / "cumulative_gains.csv"),
+        "spend_comparison.csv": _write_csv(spend_frame, results_dir / "spend_comparison.csv"),
     }
     _plot_calibration(calibration_bins, results_dir / "calibration_by_frequency.png")
     _plot_cumulative_gains(curves, results_dir / "cumulative_gains.png")
@@ -200,12 +291,16 @@ def run(config: EvalConfig) -> dict[str, Any]:
         "population": {
             "all_customers": int(len(frame)),
             "repeat_buyers": int(frame["repeat"].sum()),
+            "single_order": int((~frame["repeat"]).sum()),
         },
         "exclusion": exclusion,
         "metrics": metrics["point"],
         "calibration": metrics["calibration"],
+        "uncertainty": uncertainty,
+        "population_prior": population_prior_payload,
         "negative_predicted_spend_customers": int((frame["predicted_spend"] < 0).sum()),
         "repeat_customers_with_population_spend": int(((frame["frequency"] > 0) & (frame["mean_repeat_value"] <= 0)).sum()),
+        "spend_comparison": {"rows": len(spend_result["rows"])},
     }
     evaluation = {
         "config_sha256": config.config_sha256,
@@ -220,6 +315,21 @@ def run(config: EvalConfig) -> dict[str, Any]:
         "metrics": metrics["point"],
         "metrics_intervals": metrics["intervals"],
         "calibration": metrics["calibration"],
+        "uncertainty": uncertainty,
+        "population_prior": population_prior_payload,
+        "frequency_monetary_correlation": fit["frequency_monetary_correlation"],
+        "spend_alternatives": {
+            "config": {
+                "ridge_alpha": config.spend_alternatives.ridge_alpha,
+                "xgb_max_depth": config.spend_alternatives.xgb_max_depth,
+                "xgb_learning_rate": config.spend_alternatives.xgb_learning_rate,
+                "xgb_n_estimators": config.spend_alternatives.xgb_n_estimators,
+                "xgb_validation_fraction": config.spend_alternatives.xgb_validation_fraction,
+                "xgb_early_stopping_rounds": config.spend_alternatives.xgb_early_stopping_rounds,
+                "random_seed": config.spend_alternatives.random_seed,
+            },
+            "rows": spend_result["rows"],
+        },
         "negative_predicted_spend_customers": summary["negative_predicted_spend_customers"],
         "repeat_customers_with_population_spend": summary["repeat_customers_with_population_spend"],
         "results": result_files,
@@ -238,6 +348,8 @@ def run(config: EvalConfig) -> dict[str, Any]:
         horizon_days=config.artifact_horizon_days,
         evaluation=evaluation,
         evaluation_run=run_dir.name,
+        posterior_draws=fit["posterior_draws"],
+        population_prior=population_prior_payload,
     )
     summary["artifact"] = artifact_dir.name
     summary["run_dir"] = str(run_dir)
@@ -342,7 +454,12 @@ def _evaluate(frame: pd.DataFrame, config: EvalConfig) -> dict[str, Any]:
     intervals: dict[str, dict[str, Any]] = {}
     rows: list[dict[str, Any]] = []
     for index, population in enumerate(POPULATIONS):
-        subset = frame if population == "all_customers" else frame.loc[frame["repeat"]]
+        if population == "all_customers":
+            subset = frame
+        elif population == "repeat_buyers":
+            subset = frame.loc[frame["repeat"]]
+        else:
+            subset = frame.loc[~frame["repeat"]]
         full = _metrics_for(subset, fraction)
         indices = _bootstrap_indices(len(subset), config, index)
         replicates = pd.DataFrame(
@@ -373,6 +490,56 @@ def _evaluate(frame: pd.DataFrame, config: EvalConfig) -> dict[str, Any]:
         for population in POPULATIONS
     }
     return {"point": point, "intervals": intervals, "table": table, "calibration": calibration}
+
+
+def _uncertainty_summary(
+    frame: pd.DataFrame, draws: Any, config: EvalConfig, draw_values: np.ndarray
+) -> dict[str, Any]:
+    """Parameter-uncertainty diagnostics per population from the saved posterior draws."""
+    populations: dict[str, dict[str, Any]] = {}
+    for population in POPULATIONS:
+        if population == "all_customers":
+            subset = frame
+            mask = np.ones(len(frame), dtype=bool)
+        elif population == "repeat_buyers":
+            subset = frame.loc[frame["repeat"]]
+            mask = frame["repeat"].to_numpy(dtype=bool)
+        else:
+            subset = frame.loc[~frame["repeat"]]
+            mask = ~frame["repeat"].to_numpy(dtype=bool)
+        width = (subset["clv_high"] - subset["clv_low"]).to_numpy(dtype=float)
+        point = subset["predicted_value"].to_numpy(dtype=float)
+        positive = np.isfinite(point) & (point > 0)
+        relative = width[positive] / point[positive]
+        total_low, total_high = _cohort_total_interval(draw_values[:, mask], config.uncertainty_level)
+        realized = float(np.sum(subset["holdout_revenue"].to_numpy(dtype=float)))
+        populations[population] = {
+            "customers": int(len(subset)),
+            "median_interval_width": float(np.median(width)),
+            "median_relative_width": float(np.median(relative)) if relative.size else None,
+            "cohort_total_clv": float(np.sum(point)),
+            "cohort_total_clv_low": total_low,
+            "cohort_total_clv_high": total_high,
+            "realized_holdout_revenue": realized,
+            "holdout_revenue_within_interval": bool(total_low <= realized <= total_high),
+        }
+    return {
+        "method": draws.method,
+        "level": config.uncertainty_level,
+        "draws": draws.count,
+        "populations": populations,
+    }
+
+
+def _cohort_total_interval(draw_values: np.ndarray, level: float) -> tuple[float, float]:
+    """Percentile interval of the per-draw cohort total CLV (sum over customers for each posterior draw)."""
+    totals = np.sum(draw_values, axis=1)
+    finite = totals[np.isfinite(totals)]
+    if finite.size == 0:
+        raise ValueError("cohort total CLV is not finite for any posterior draw")
+    quantile_low = (1.0 - level) / 2.0
+    low, high = np.percentile(finite, [100.0 * quantile_low, 100.0 * (1.0 - quantile_low)])
+    return float(low), float(high)
 
 
 def _row(population: str, metric: str, comparison: str, point: float, replicates: np.ndarray) -> dict[str, Any]:

@@ -1,4 +1,5 @@
-# CLV fit: BG/NBD and Gamma-Gamma with MAP on the calibration period of the clean Online Retail II data.
+# CLV fit: BG/NBD and Gamma-Gamma with MAP point estimates plus NUTS posterior draws on the calibration period
+# of the clean Online Retail II data.
 # Paths are relative to the ml/ directory.
 # Run: uv run --directory ml python -m parley_ml.clv.fit --config configs/clv_fit.yaml
 
@@ -12,9 +13,9 @@ paths:
   output_dir: "artifacts/runs"
 
 split:
-  # Calibration: purchase days up to and including this UTC day.
-  calibration_end: "2011-06-09"
-  # Holdout: purchase days after calibration_end up to and including this UTC day (last day of the source data).
+  # Calibration: purchase days up to and including this UTC day (374 days, a full seasonal cycle).
+  calibration_end: "2010-12-09"
+  # Holdout: purchase days after calibration_end up to and including this UTC day (exactly 365 days).
   holdout_end: "2011-12-09"
 
 models:
@@ -29,6 +30,20 @@ models:
     min_frequency: 1
     min_monetary_value: 0.0
 
+posterior:
+  # NUTS posterior sampling after the MAP fit. saved_draws are thinned deterministically from pooled chain draws.
+  method: "nuts"
+  chains: 4
+  tune: 500
+  draws: 500
+  saved_draws: 200
+  target_accept: 0.9
+  random_seed: 20261216
+  max_rhat: 1.05
+  min_ess_bulk: 200
+  # One job for the chains avoids Windows multiprocessing spawn issues.
+  cores: 1
+
 checks:
   require_optimizer_success: true
   # Norm of the gradient of the log posterior at the optimum (unconstrained space), divided by |log posterior|.
@@ -37,8 +52,9 @@ checks:
   # Each restart solves MAP from every library estimate times these factors (fresh starts, not the library start).
   restart_scales: [0.5, 2.0]
   # Largest relative gap between the log posterior of the library estimate and of any restart optimum.
-  # The objective is compared, not the parameters: the dropout parameters lie on a weakly identified ridge.
-  max_relative_objective_gap: 0.00000001
+  # The objective is compared, not the parameters: the dropout parameters lie on a weakly identified ridge, and
+  # the library optimizer's relative stopping tolerance stops restarts within about 1e-6 of the same objective.
+  max_relative_objective_gap: 0.00001
 
-# Time budget for the whole run (Online Retail II clean data plus MAP fit: 10 minutes).
-budget_seconds: 600
+# Time budget for the whole run (Online Retail II clean data plus MAP and NUTS fits on 4,285 customers).
+budget_seconds: 900

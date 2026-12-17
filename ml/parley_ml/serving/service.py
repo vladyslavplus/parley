@@ -11,9 +11,11 @@ from __future__ import annotations
 import hmac
 import logging
 import os
+import threading
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from datetime import date
 from typing import Any, Final
 
 import numpy as np
@@ -22,12 +24,25 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from pydantic import ValidationError
 
-from parley_ml.serving.artifacts import KINDS, ClvPayload, ModelInfo, Registry, UpliftPayload, load_registry
-from parley_ml.serving.clv import validate_items
+from parley_ml.serving.artifacts import (
+    KINDS,
+    ArtifactError,
+    ClvPayload,
+    ModelInfo,
+    Registry,
+    UpliftPayload,
+    load_model_directory,
+    load_registry,
+    write_org_clv_artifact,
+)
+from parley_ml.serving.clv import clv_interval, is_cold_start, validate_items
+from parley_ml.serving.clv_fit import FitConvergenceError, InsufficientDataError, fit_org_clv
 from parley_ml.serving.scoring import clv_values, feature_matrix, predict_uplift, segment_of
 from parley_ml.serving.schemas import (
     CODE_AUTH_INVALID_KEY,
     CODE_BATCH_TOO_LARGE,
+    CODE_CLV_FIT_CONVERGENCE_FAILED,
+    CODE_CLV_FIT_INSUFFICIENT_DATA,
     CODE_DUPLICATE_SUBJECT,
     CODE_EVALUATION_NOT_FOUND,
     CODE_INTERNAL,
@@ -37,6 +52,9 @@ from parley_ml.serving.schemas import (
     CODE_REQUEST_INVALID,
     CODE_SCHEMA_MISMATCH,
     CODE_UNKNOWN_VERSION,
+    ClvFitDiagnostics,
+    ClvFitRequest,
+    ClvFitResponse,
     ClvItem,
     ClvScore,
     ClvScoreRequest,
@@ -60,7 +78,7 @@ LOGGER: Final = logging.getLogger("parley_ml.serving")
 KEY_HEADER: Final = "X-Parley-Ml-Key"
 REQUEST_ID_HEADER: Final = "X-Request-Id"
 MAX_REQUEST_ID_CHARS: Final = 64
-PROTECTED_PATHS: Final[tuple[str, ...]] = ("/models", "/score/uplift", "/score/clv")
+PROTECTED_PATHS: Final[tuple[str, ...]] = ("/models", "/score/uplift", "/score/clv", "/fit/clv")
 PROTECTED_PREFIXES: Final[tuple[str, ...]] = ("/models/",)
 
 
@@ -116,8 +134,9 @@ def _resolve_model(
     model_version: str | None,
     feature_schema_version: int,
     item_count: int,
+    organization_id: uuid.UUID | None = None,
 ) -> ModelInfo:
-    """Batch limit, then exact or default model, then feature schema. Never substitutes another version."""
+    """Batch limit, then exact or default model, then tenant scope and feature schema. Never substitutes a version."""
     limit = _settings(request).config.max_batch_size
     if item_count > limit:
         raise ServiceError(413, CODE_BATCH_TOO_LARGE, f"at most {limit} items per request")
@@ -129,6 +148,9 @@ def _resolve_model(
     else:
         model = registry.find(model_version)
         if model is None or model.kind != kind or not model.available:
+            raise ServiceError(404, CODE_UNKNOWN_VERSION, f"model version {model_version!r} is not available")
+    if model.organization_id is not None:
+        if organization_id is None or str(organization_id) != model.organization_id:
             raise ServiceError(404, CODE_UNKNOWN_VERSION, f"model version {model_version!r} is not available")
     if model.feature_schema_version != feature_schema_version:
         raise ServiceError(409, CODE_SCHEMA_MISMATCH, f"model expects feature schema {model.feature_schema_version}")
@@ -151,6 +173,7 @@ def _model_entry(model: ModelInfo, is_default: bool) -> ModelEntry:
         is_default=is_default,
         status="available" if model.available else "unavailable",
         error_code=model.error_code,
+        organization_id=model.organization_id,
     )
 
 
@@ -229,7 +252,12 @@ def _score_uplift(model: ModelInfo, raw_items: list[Any]) -> tuple[list[UpliftSc
     return scores, rejected
 
 
-def _score_clv(model: ModelInfo, raw_items: list[Any], horizon_days: int) -> tuple[list[ClvScore], list[Rejection]]:
+def _score_clv(
+    model: ModelInfo,
+    raw_items: list[Any],
+    horizon_days: int,
+    interval_level: float,
+) -> tuple[list[ClvScore], list[Rejection]]:
     payload = model.payload
     if not isinstance(payload, ClvPayload):
         raise ServiceError(500, CODE_INTERNAL, "clv model has no clv payload")
@@ -244,6 +272,19 @@ def _score_clv(model: ModelInfo, raw_items: list[Any], horizon_days: int) -> tup
         monetary = np.array([item.features.monetary_value for _, item in valid], dtype=float)
         validity = validate_items(frequency, recency, tenure)
         values = clv_values(payload.transactions, payload.spend, frequency, recency, tenure, monetary, horizon_days)
+        cold = is_cold_start(frequency, monetary)
+        low: np.ndarray | None = None
+        high: np.ndarray | None = None
+        if payload.posterior_draws is not None:
+            low, high = clv_interval(
+                payload.posterior_draws,
+                frequency,
+                recency,
+                tenure,
+                monetary,
+                float(horizon_days),
+                interval_level,
+            )
         for position, (index, item) in enumerate(valid):
             reason = validity.reasons[position]
             subject = str(item.subject_id)
@@ -254,6 +295,18 @@ def _score_clv(model: ModelInfo, raw_items: list[Any], horizon_days: int) -> tup
             if not all(np.isfinite(numbers)):
                 results[index] = Rejection(subject_id=subject, code=CODE_OUTSIDE_DOMAIN, detail="closed form not finite")
                 continue
+            clv_low: float | None = None
+            clv_high: float | None = None
+            if low is not None and high is not None:
+                low_value = float(low[position])
+                high_value = float(high[position])
+                if not (np.isfinite(low_value) and np.isfinite(high_value)):
+                    results[index] = Rejection(
+                        subject_id=subject, code=CODE_OUTSIDE_DOMAIN, detail="uncertainty interval not finite"
+                    )
+                    continue
+                clv_low = max(0.0, low_value)
+                clv_high = max(0.0, high_value)
             results[index] = ClvScore(
                 subject_id=subject,
                 clv=numbers[0],
@@ -261,6 +314,9 @@ def _score_clv(model: ModelInfo, raw_items: list[Any], horizon_days: int) -> tup
                 expected_purchases=numbers[2],
                 expected_avg_value=numbers[3],
                 horizon_days=horizon_days,
+                is_cold_start=bool(cold[position]),
+                clv_low=clv_low,
+                clv_high=clv_high,
             )
     scores: list[ClvScore] = []
     rejected: list[Rejection] = []
@@ -276,17 +332,23 @@ def _score_clv(model: ModelInfo, raw_items: list[Any], horizon_days: int) -> tup
     return scores, rejected
 
 
+def _training_date() -> date:
+    return date.today()
+
+
 @asynccontextmanager
 async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings: ServiceSettings = app.state.settings
-    app.state.registry = load_registry(settings.artifacts_dir, settings.config.default_learners)
+    app.state.registry = load_registry(
+        settings.artifacts_dir, settings.config.default_learners, settings.org_artifacts_dir
+    )
     registry: Registry = app.state.registry
     LOGGER.info("models loaded=%d listed=%d", registry.loaded_count(), len(registry.models))
     yield
 
 
 def create_app(settings: ServiceSettings) -> FastAPI:
-    """Build the service. Models load at startup from ``settings.artifacts_dir``."""
+    """Build the service. Models load at startup from ``settings.artifacts_dir`` and ``settings.org_artifacts_dir``."""
     app = FastAPI(
         title="Parley ML scoring service",
         version="1",
@@ -296,6 +358,7 @@ def create_app(settings: ServiceSettings) -> FastAPI:
         openapi_url=None,
     )
     app.state.settings = settings
+    app.state.registry_lock = threading.Lock()
 
     @app.middleware("http")
     async def request_context(
@@ -379,8 +442,20 @@ def create_app(settings: ServiceSettings) -> FastAPI:
 
     @app.post("/score/clv", response_model=ClvScoreResponse)
     def score_clv(body: ClvScoreRequest, request: Request) -> ClvScoreResponse:
-        model = _resolve_model(request, "clv", body.model_version, body.feature_schema_version, len(body.items))
-        scores, rejected = _score_clv(model, body.items, body.horizon_days)
+        model = _resolve_model(
+            request,
+            "clv",
+            body.model_version,
+            body.feature_schema_version,
+            len(body.items),
+            body.organization_id,
+        )
+        scores, rejected = _score_clv(
+            model,
+            body.items,
+            body.horizon_days,
+            _settings(request).config.clv_fit.interval_level,
+        )
         LOGGER.info(
             "score_clv request_id=%s model=%s items=%d scored=%d rejected=%d",
             _request_id(request),
@@ -396,6 +471,89 @@ def create_app(settings: ServiceSettings) -> FastAPI:
             provenance=model.provenance,
             scores=scores,
             rejected=rejected,
+        )
+
+    @app.post("/fit/clv", response_model=ClvFitResponse)
+    def fit_clv(body: ClvFitRequest, request: Request) -> ClvFitResponse:
+        settings = _settings(request)
+        fit_config = settings.config.clv_fit
+        if len(body.items) > fit_config.max_customers:
+            raise ServiceError(
+                413, CODE_BATCH_TOO_LARGE, f"at most {fit_config.max_customers} items per fit request"
+            )
+        replicates = (
+            body.bootstrap_replicates
+            if body.bootstrap_replicates is not None
+            else fit_config.default_bootstrap_replicates
+        )
+        if replicates > fit_config.max_bootstrap_replicates:
+            raise ServiceError(
+                422,
+                CODE_REQUEST_INVALID,
+                f"bootstrap_replicates must be at most {fit_config.max_bootstrap_replicates}",
+            )
+        frequency = np.array([item.frequency for item in body.items], dtype=float)
+        recency = np.array([item.recency_days_since_first for item in body.items], dtype=float)
+        tenure = np.array([item.tenure_days for item in body.items], dtype=float)
+        monetary = np.array([item.monetary_value for item in body.items], dtype=float)
+        validity = validate_items(frequency, recency, tenure)
+        mask = validity.valid
+        valid_customers = int(mask.sum())
+        if valid_customers < fit_config.min_customers:
+            raise ServiceError(
+                422, CODE_CLV_FIT_INSUFFICIENT_DATA, "not enough valid customer summaries for a CLV fit"
+            )
+        try:
+            result = fit_org_clv(
+                frequency[mask],
+                recency[mask],
+                tenure[mask],
+                monetary[mask],
+                horizon_days=body.horizon_days,
+                bootstrap_replicates=replicates,
+                config=fit_config,
+            )
+        except InsufficientDataError:
+            raise ServiceError(
+                422, CODE_CLV_FIT_INSUFFICIENT_DATA, "not enough valid customer summaries for a CLV fit"
+            ) from None
+        except FitConvergenceError:
+            raise ServiceError(
+                422, CODE_CLV_FIT_CONVERGENCE_FAILED, "CLV fit did not converge"
+            ) from None
+        trained_at = _training_date().isoformat()
+        directory = write_org_clv_artifact(
+            settings.org_artifacts_dir,
+            body.organization_id,
+            result.bg_nbd,
+            result.gamma_gamma,
+            result.posterior_draws,
+            result.diagnostics,
+            body.horizon_days,
+            trained_at,
+        )
+        try:
+            model_info = load_model_directory(directory)
+        except ArtifactError:
+            raise ServiceError(500, CODE_INTERNAL, "written fit artifact could not be loaded") from None
+        with request.app.state.registry_lock:
+            registry: Registry = request.app.state.registry
+            others = tuple(model for model in registry.models if model.version != model_info.version)
+            request.app.state.registry = Registry(
+                models=(*others, model_info),
+                default_learners=registry.default_learners,
+            )
+        LOGGER.info(
+            "fit_clv request_id=%s model=%s customers=%d repeat=%d bootstrap_replicates=%d",
+            _request_id(request),
+            model_info.version,
+            int(result.diagnostics["customers"]),
+            int(result.diagnostics["repeat_customers"]),
+            int(result.diagnostics["bootstrap_replicates_succeeded"]),
+        )
+        return ClvFitResponse(
+            model=_model_entry(model_info, is_default=False),
+            diagnostics=ClvFitDiagnostics(**result.diagnostics),
         )
 
     return app

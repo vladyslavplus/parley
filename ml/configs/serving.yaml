@@ -1,9 +1,24 @@
 # Scoring service limits. Secrets and paths come from the environment, never from this file.
 # PARLEY_ML_KEY: shared key checked on every score and model endpoint (required).
 # PARLEY_ML_ARTIFACTS_DIR: directory with one sub-directory per model version (defaults to artifacts/models).
+# PARLEY_ML_ORG_ARTIFACTS_DIR: directory with one sub-directory per organization-owned model version
+# (defaults to <artifacts_dir>/_org).
 max_batch_size: 1000
 # Learner served for each model when a request omits model_version: one of the served uplift learner names
 # (s_learner, t_learner, x_learner, dr_learner, ensemble, s_learner_isotonic, t_learner_isotonic). Written by
 # parley_ml.uplift.compare_crm_demo from the learner comparison decision.
 default_learners:
   crm_uplift: s_learner
+clv_fit:
+  min_customers: 50
+  min_repeat_customers: 20
+  max_customers: 50000
+  max_bootstrap_replicates: 200
+  default_bootstrap_replicates: 100
+  prior_sigma: 5.0
+  restart_scales: [0.5, 2.0]
+  max_relative_gradient: 1.0e-3
+  line_search_max_relative_gradient: 1.0e-6
+  max_relative_objective_gap: 1.0e-4
+  min_bootstrap_success_ratio: 0.8
+  interval_level: 0.95

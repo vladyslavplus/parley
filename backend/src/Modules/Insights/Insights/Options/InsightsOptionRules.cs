@@ -129,6 +129,23 @@ public static class InsightsOptionRules
         return options.Debounce >= TimeSpan.Zero && options.Debounce <= InsightsRefreshOptions.MaximumDebounce;
     }
 
+    /// <summary>
+    /// The CLV refit thresholds are positive, the repeat minimum fits within the customer minimum, the maximum is not below
+    /// it, the bootstrap and timeout are in range, the stale window is positive and the queue is named.
+    /// </summary>
+    public static bool ClvRefitIsValid(InsightsClvRefitOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        return options.MinimumCustomers >= 1
+            && options.MinimumRepeatCustomers >= 1
+            && options.MinimumRepeatCustomers <= options.MinimumCustomers
+            && options.MaximumCustomers >= options.MinimumCustomers
+            && options.BootstrapReplicates is >= InsightsClvRefitOptions.MinimumBootstrapReplicates and <= InsightsClvRefitOptions.MaximumBootstrapReplicates
+            && options.TimeoutSeconds is >= InsightsClvRefitOptions.MinimumTimeoutSeconds and <= InsightsClvRefitOptions.MaximumTimeoutSeconds
+            && options.RunStaleAfter > TimeSpan.Zero
+            && !string.IsNullOrWhiteSpace(options.QueueName);
+    }
+
     /// <summary>The job queue must name a queue.</summary>
     public static bool JobsAreValid(InsightsJobOptions options)
     {

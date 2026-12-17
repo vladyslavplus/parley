@@ -52,4 +52,28 @@ public static class InsightsErrorCodes
 
     /// <summary>The run was cancelled before it finished. The run fails; scores stay as they were.</summary>
     public const string ScoringCancelled = "insights.scoring.cancelled";
+
+    /// <summary>ML scoring is off for the organization, so a CLV refit cannot start.</summary>
+    public const string ClvRefitMlDisabled = "insights.clv_refit.ml_disabled";
+
+    /// <summary>A CLV refit of the organization is already queued or running.</summary>
+    public const string ClvRefitAlreadyRunning = "insights.clv_refit.already_running";
+
+    /// <summary>The organization has too few customers or repeat customers to fit a CLV model.</summary>
+    public const string ClvRefitInsufficientData = "insights.clv_refit.insufficient_data";
+
+    /// <summary>The organization has more customers than one refit may send to the scoring service.</summary>
+    public const string ClvRefitTooManyCustomers = "insights.clv_refit.too_many_customers";
+
+    /// <summary>No CLV refit run with the requested identifier.</summary>
+    public const string ClvRefitNotFound = "insights.clv_refit.not_found";
+
+    /// <summary>The CLV refit failed for an unexpected reason or the service returned an unusable model.</summary>
+    public const string ClvRefitFailed = "insights.clv_refit.failed";
+
+    /// <summary>The CLV refit stayed queued or running past the stale window, so the sweep failed it.</summary>
+    public const string ClvRefitStale = "insights.clv_refit.stale";
+
+    /// <summary>The CLV fit did not converge reliably; no model was registered.</summary>
+    public const string ClvRefitConvergenceFailed = "insights.clv_refit.convergence_failed";
 }

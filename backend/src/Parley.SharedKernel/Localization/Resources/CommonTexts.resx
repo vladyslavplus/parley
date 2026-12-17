@@ -519,6 +519,30 @@
   <data name="insights.scoring.cancelled" xml:space="preserve">
     <value>The scoring run was cancelled. Scores were not changed.</value>
   </data>
+  <data name="insights.clv_refit.ml_disabled" xml:space="preserve">
+    <value>ML scoring is off for this organization. Turn it on in the ML settings before refitting the CLV model.</value>
+  </data>
+  <data name="insights.clv_refit.already_running" xml:space="preserve">
+    <value>A CLV refit is already queued or running for this organization. Wait for it to finish.</value>
+  </data>
+  <data name="insights.clv_refit.insufficient_data" xml:space="preserve">
+    <value>There are not enough customers with orders or repeat customers to fit a CLV model for this organization yet.</value>
+  </data>
+  <data name="insights.clv_refit.too_many_customers" xml:space="preserve">
+    <value>This organization has too many customers for one CLV refit. The limit is configured on the server.</value>
+  </data>
+  <data name="insights.clv_refit.not_found" xml:space="preserve">
+    <value>The CLV refit run was not found.</value>
+  </data>
+  <data name="insights.clv_refit.failed" xml:space="preserve">
+    <value>The CLV refit failed unexpectedly. No model was registered.</value>
+  </data>
+  <data name="insights.clv_refit.stale" xml:space="preserve">
+    <value>The CLV refit stopped responding and was ended. Start it again.</value>
+  </data>
+  <data name="insights.clv_refit.convergence_failed" xml:space="preserve">
+    <value>The CLV fit did not converge reliably. No model was registered; try again later.</value>
+  </data>
   <data name="campaigns.test_send.rate_limited" xml:space="preserve">
     <value>Too many test emails were sent. Try again later.</value>
   </data>

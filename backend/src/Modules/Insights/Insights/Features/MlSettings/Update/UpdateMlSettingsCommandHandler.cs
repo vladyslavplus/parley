@@ -8,6 +8,7 @@ using Parley.Insights.Contracts.Events;
 using Parley.Insights.Contracts.Scores;
 using Parley.Insights.Domain.Ml;
 using Parley.Insights.Features.MlSettings.Shared;
+using Parley.Insights.Features.Scoring.Shared;
 using Parley.Insights.Persistence;
 using Parley.Insights.Shared;
 using Parley.SharedKernel.Outbox.Audit;
@@ -128,14 +129,19 @@ public sealed class UpdateMlSettingsCommandHandler(
         value is > 0m and <= InsightsLimits.MaximumEconomicAmount
         && decimal.Round(value, InsightsLimits.EconomicDecimalPlaces) == value;
 
-    /// <summary>True when the last successful sync reported the version as an available model of the kind.</summary>
-    private Task<bool> IsAvailableModelAsync(string modelName, string kind, string version, CancellationToken cancellationToken) =>
-        dbContext.ModelVersions.AnyAsync(
-            model => model.ModelName == modelName
-                && model.Kind == kind
-                && model.Version == version
-                && model.IsAvailable,
-            cancellationToken);
+    /// <summary>True when the last successful sync reported the version as an available model of the kind the organization may see.</summary>
+    private Task<bool> IsAvailableModelAsync(string modelName, string kind, string version, CancellationToken cancellationToken)
+    {
+        var organizationId = tenantContext.OrganizationId;
+        return dbContext.ModelVersions
+            .VisibleTo(organizationId)
+            .AnyAsync(
+                model => model.ModelName == modelName
+                    && model.Kind == kind
+                    && model.Version == version
+                    && model.IsAvailable,
+                cancellationToken);
+    }
 
     private static Result<MlSettingsView> Conflict() =>
         Result<MlSettingsView>.Failure(Error.Conflict(InsightsErrorCodes.MlSettingsVersionConflict));
