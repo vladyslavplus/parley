@@ -29,6 +29,25 @@ public sealed class FakeScoringService : HttpMessageHandler
 
     public const string KeyHeader = "X-Parley-Ml-Key";
 
+    /// <summary>Provenance of a model fitted on an organization's own order summaries.</summary>
+    public const string OrgProvenance = "org_orders";
+
+    public const string FitFailureInsufficientData = "insufficient_data";
+
+    public const string FitFailureConvergenceFailed = "convergence_failed";
+
+    public const string FitFailureServerError = "server_error";
+
+    public const decimal ClvLowFactor = 0.9m;
+
+    public const decimal ClvHighFactor = 1.1m;
+
+    private const string FitInsufficientDataCode = "ml.clv_fit.insufficient_data";
+
+    private const string FitConvergenceFailedCode = "ml.clv_fit.convergence_failed";
+
+    private const string FitServerErrorCode = "ml.internal.error";
+
     public const int FeatureSchemaVersion = 1;
 
     public const decimal Uplift = 0.2m;
@@ -56,7 +75,11 @@ public sealed class FakeScoringService : HttpMessageHandler
 
     private readonly List<string?> _requestedVersions = [];
 
+    private readonly List<OrgModel> _orgModels = [];
+
     private int _evaluationRequests;
+
+    private int _fitCounter;
 
     /// <summary>Subject ids (contact ids) the service rejects.</summary>
     public HashSet<string> RejectedSubjects { get; } = [];
@@ -91,6 +114,12 @@ public sealed class FakeScoringService : HttpMessageHandler
     /// </summary>
     public Func<Task>? BeforeUpliftResponseAsync { get; set; }
 
+    /// <summary>When set, the next and later fit requests fail this way: insufficient_data, convergence_failed or server_error.</summary>
+    public string? FitFailure { get; set; }
+
+    /// <summary>Number of fit requests that reached the service.</summary>
+    public int FitRequests { get; private set; }
+
     /// <summary>Number of evaluation reads that reached the service; a cached read does not count.</summary>
     public int EvaluationRequests => _evaluationRequests;
 
@@ -119,9 +148,10 @@ public sealed class FakeScoringService : HttpMessageHandler
                 ? Error(refusal, "ml.models.unavailable")
                 : Json(HttpStatusCode.OK, HideModels ? EmptyModels() : Models()),
             ("POST", "score/uplift") => await ScoreUpliftAsync(request, cancellationToken),
-            ("POST", "score/clv") => IncludeClvModel
+            ("POST", "score/clv") => IncludeClvModel || _orgModels.Count > 0
                 ? await ScoreClvAsync(request, cancellationToken)
                 : Error(HttpStatusCode.NotFound, "ml.score.unknown_model_version"),
+            ("POST", "fit/clv") => await FitClvAsync(request, cancellationToken),
             _ => Error(HttpStatusCode.NotFound, "ml.request.not_found"),
         };
     }
@@ -138,6 +168,19 @@ public sealed class FakeScoringService : HttpMessageHandler
         var requestedVersion = root.TryGetProperty("model_version", out var version) && version.ValueKind == JsonValueKind.String
             ? version.GetString()
             : null;
+        var organizationId = root.TryGetProperty("organization_id", out var organization)
+            && organization.ValueKind == JsonValueKind.String
+            && organization.TryGetGuid(out var parsedOrganization)
+                ? parsedOrganization
+                : (Guid?)null;
+        var orgModel = requestedVersion is null
+            ? null
+            : _orgModels.FirstOrDefault(model => model.Version == requestedVersion);
+        if (orgModel is not null && organizationId != orgModel.OrganizationId)
+        {
+            return Error(HttpStatusCode.NotFound, "ml.score.unknown_model_version");
+        }
+
         var horizonDays = root.TryGetProperty("horizon_days", out var horizon) && horizon.TryGetInt32(out var days) ? days : 365;
         var scores = new List<Dictionary<string, object?>>();
         var rejected = new List<Dictionary<string, object?>>();
@@ -151,10 +194,16 @@ public sealed class FakeScoringService : HttpMessageHandler
             }
 
             var values = ClvScores.TryGetValue(subject, out var configured) ? configured : (DefaultClv, DefaultPAlive);
+            var features = item.GetProperty("features");
+            var frequency = features.GetProperty("frequency").GetInt32();
+            var monetaryValue = features.GetProperty("monetary_value").GetDecimal();
             scores.Add(new Dictionary<string, object?>
             {
                 ["subject_id"] = subject,
                 ["clv"] = values.Item1,
+                ["clv_low"] = values.Item1 * ClvLowFactor,
+                ["clv_high"] = values.Item1 * ClvHighFactor,
+                ["is_cold_start"] = frequency == 0 || monetaryValue <= 0m,
                 ["p_alive"] = values.Item2,
                 ["expected_purchases"] = 2m,
                 ["expected_avg_value"] = values.Item1 / 2m,
@@ -164,12 +213,62 @@ public sealed class FakeScoringService : HttpMessageHandler
 
         return Json(HttpStatusCode.OK, new Dictionary<string, object?>
         {
-            ["model_name"] = ClvModelName,
+            ["model_name"] = orgModel?.ModelName ?? ClvModelName,
             ["model_version"] = requestedVersion ?? ClvModelVersion,
             ["feature_schema_version"] = FeatureSchemaVersion,
-            ["provenance"] = ProvenanceTrained,
+            ["provenance"] = orgModel?.Provenance ?? ProvenanceTrained,
             ["scores"] = scores,
             ["rejected"] = rejected,
+        });
+    }
+
+    private async Task<HttpResponseMessage> FitClvAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        FitRequests++;
+        if (FitFailure == FitFailureInsufficientData)
+        {
+            return Error(HttpStatusCode.UnprocessableEntity, FitInsufficientDataCode);
+        }
+
+        if (FitFailure == FitFailureConvergenceFailed)
+        {
+            return Error(HttpStatusCode.UnprocessableEntity, FitConvergenceFailedCode);
+        }
+
+        if (FitFailure == FitFailureServerError)
+        {
+            return Error(HttpStatusCode.InternalServerError, FitServerErrorCode);
+        }
+
+        using var document = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken));
+        var root = document.RootElement;
+        var organizationId = root.GetProperty("organization_id").GetGuid();
+        var items = root.GetProperty("items").EnumerateArray().ToList();
+        var repeatCustomers = items.Count(item =>
+            item.GetProperty("frequency").GetInt32() >= 1 && item.GetProperty("monetary_value").GetDecimal() > 0m);
+        var bootstrapReplicates = root.TryGetProperty("bootstrap_replicates", out var replicates)
+            && replicates.ValueKind == JsonValueKind.Number
+            && replicates.TryGetInt32(out var configuredReplicates)
+                ? configuredReplicates
+                : 100;
+        var diagnostics = new Dictionary<string, object?>
+        {
+            ["customers"] = items.Count,
+            ["repeat_customers"] = repeatCustomers,
+            ["gg_customers"] = repeatCustomers,
+            ["frequency_monetary_pearson"] = 0.12m,
+            ["frequency_monetary_spearman"] = 0.11m,
+            ["population_mean_spend"] = 50m,
+            ["purchase_rate_per_day"] = 0.01m,
+            ["population_prior_clv"] = 100m,
+            ["bootstrap_replicates_succeeded"] = bootstrapReplicates,
+        };
+        var version = $"{ClvModelName}-org-{organizationId:D}-{++_fitCounter:D2}";
+        _orgModels.Add(new OrgModel(ClvModelName, version, organizationId, OrgProvenance, FeatureSchemaVersion, diagnostics));
+        return Json(HttpStatusCode.OK, new Dictionary<string, object?>
+        {
+            ["model"] = ModelEntry(ClvModelName, version, "clv", OrgProvenance, "2026-12-16T00:00:00Z", diagnostics, null, null, false, organizationId),
+            ["diagnostics"] = diagnostics,
         });
     }
 
@@ -291,16 +390,14 @@ public sealed class FakeScoringService : HttpMessageHandler
     {
         var models = new List<Dictionary<string, object?>>
         {
-            new()
-            {
-                ["model_name"] = ModelName,
-                ["version"] = ModelVersion,
-                ["kind"] = "uplift",
-                ["feature_schema_version"] = FeatureSchemaVersion,
-                ["provenance"] = ProvenanceTrained,
-                ["trained_at"] = "2026-11-01T00:00:00Z",
-                ["metrics"] = new Dictionary<string, object?>(),
-                ["segment_rules"] = OmitSegmentRules
+            ModelEntry(
+                ModelName,
+                ModelVersion,
+                "uplift",
+                ProvenanceTrained,
+                "2026-11-01T00:00:00Z",
+                new Dictionary<string, object?>(),
+                OmitSegmentRules
                     ? null
                     : new Dictionary<string, object?>
                     {
@@ -308,33 +405,69 @@ public sealed class FakeScoringService : HttpMessageHandler
                         ["persuadable_uplift_at_least"] = 0.1m,
                         ["sure_thing_control_rate_at_least"] = 0.35m,
                     },
-                ["learner"] = Learner,
-                ["is_default"] = true,
-                ["status"] = "available",
-                ["error_code"] = null,
-            },
+                Learner,
+                true,
+                organizationId: null),
         };
         if (IncludeClvModel)
         {
-            models.Add(new Dictionary<string, object?>
-            {
-                ["model_name"] = ClvModelName,
-                ["version"] = ClvModelVersion,
-                ["kind"] = "clv",
-                ["feature_schema_version"] = FeatureSchemaVersion,
-                ["provenance"] = ProvenanceTrained,
-                ["trained_at"] = "2026-11-02T00:00:00Z",
-                ["metrics"] = new Dictionary<string, object?>(),
-                ["segment_rules"] = null,
-                ["learner"] = null,
-                ["is_default"] = true,
-                ["status"] = "available",
-                ["error_code"] = null,
-            });
+            models.Add(ModelEntry(
+                ClvModelName,
+                ClvModelVersion,
+                "clv",
+                ProvenanceTrained,
+                "2026-11-02T00:00:00Z",
+                new Dictionary<string, object?>(),
+                segmentRules: null,
+                learner: null,
+                isDefault: true,
+                organizationId: null));
+        }
+
+        foreach (var orgModel in _orgModels)
+        {
+            models.Add(ModelEntry(
+                orgModel.ModelName,
+                orgModel.Version,
+                "clv",
+                orgModel.Provenance,
+                "2026-12-16T00:00:00Z",
+                orgModel.Metrics,
+                segmentRules: null,
+                learner: null,
+                isDefault: false,
+                organizationId: orgModel.OrganizationId));
         }
 
         return new Dictionary<string, object?> { ["models"] = models };
     }
+
+    private Dictionary<string, object?> ModelEntry(
+        string modelName,
+        string version,
+        string kind,
+        string provenance,
+        string trainedAt,
+        Dictionary<string, object?> metrics,
+        Dictionary<string, object?>? segmentRules,
+        string? learner,
+        bool isDefault,
+        Guid? organizationId) => new()
+        {
+            ["model_name"] = modelName,
+            ["version"] = version,
+            ["kind"] = kind,
+            ["feature_schema_version"] = FeatureSchemaVersion,
+            ["provenance"] = provenance,
+            ["trained_at"] = trainedAt,
+            ["metrics"] = metrics,
+            ["segment_rules"] = segmentRules,
+            ["learner"] = learner,
+            ["is_default"] = isDefault,
+            ["status"] = "available",
+            ["error_code"] = null,
+            ["organization_id"] = organizationId,
+        };
 
     private static HttpResponseMessage Error(HttpStatusCode status, string code) =>
         Json(status, new Dictionary<string, object?> { ["code"] = code, ["detail"] = "fake refusal", ["trace_id"] = Guid.NewGuid().ToString("D") });
@@ -348,4 +481,12 @@ public sealed class FakeScoringService : HttpMessageHandler
         response.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
         return response;
     }
+
+    private sealed record OrgModel(
+        string ModelName,
+        string Version,
+        Guid OrganizationId,
+        string Provenance,
+        int FeatureSchemaVersion,
+        Dictionary<string, object?> Metrics);
 }

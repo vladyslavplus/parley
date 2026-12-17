@@ -8,9 +8,18 @@ import type { ScoringFreshness, ScoringModel } from "@/features/insights/types";
 // to null, so nothing is printed raw.
 
 export const PROVENANCE_KEYS = {
-  public_dataset: { key: "provenance.publicDataset", loud: false },
-  semi_synthetic: { key: "provenance.semiSynthetic", loud: false },
-  stub: { key: "provenance.stub", loud: true },
+  public_dataset: {
+    key: "provenance.publicDataset",
+    loud: false,
+    tone: "neutral",
+  },
+  semi_synthetic: {
+    key: "provenance.semiSynthetic",
+    loud: false,
+    tone: "neutral",
+  },
+  org_orders: { key: "provenance.orgOrders", loud: false, tone: "info" },
+  stub: { key: "provenance.stub", loud: true, tone: "warning" },
 } as const;
 
 export type ProvenanceCode = keyof typeof PROVENANCE_KEYS;
@@ -121,6 +130,33 @@ export const SCORING_ERROR_KEYS = {
 export type ScoringErrorKey =
   (typeof SCORING_ERROR_KEYS)[keyof typeof SCORING_ERROR_KEYS];
 
+export const CLV_REFIT_ERROR_KEYS = {
+  [ERROR_CODES.clvRefitMlDisabled]: "errors.clvRefitMlDisabled",
+  [ERROR_CODES.clvRefitAlreadyRunning]: "errors.clvRefitAlreadyRunning",
+  [ERROR_CODES.clvRefitInsufficientData]: "errors.clvRefitInsufficientData",
+  [ERROR_CODES.clvRefitTooManyCustomers]: "errors.clvRefitTooManyCustomers",
+  [ERROR_CODES.clvRefitNotFound]: "errors.clvRefitNotFound",
+  [ERROR_CODES.clvRefitFailed]: "errors.clvRefitFailed",
+  [ERROR_CODES.clvRefitStale]: "errors.clvRefitStale",
+  [ERROR_CODES.clvRefitConvergenceFailed]: "errors.clvRefitConvergenceFailed",
+} as const;
+
+export type ClvRefitErrorKey =
+  (typeof CLV_REFIT_ERROR_KEYS)[keyof typeof CLV_REFIT_ERROR_KEYS];
+
+// A failed refit run can carry a scoring service code when the service call
+// itself failed, so those map to refit wording instead of the scoring list
+// wording.
+export const CLV_REFIT_RUN_ERROR_KEYS = {
+  [ERROR_CODES.scoringServiceUnavailable]: "errors.clvRefitServiceUnavailable",
+  [ERROR_CODES.scoringServiceRejected]: "errors.clvRefitServiceRejected",
+  [ERROR_CODES.scoringCancelled]: "errors.clvRefitCancelled",
+} as const;
+
+export type ClvRefitRunErrorKey =
+  | ClvRefitErrorKey
+  | (typeof CLV_REFIT_RUN_ERROR_KEYS)[keyof typeof CLV_REFIT_RUN_ERROR_KEYS];
+
 function own<T extends object>(map: T, code: string): T[keyof T] | null {
   return Object.prototype.hasOwnProperty.call(map, code)
     ? map[code as keyof T]
@@ -143,6 +179,19 @@ export function mlStatusKey(status: string) {
 
 export function scoringErrorKey(code: string | null | undefined) {
   return code ? own(SCORING_ERROR_KEYS, code) : null;
+}
+
+export function clvRefitErrorKey(
+  code: string | null | undefined,
+): ClvRefitErrorKey | null {
+  return code ? own(CLV_REFIT_ERROR_KEYS, code) : null;
+}
+
+export function clvRefitRunErrorKey(
+  code: string | null | undefined,
+): ClvRefitRunErrorKey | null {
+  if (!code) return null;
+  return clvRefitErrorKey(code) ?? own(CLV_REFIT_RUN_ERROR_KEYS, code);
 }
 
 export function isScoringRunFinished(status: string | undefined): boolean {
@@ -199,6 +248,29 @@ export const REGISTRY_METRIC_NAMES = [
   "spearman_effect",
   "pearson_effect",
   "share_of_perfect_gain",
+  "all_customers",
+  "repeat_buyers",
+  "single_order",
+  "spearman_model",
+  "spearman_rfm_score",
+  "spearman_last_period_spend",
+  "top_decile_capture_model",
+  "top_decile_capture_rfm_score",
+  "top_decile_capture_last_period_spend",
+  "gini_model",
+  "gini_rfm_score",
+  "gini_last_period_spend",
+  "total_purchase_error",
+  "mae_purchases",
+  "customers",
+  "repeat_customers",
+  "gg_customers",
+  "population_mean_spend",
+  "purchase_rate_per_day",
+  "population_prior_clv",
+  "frequency_monetary_pearson",
+  "frequency_monetary_spearman",
+  "bootstrap_replicates_succeeded",
 ] as const;
 
 export type RegistryMetricName = (typeof REGISTRY_METRIC_NAMES)[number];

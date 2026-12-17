@@ -23,7 +23,12 @@ public static class ActiveScoringRuns
         }
 
         var configured = kind == ScoreKinds.Uplift ? setting.ActiveUpliftVersion : setting.ActiveClvVersion;
-        var model = await ActiveModelResolver.FindAsync(dbContext, kind, configured, cancellationToken);
+        var model = await ActiveModelResolver.FindAsync(
+            dbContext,
+            dbContext.TenantContext.OrganizationId,
+            kind,
+            configured,
+            cancellationToken);
         return model?.Version;
     }
 

@@ -26,8 +26,9 @@ value, so the individual term does not apply to the others.
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Final
+from typing import Any, Final
 
 import numpy as np
 from scipy.special import expit, hyp2f1
@@ -76,6 +77,103 @@ class ItemValidity:
 
     valid: np.ndarray
     reasons: tuple[str | None, ...]
+
+
+@dataclass(frozen=True)
+class PosteriorDraws:
+    """Thinned posterior parameter draws for BG/NBD and Gamma-Gamma (one array per parameter)."""
+
+    method: str
+    bg_alpha: np.ndarray
+    bg_r: np.ndarray
+    bg_a: np.ndarray
+    bg_b: np.ndarray
+    gg_p: np.ndarray
+    gg_q: np.ndarray
+    gg_v: np.ndarray
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.method, str) or not self.method:
+            raise ValueError("posterior draws method must be a non-empty string")
+        for name in ("bg_alpha", "bg_r", "bg_a", "bg_b", "gg_p", "gg_q", "gg_v"):
+            values = np.asarray(getattr(self, name), dtype=float)
+            if values.ndim != 1 or values.size == 0:
+                raise ValueError(f"posterior draw {name} must be a non-empty one-dimensional array")
+            if not np.all(np.isfinite(values)):
+                raise ValueError(f"posterior draw {name} must be finite")
+            object.__setattr__(self, name, values)
+        lengths = {getattr(self, name).size for name in ("bg_alpha", "bg_r", "bg_a", "bg_b", "gg_p", "gg_q", "gg_v")}
+        if len(lengths) != 1:
+            raise ValueError("posterior draws must have the same count for every parameter")
+        if np.any(self.bg_alpha <= 0) or np.any(self.bg_r <= 0) or np.any(self.bg_a <= 0) or np.any(self.bg_b <= 0):
+            raise ValueError("posterior BG/NBD draws must be positive")
+        if np.any(self.bg_a == 1.0):
+            raise ValueError("posterior BG/NBD draws must not have a equal to 1")
+        if np.any(self.bg_a + self.bg_b <= 1.0):
+            raise ValueError("posterior BG/NBD draws require a + b > 1")
+        if np.any(self.gg_p <= 0) or np.any(self.gg_v <= 0):
+            raise ValueError("posterior Gamma-Gamma draws p and v must be positive")
+        if np.any(self.gg_q <= 1.0):
+            raise ValueError("posterior Gamma-Gamma draws require q > 1")
+
+    @property
+    def count(self) -> int:
+        return int(self.bg_alpha.size)
+
+
+@dataclass(frozen=True)
+class PopulationPriorClv:
+    expected_purchases: float
+    expected_spend: float
+    clv: float
+    clv_low: float | None = None
+    clv_high: float | None = None
+
+
+def parse_posterior_draws(raw: Any) -> PosteriorDraws:
+    """Parse the ``posterior_draws`` object of ``fit.json`` or ``parameters.json``."""
+    if not isinstance(raw, Mapping):
+        raise ValueError("posterior_draws must be a mapping")
+    method = raw.get("method")
+    if not isinstance(method, str) or not method:
+        raise ValueError("posterior_draws.method must be a non-empty string")
+    count = raw.get("count")
+    if isinstance(count, bool) or not isinstance(count, int) or count < 1:
+        raise ValueError("posterior_draws.count must be a positive integer")
+    bg = raw.get("bg_nbd")
+    gg = raw.get("gamma_gamma")
+    if not isinstance(bg, Mapping) or not isinstance(gg, Mapping):
+        raise ValueError("posterior_draws must hold bg_nbd and gamma_gamma mappings")
+    try:
+        bg_alpha = _draw_sequence(bg, "alpha")
+        bg_r = _draw_sequence(bg, "r")
+        bg_a = _draw_sequence(bg, "a")
+        bg_b = _draw_sequence(bg, "b")
+        gg_p = _draw_sequence(gg, "p")
+        gg_q = _draw_sequence(gg, "q")
+        gg_v = _draw_sequence(gg, "v")
+    except (TypeError, ValueError) as error:
+        raise ValueError("posterior draws hold invalid parameter arrays") from error
+    lengths = {len(values) for values in (bg_alpha, bg_r, bg_a, bg_b, gg_p, gg_q, gg_v)}
+    if lengths != {count}:
+        raise ValueError("posterior_draws.count must equal every parameter draw count")
+    return PosteriorDraws(
+        method=method,
+        bg_alpha=np.asarray(bg_alpha, dtype=float),
+        bg_r=np.asarray(bg_r, dtype=float),
+        bg_a=np.asarray(bg_a, dtype=float),
+        bg_b=np.asarray(bg_b, dtype=float),
+        gg_p=np.asarray(gg_p, dtype=float),
+        gg_q=np.asarray(gg_q, dtype=float),
+        gg_v=np.asarray(gg_v, dtype=float),
+    )
+
+
+def _draw_sequence(section: Mapping[str, Any], key: str) -> Sequence[Any]:
+    values = section.get(key)
+    if not isinstance(values, Sequence) or isinstance(values, (str, bytes)):
+        raise ValueError(f"posterior draw {key} must be a list")
+    return values
 
 
 def validate_items(frequency: np.ndarray, recency: np.ndarray, tenure: np.ndarray) -> ItemValidity:
@@ -206,5 +304,135 @@ def expected_spend(
         values = (1.0 - weight) * population_mean + weight * safe_m
     invalid = ~np.isfinite(x) | (x < 0) | (np.mod(np.where(np.isfinite(x), x, 0.0), 1.0) != 0.0) | ~np.isfinite(m)
     return np.where(invalid, np.nan, values)
+
+
+def is_cold_start(frequency: np.ndarray, mean_repeat_value: np.ndarray) -> np.ndarray:
+    """True where spend uses the population prior: no repeat purchases or a non-positive mean repeat value."""
+    x = np.asarray(frequency, dtype=float)
+    m = np.asarray(mean_repeat_value, dtype=float)
+    return (x == 0) | (m <= 0)
+
+
+def population_prior_clv(
+    bg: BetaGeoParameters,
+    gg: GammaGammaParameters,
+    horizon: float,
+    draws: PosteriorDraws | None = None,
+    level: float = 0.95,
+) -> PopulationPriorClv:
+    """Expected CLV for a newly acquired customer (frequency=0, recency=0, tenure=0, monetary_value=0)."""
+    if not 0.0 < level < 1.0:
+        raise ValueError("level must be between 0 and 1")
+    frequency = np.zeros(1, dtype=float)
+    recency = np.zeros(1, dtype=float)
+    tenure = np.zeros(1, dtype=float)
+    monetary = np.zeros(1, dtype=float)
+    purchases = float(expected_purchases(bg, frequency, recency, tenure, horizon)[0])
+    spend = float(expected_spend(gg, frequency, monetary)[0])
+    clv = purchases * spend
+    if not (np.isfinite(purchases) and np.isfinite(spend) and np.isfinite(clv)):
+        raise ValueError("population prior CLV is not finite")
+    low: float | None = None
+    high: float | None = None
+    if draws is not None:
+        lows, highs = clv_interval(draws, frequency, recency, tenure, monetary, horizon, level)
+        low_value = float(lows[0])
+        high_value = float(highs[0])
+        if not (np.isfinite(low_value) and np.isfinite(high_value)):
+            raise ValueError("population prior CLV interval is not finite")
+        low = low_value
+        high = high_value
+    return PopulationPriorClv(
+        expected_purchases=purchases,
+        expected_spend=spend,
+        clv=clv,
+        clv_low=low,
+        clv_high=high,
+    )
+
+
+def clv_draw_values(
+    draws: PosteriorDraws,
+    frequency: np.ndarray,
+    recency: np.ndarray,
+    tenure: np.ndarray,
+    mean_repeat_value: np.ndarray,
+    horizon: float,
+) -> np.ndarray:
+    """Closed-form CLV of every item at every saved posterior draw, shaped ``(draws.count, items)``.
+
+    Each draw evaluates both closed forms for every valid item; non-finite draw values and items rejected by
+    ``validate_items`` are NaN.
+    """
+    validate_horizon(horizon)
+    x = np.asarray(frequency, dtype=float).reshape(-1)
+    t_x = np.asarray(recency, dtype=float).reshape(-1)
+    big_t = np.asarray(tenure, dtype=float).reshape(-1)
+    m = np.asarray(mean_repeat_value, dtype=float).reshape(-1)
+    size = x.shape[0]
+    if not (t_x.shape[0] == big_t.shape[0] == m.shape[0] == size):
+        raise ValueError("frequency, recency, tenure and mean_repeat_value must have the same length")
+    values = np.full((draws.count, size), np.nan)
+    if size == 0:
+        return values
+    validity = validate_items(x, t_x, big_t)
+    if not validity.valid.any():
+        return values
+
+    valid_x = x[validity.valid]
+    valid_tx = t_x[validity.valid]
+    valid_t = big_t[validity.valid]
+    valid_m = m[validity.valid]
+    valid_values = np.empty((draws.count, valid_x.size), dtype=float)
+    for index in range(draws.count):
+        bg = BetaGeoParameters(
+            alpha=float(draws.bg_alpha[index]),
+            r=float(draws.bg_r[index]),
+            a=float(draws.bg_a[index]),
+            b=float(draws.bg_b[index]),
+        )
+        gg = GammaGammaParameters(
+            p=float(draws.gg_p[index]),
+            q=float(draws.gg_q[index]),
+            v=float(draws.gg_v[index]),
+        )
+        purchases = expected_purchases(bg, valid_x, valid_tx, valid_t, horizon)
+        spend = expected_spend(gg, valid_x, valid_m)
+        with np.errstate(invalid="ignore"):
+            valid_values[index] = np.where(np.isfinite(purchases * spend), purchases * spend, np.nan)
+    values[:, validity.valid] = valid_values
+    return values
+
+
+def clv_interval(
+    draws: PosteriorDraws,
+    frequency: np.ndarray,
+    recency: np.ndarray,
+    tenure: np.ndarray,
+    mean_repeat_value: np.ndarray,
+    horizon: float,
+    level: float = 0.95,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Parameter-uncertainty interval of CLV over the saved posterior draws (pure NumPy/SciPy).
+
+    Each draw evaluates the closed-form CLV for every item; the bounds are the (alpha/2, 1 - alpha/2) quantiles
+    across draws with non-finite draw values ignored per item. Items rejected by ``validate_items`` get NaN bounds.
+    """
+    if not 0.0 < level < 1.0:
+        raise ValueError("level must be between 0 and 1")
+    values = clv_draw_values(draws, frequency, recency, tenure, mean_repeat_value, horizon)
+    size = values.shape[1]
+    low = np.full(size, np.nan)
+    high = np.full(size, np.nan)
+    if size == 0:
+        return low, high
+    any_finite = np.isfinite(values).any(axis=0)
+    if any_finite.any():
+        finite_columns = values[:, any_finite]
+        quantile_low = (1.0 - level) / 2.0
+        quantile_high = 1.0 - quantile_low
+        low[any_finite] = np.nanquantile(finite_columns, quantile_low, axis=0)
+        high[any_finite] = np.nanquantile(finite_columns, quantile_high, axis=0)
+    return low, high
 
 

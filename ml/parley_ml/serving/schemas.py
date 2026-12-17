@@ -23,10 +23,18 @@ CODE_UNKNOWN_VERSION: Final = "ml.score.unknown_model_version"
 CODE_SCHEMA_MISMATCH: Final = "ml.score.feature_schema_mismatch"
 CODE_EVALUATION_NOT_FOUND: Final = "ml.evaluation.not_found"
 CODE_INTERNAL: Final = "ml.internal.unexpected"
+CODE_CLV_FIT_INSUFFICIENT_DATA: Final = "ml.clv_fit.insufficient_data"
+CODE_CLV_FIT_CONVERGENCE_FAILED: Final = "ml.clv_fit.convergence_failed"
+MIN_BOOTSTRAP_REPLICATES: Final = 10
+MAX_BOOTSTRAP_REPLICATES: Final = 200
 
 
 class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
+
+# A float that is never NaN or infinite: undefined values are null in the file.
+Finite = Annotated[float, Field(allow_inf_nan=False)]
 
 
 class ErrorBody(_Strict):
@@ -84,6 +92,10 @@ class ModelEntry(_Strict):
     )
     status: Literal["available", "unavailable"]
     error_code: str | None = Field(description="Model status code (ml.model.*) when unavailable, else null.")
+    organization_id: str | None = Field(
+        default=None,
+        description="Owning organization UUID for tenant-trained models; null for platform models.",
+    )
 
 
 class ModelsResponse(_Strict):
@@ -161,6 +173,10 @@ class ClvScoreRequest(_Strict):
     horizon_days: int = Field(ge=0, le=MAX_HORIZON_DAYS)
     feature_schema_version: int = Field(ge=0)
     items: list[Any] = Field(description="Validated one by one against ClvItem; invalid items are rejected.")
+    organization_id: UUID | None = Field(
+        default=None,
+        description="Calling organization UUID; required when scoring with an organization-owned model.",
+    )
 
 
 class ClvScore(_Strict):
@@ -170,6 +186,11 @@ class ClvScore(_Strict):
     expected_purchases: float = Field(ge=0)
     expected_avg_value: float = Field(ge=0)
     horizon_days: int = Field(ge=0, le=MAX_HORIZON_DAYS)
+    is_cold_start: bool = Field(
+        description="True when spend uses the population prior: frequency is 0 or monetary_value is at most 0."
+    )
+    clv_low: Finite | None = Field(default=None, ge=0, description="Lower 95% parameter-uncertainty bound.")
+    clv_high: Finite | None = Field(default=None, ge=0, description="Upper 95% parameter-uncertainty bound.")
 
 
 class ClvScoreResponse(_Strict):
@@ -181,14 +202,44 @@ class ClvScoreResponse(_Strict):
     rejected: list[Rejection]
 
 
+class ClvFitItem(_Strict):
+    frequency: int = Field(ge=0, description="Repeat purchase days: purchase_day_count - 1.")
+    recency_days_since_first: int = Field(ge=0)
+    tenure_days: int = Field(ge=0)
+    monetary_value: float = Field(ge=0, allow_inf_nan=False)
+
+
+class ClvFitRequest(_Strict):
+    organization_id: UUID = Field(description="Organization that owns the model trained by this request.")
+    horizon_days: int = Field(ge=1, le=MAX_HORIZON_DAYS)
+    bootstrap_replicates: int | None = Field(
+        default=None, ge=MIN_BOOTSTRAP_REPLICATES, le=MAX_BOOTSTRAP_REPLICATES
+    )
+    items: list[ClvFitItem] = Field(min_length=1)
+
+
+class ClvFitDiagnostics(_Strict):
+    customers: int = Field(ge=0)
+    repeat_customers: int = Field(ge=0)
+    gg_customers: int = Field(ge=0)
+    frequency_monetary_pearson: Finite | None
+    frequency_monetary_spearman: Finite | None
+    population_mean_spend: Finite
+    purchase_rate_per_day: Finite
+    population_prior_clv: Finite
+    bootstrap_replicates_succeeded: int = Field(ge=0)
+
+
+class ClvFitResponse(_Strict):
+    model: ModelEntry
+    diagnostics: ClvFitDiagnostics
+
+
 # Model evaluation (``evaluation.json`` of a trained artifact) -----------------------------------------------------
 
 EVALUATION_DECILES: Final = 10
 EVALUATION_MIN_CURVE_POINTS: Final = 21
 EVALUATION_MAX_CURVE_POINTS: Final = 101
-
-# A float that is never NaN or infinite: undefined values are null in the file.
-Finite = Annotated[float, Field(allow_inf_nan=False)]
 
 EvaluationMetricKey = Literal[
     "share_of_perfect_gain",

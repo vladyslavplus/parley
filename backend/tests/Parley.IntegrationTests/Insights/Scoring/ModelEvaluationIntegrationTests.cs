@@ -6,6 +6,7 @@ using Parley.Api.Controllers.Insights;
 using Parley.Identity.Authorization.Seed;
 using Parley.Insights.Contracts.Errors;
 using Parley.Insights.Features.Scoring.Client;
+using Parley.Insights.Features.Scoring.Models;
 using Parley.IntegrationTests.Crm.Support;
 using Parley.IntegrationTests.Identity.Support;
 using Parley.IntegrationTests.Infrastructure.Auth;
@@ -56,6 +57,10 @@ public sealed class ModelEvaluationIntegrationTests(PostgresFixture postgres, Ma
         var token = TestContext.Current.CancellationToken;
         var owner = await IdentitySetup.CreateOwnerAsync(_factory, mailpit, token);
         var admin = CrmApi.Client(_factory, owner.AccessToken);
+        using (var scope = _factory.Services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<ScoringModelsSyncJob>().ExecuteAsync(null, token);
+        }
 
         var first = await admin.GetAsync(RouteOf(FakeScoringService.ModelVersion), token);
         var second = await admin.GetAsync(RouteOf(FakeScoringService.ModelVersion), token);

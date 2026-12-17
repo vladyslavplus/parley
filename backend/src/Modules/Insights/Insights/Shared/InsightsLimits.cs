@@ -9,6 +9,9 @@ public static class InsightsLimits
     /// <summary>Stable error codes of a scoring run, such as insights.scoring.model_unavailable.</summary>
     public const int ErrorCodeMaximumLength = 64;
 
+    /// <summary>Lifecycle status of a CLV refit run, such as queued or completed.</summary>
+    public const int ClvRefitStatusMaximumLength = 16;
+
     /// <summary>Model names and versions.</summary>
     public const int VersionMaximumLength = 64;
 

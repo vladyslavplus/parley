@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   cleanup,
   fireEvent,
@@ -30,6 +31,7 @@ function initialSettings() {
 
 const state = vi.hoisted(() => ({
   canManage: false,
+  canView: false,
   save: vi.fn(),
   refetch: vi.fn(),
   errorToast: vi.fn(),
@@ -61,6 +63,7 @@ const rows = vi.hoisted(() => [
     metrics: {},
     isAvailable: true,
     isActive: false,
+    isOrganizationOwned: false,
   },
   {
     modelName: "crm_uplift",
@@ -75,6 +78,7 @@ const rows = vi.hoisted(() => [
     metrics: {},
     isAvailable: false,
     isActive: false,
+    isOrganizationOwned: false,
   },
   {
     modelName: "clv_bgnbd_gg",
@@ -89,6 +93,36 @@ const rows = vi.hoisted(() => [
     metrics: {},
     isAvailable: true,
     isActive: false,
+    isOrganizationOwned: false,
+  },
+  {
+    modelName: "clv_bgnbd_gg",
+    version: "clv-org-20261216",
+    kind: "clv",
+    learner: null,
+    isDefault: false,
+    featureSchemaVersion: 1,
+    provenance: "org_orders",
+    trainedAt: "2026-12-16T00:00:00Z",
+    syncedAt: "2026-12-16T00:00:00Z",
+    metrics: {
+      all_customers: {
+        spearman_model: 0.62,
+        top_decile_capture_model: 0.45,
+        total_purchase_error: 0.55,
+      },
+      repeat_buyers: {
+        spearman_model: 0.61,
+      },
+      single_order: {
+        gini_model: 0.17,
+      },
+      mae_purchases: 2.5,
+      customers: 120,
+    },
+    isAvailable: true,
+    isActive: true,
+    isOrganizationOwned: true,
   },
 ]);
 
@@ -111,9 +145,32 @@ vi.mock("@/features/insights/hooks/use-insights", () => ({
     isPending: false,
   }),
 }));
+vi.mock("@/features/insights/hooks/use-clv-refit", () => ({
+  useClvRefitReadiness: () => ({
+    data: {
+      mlEnabled: true,
+      ready: true,
+      customersCount: 12,
+      minimumCustomers: 10,
+      maximumCustomers: 5000,
+      repeatCustomersCount: 4,
+      minimumRepeatCustomers: 3,
+      activeRunId: null,
+      latestRun: null,
+    },
+    isPending: false,
+    isError: false,
+  }),
+  useClvRefitRun: () => ({ data: undefined, isError: false }),
+  useStartClvRefit: () => ({ mutate: vi.fn(), isPending: false }),
+}));
 vi.mock("@/features/session/components/can", () => ({
   useCan: (permission: string) =>
-    permission === "insights.ml.manage" ? state.canManage : false,
+    permission === "insights.ml.manage"
+      ? state.canManage
+      : permission === "insights.ml.view"
+        ? state.canView
+        : false,
 }));
 vi.mock("@/features/campaigns/hooks/use-error-text", () => ({
   useErrorText: () => (error: unknown) => String(error),
@@ -127,13 +184,18 @@ const { ModelRegistryView } =
   await import("@/features/insights/components/model-registry-view");
 
 function renderRegistry() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
   return render(
-    <NextIntlClientProvider
-      locale="en"
-      messages={{ insights: insightsEn, hints: hintsEn }}
-    >
-      <ModelRegistryView />
-    </NextIntlClientProvider>,
+    <QueryClientProvider client={client}>
+      <NextIntlClientProvider
+        locale="en"
+        messages={{ insights: insightsEn, hints: hintsEn }}
+      >
+        <ModelRegistryView />
+      </NextIntlClientProvider>
+    </QueryClientProvider>,
   );
 }
 
@@ -147,6 +209,7 @@ describe("model registry learners and default", () => {
   afterEach(() => {
     cleanup();
     state.canManage = false;
+    state.canView = false;
     state.save.mockReset();
   });
 
@@ -180,6 +243,61 @@ describe("model registry learners and default", () => {
     expect(
       clvRow.queryByText(insightsEn.scoring.learners.tLearner.label),
     ).not.toBeInTheDocument();
+  });
+
+  it("shows the organization badge, org_orders provenance and CLV metric labels", () => {
+    renderRegistry();
+
+    const orgRow = within(rowOf("clv-org-20261216"));
+    expect(
+      orgRow.getByText(insightsEn.scoring.provenance.orgOrders),
+    ).toBeInTheDocument();
+    expect(
+      orgRow.getByText(insightsEn.scoring.registry.organizationOwned),
+    ).toBeInTheDocument();
+
+    fireEvent.click(orgRow.getByText("7 metrics"));
+    expect(
+      orgRow.getByText(/All customers · Rank correlation \(model\):/),
+    ).toBeInTheDocument();
+    expect(
+      orgRow.getByText(/All customers · Top decile capture \(model\):/),
+    ).toBeInTheDocument();
+    expect(
+      orgRow.getByText(/All customers · Total purchase error:/),
+    ).toBeInTheDocument();
+    expect(
+      orgRow.getByText(/Repeat buyers · Rank correlation \(model\):/),
+    ).toBeInTheDocument();
+    expect(
+      orgRow.getByText(/Single-order buyers · Gini coefficient \(model\):/),
+    ).toBeInTheDocument();
+    expect(
+      orgRow.getByText(/Purchase count error \(MAE\):/),
+    ).toBeInTheDocument();
+    expect(orgRow.getByText(/Customers:/)).toBeInTheDocument();
+
+    const metricList = orgRow
+      .getByText(/All customers · Rank correlation \(model\):/)
+      .closest("ul");
+    expect(metricList).not.toBeNull();
+    expect(metricList?.textContent).not.toMatch(
+      /all_customers|repeat_buyers|single_order|spearman_model|top_decile_capture_model|total_purchase_error|gini_model|mae_purchases/,
+    );
+
+    const publicRow = within(rowOf("clv-available"));
+    expect(
+      publicRow.queryByText(insightsEn.scoring.registry.organizationOwned),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows the CLV refit panel to a viewer with ML view permission", () => {
+    state.canView = true;
+    renderRegistry();
+
+    expect(
+      screen.getByText(insightsEn.scoring.clvRefit.title),
+    ).toBeInTheDocument();
   });
 });
 

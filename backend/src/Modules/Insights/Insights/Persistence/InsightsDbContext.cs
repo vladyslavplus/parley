@@ -13,8 +13,8 @@ namespace Parley.Insights.Persistence;
 
 /// <summary>
 /// Insights module database context on the <c>insights</c> schema. Tenant rows carry the shared tenant conventions; the
-/// model versions are platform rows. The <c>vector</c> extension is declared here because the scoring tables are built on it.
-/// Outbox and inbox rows live here too.
+/// model versions are a shared registry of platform rows and organization-owned rows, read through the visibility rule. The
+/// <c>vector</c> extension is declared here because the scoring tables are built on it. Outbox and inbox rows live here too.
 /// </summary>
 public sealed class InsightsDbContext(DbContextOptions<InsightsDbContext> options, ITenantContext tenantContext)
     : DbContext(options), ITenantDbContext
@@ -40,6 +40,8 @@ public sealed class InsightsDbContext(DbContextOptions<InsightsDbContext> option
     public DbSet<LatestScore> LatestScores => Set<LatestScore>();
 
     public DbSet<DataRefreshRequest> DataRefreshRequests => Set<DataRefreshRequest>();
+
+    public DbSet<ClvRefitRun> ClvRefitRuns => Set<ClvRefitRun>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

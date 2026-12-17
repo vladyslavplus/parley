@@ -519,6 +519,30 @@
   <data name="insights.scoring.cancelled" xml:space="preserve">
     <value>Запуск оцінки скасовано. Оцінки не змінено.</value>
   </data>
+  <data name="insights.clv_refit.ml_disabled" xml:space="preserve">
+    <value>ML-оцінка вимкнена для цієї організації. Увімкніть її в налаштуваннях ML, перш ніж перенавчати модель CLV.</value>
+  </data>
+  <data name="insights.clv_refit.already_running" xml:space="preserve">
+    <value>Для цієї організації вже заплановано або виконується перенавчання CLV. Дочекайтеся завершення.</value>
+  </data>
+  <data name="insights.clv_refit.insufficient_data" xml:space="preserve">
+    <value>Поки що недостатньо клієнтів із замовленнями або повторних клієнтів, щоб навчити модель CLV для цієї організації.</value>
+  </data>
+  <data name="insights.clv_refit.too_many_customers" xml:space="preserve">
+    <value>У цій організації забагато клієнтів для одного перенавчання CLV. Обмеження задається на сервері.</value>
+  </data>
+  <data name="insights.clv_refit.not_found" xml:space="preserve">
+    <value>Запуск перенавчання CLV не знайдено.</value>
+  </data>
+  <data name="insights.clv_refit.failed" xml:space="preserve">
+    <value>Перенавчання CLV завершилося несподівано. Модель не зареєстровано.</value>
+  </data>
+  <data name="insights.clv_refit.stale" xml:space="preserve">
+    <value>Перенавчання CLV перестало відповідати і було завершене. Запустіть його знову.</value>
+  </data>
+  <data name="insights.clv_refit.convergence_failed" xml:space="preserve">
+    <value>Підгонка CLV не збіглася надійно. Модель не зареєстровано; спробуйте пізніше.</value>
+  </data>
   <data name="campaigns.test_send.rate_limited" xml:space="preserve">
     <value>Забагато тестових листів. Спробуйте пізніше.</value>
   </data>

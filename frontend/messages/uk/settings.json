@@ -196,7 +196,9 @@
       "crm_orders_imported": "Імпортовано замовлення",
       "crm_order_webhook_secret_rotated": "Змінено секрет вебхука замовлень",
       "crm_order_webhook_updated": "Оновлено вебхук замовлень",
-      "crm_order_webhook_deleted": "Видалено вебхук замовлень"
+      "crm_order_webhook_deleted": "Видалено вебхук замовлень",
+      "insights_ml_settings_changed": "Змінено налаштування ML",
+      "insights_clv_refit_started": "Запущено перенавчання CLV"
     },
     "invalidDateRange": "Початкова дата не може бути пізнішою за кінцеву дату.",
     "empty": "Подій ще немає.",

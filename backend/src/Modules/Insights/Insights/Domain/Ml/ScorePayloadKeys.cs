@@ -16,4 +16,10 @@ public static class ScorePayloadKeys
     public const string ExpectedAverageValue = "expected_avg_value";
 
     public const string HorizonDays = "horizon_days";
+
+    public const string ClvLow = "clv_low";
+
+    public const string ClvHigh = "clv_high";
+
+    public const string IsColdStart = "is_cold_start";
 }

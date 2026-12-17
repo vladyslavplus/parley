@@ -3,11 +3,16 @@ import { describe, expect, it } from "vitest";
 import en from "../../../../messages/en/insights.json";
 import uk from "../../../../messages/uk/insights.json";
 import {
+  CLV_REFIT_ERROR_KEYS,
   LEARNER_KEYS,
   ML_STATUS_KEYS,
   PROVENANCE_KEYS,
+  REGISTRY_METRIC_NAMES,
   SCORING_ERROR_KEYS,
+  clvRefitErrorKey,
+  clvRefitRunErrorKey,
   isScoringRunFinished,
+  registryMetricNameOf,
   learnerKeyOf,
   mlStatusKey,
   provenanceOf,
@@ -35,6 +40,18 @@ const BACKEND_SCORING_CODES = [
   "insights.scoring.run_abandoned",
 ];
 
+// Every `insights.clv_refit.*` code the backend can return for a CLV refit.
+const BACKEND_CLV_REFIT_CODES = [
+  "insights.clv_refit.ml_disabled",
+  "insights.clv_refit.already_running",
+  "insights.clv_refit.insufficient_data",
+  "insights.clv_refit.too_many_customers",
+  "insights.clv_refit.not_found",
+  "insights.clv_refit.failed",
+  "insights.clv_refit.stale",
+  "insights.clv_refit.convergence_failed",
+];
+
 function lookup(messages: Record<string, unknown>, dotted: string) {
   let node: unknown = messages;
   for (const part of dotted.split(".")) {
@@ -60,6 +77,43 @@ describe("scoring error explanations", () => {
     expect(Object.keys(SCORING_ERROR_KEYS)).toHaveLength(
       BACKEND_SCORING_CODES.length,
     );
+  });
+});
+
+describe("CLV refit error explanations", () => {
+  it("maps every backend CLV refit code to a message in both locales", () => {
+    for (const code of BACKEND_CLV_REFIT_CODES) {
+      const key = clvRefitErrorKey(code);
+      expect(key, code).not.toBeNull();
+      expect(lookup(en, `scoring.${key}`), `en ${code}`).toBeTruthy();
+      expect(lookup(uk, `scoring.${key}`), `uk ${code}`).toBeTruthy();
+    }
+  });
+
+  it("returns null for an unknown code instead of printing it", () => {
+    expect(clvRefitErrorKey("insights.clv_refit.future_code")).toBeNull();
+    expect(clvRefitErrorKey(null)).toBeNull();
+    expect(Object.keys(CLV_REFIT_ERROR_KEYS)).toHaveLength(
+      BACKEND_CLV_REFIT_CODES.length,
+    );
+  });
+
+  it("maps scoring service codes on a failed refit run to refit wording", () => {
+    for (const code of [
+      "insights.scoring.service_unavailable",
+      "insights.scoring.service_rejected",
+      "insights.scoring.cancelled",
+    ]) {
+      const key = clvRefitRunErrorKey(code);
+      expect(key, code).not.toBeNull();
+      expect(key, code).not.toBe(scoringErrorKey(code));
+      expect(lookup(en, `scoring.${key}`), `en ${code}`).toBeTruthy();
+      expect(lookup(uk, `scoring.${key}`), `uk ${code}`).toBeTruthy();
+    }
+    expect(clvRefitRunErrorKey("insights.clv_refit.convergence_failed")).toBe(
+      "errors.clvRefitConvergenceFailed",
+    );
+    expect(clvRefitRunErrorKey("insights.scoring.run_not_found")).toBeNull();
   });
 });
 
@@ -97,7 +151,44 @@ describe("model provenance and ML status", () => {
     }
     expect(provenanceOf("stub")?.loud).toBe(true);
     expect(provenanceOf("semi_synthetic")?.loud).toBe(false);
+    expect(provenanceOf("org_orders")?.loud).toBe(false);
+    expect(provenanceOf("org_orders")?.tone).toBe("info");
     expect(provenanceOf("unknown_source")).toBeNull();
+  });
+
+  it("names every CLV registry metric in both locales", () => {
+    for (const metric of REGISTRY_METRIC_NAMES) {
+      expect(
+        lookup(en, `scoring.registry.metricNames.${metric}`),
+        `en ${metric}`,
+      ).toBeTruthy();
+      expect(
+        lookup(uk, `scoring.registry.metricNames.${metric}`),
+        `uk ${metric}`,
+      ).toBeTruthy();
+    }
+  });
+
+  it("covers the CLV evaluation metric keys the artifact publishes", () => {
+    const artifactMetricKeys = [
+      "all_customers",
+      "repeat_buyers",
+      "single_order",
+      "spearman_model",
+      "spearman_rfm_score",
+      "spearman_last_period_spend",
+      "top_decile_capture_model",
+      "top_decile_capture_rfm_score",
+      "top_decile_capture_last_period_spend",
+      "gini_model",
+      "gini_rfm_score",
+      "gini_last_period_spend",
+      "total_purchase_error",
+      "mae_purchases",
+    ];
+    for (const metric of artifactMetricKeys) {
+      expect(registryMetricNameOf(metric), metric).not.toBeNull();
+    }
   });
 
   it("explains each ML status that is not ready, and nothing for unknown ones", () => {

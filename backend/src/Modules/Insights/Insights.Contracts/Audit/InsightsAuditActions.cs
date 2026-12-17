@@ -4,4 +4,6 @@ namespace Parley.Insights.Contracts.Audit;
 public static class InsightsAuditActions
 {
     public const string MlSettingsChanged = "insights.ml_settings.changed";
+
+    public const string ClvRefitStarted = "insights.clv_refit.started";
 }

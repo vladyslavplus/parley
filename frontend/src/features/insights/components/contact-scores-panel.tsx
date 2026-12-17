@@ -207,6 +207,24 @@ export function ContactScoresPanel({ contactId }: { contactId: string }) {
                         })}
                       </p>
                     ) : null}
+                    {score.kind === "clv" &&
+                    score.clvLow !== null &&
+                    score.clvHigh !== null ? (
+                      <p className="tabular-nums">
+                        {t("clvRange", {
+                          low: formatExpectedValue(
+                            score.clvLow,
+                            score.currency,
+                            locale,
+                          ),
+                          high: formatExpectedValue(
+                            score.clvHigh,
+                            score.currency,
+                            locale,
+                          ),
+                        })}
+                      </p>
+                    ) : null}
                     {score.kind === "clv" && score.pAlive !== null ? (
                       <p>
                         {t("pAliveLabel")}:{" "}
@@ -223,6 +241,22 @@ export function ContactScoresPanel({ contactId }: { contactId: string }) {
                           }),
                         })}
                       </p>
+                    ) : null}
+                    {score.kind === "clv" &&
+                    score.expectedAverageValue !== null ? (
+                      <p className="tabular-nums">
+                        {t("expectedAverageValueLabel")}:{" "}
+                        {t("approxValue", {
+                          value: formatExpectedValue(
+                            score.expectedAverageValue,
+                            score.currency,
+                            locale,
+                          ),
+                        })}
+                      </p>
+                    ) : null}
+                    {score.kind === "clv" && score.isColdStart === true ? (
+                      <p className="text-info">{t("coldStartNote")}</p>
                     ) : null}
                     {demo ? (
                       <p className="text-warning">{t("honestNote")}</p>

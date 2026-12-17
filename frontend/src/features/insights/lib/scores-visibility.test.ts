@@ -17,6 +17,9 @@ const score: ContactScore = {
   expectedAverageValue: null,
   horizonDays: null,
   currency: null,
+  clvLow: 100,
+  clvHigh: 140,
+  isColdStart: true,
 };
 
 describe("score visibility by permission", () => {
@@ -25,6 +28,9 @@ describe("score visibility by permission", () => {
     expect(visible.value).toBe(0.12);
     expect(visible.pTreated).toBe(0.42);
     expect(visible.pControl).toBe(0.3);
+    expect(visible.clvLow).toBe(100);
+    expect(visible.clvHigh).toBe(140);
+    expect(visible.isColdStart).toBe(true);
   });
 
   it("hides every number from everyone else, keeping model and provenance", () => {
@@ -33,6 +39,9 @@ describe("score visibility by permission", () => {
     expect(hidden.pTreated).toBeNull();
     expect(hidden.pControl).toBeNull();
     expect(hidden.currency).toBeNull();
+    expect(hidden.clvLow).toBeNull();
+    expect(hidden.clvHigh).toBeNull();
+    expect(hidden.isColdStart).toBeNull();
     expect(hidden.modelVersion).toBe("crm_uplift-20261110-b2fb7b5");
     expect(hidden.provenance).toBe("semi_synthetic");
   });

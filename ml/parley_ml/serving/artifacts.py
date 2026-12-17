@@ -13,18 +13,24 @@ over ``feature_order``. The flag is never part of ``feature_order``.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
+import os
+import shutil
+import tempfile
+import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 from typing import Any, Final
 
 import xgboost as xgb
 from pydantic import ValidationError
 
-from parley_ml.datasets.checksums import sha256_file
-from parley_ml.serving.clv import BetaGeoParameters, GammaGammaParameters
+from parley_ml.datasets.checksums import sha256_file, write_json
+from parley_ml.serving.clv import BetaGeoParameters, GammaGammaParameters, PosteriorDraws, parse_posterior_draws
 from parley_ml.serving.schemas import UPLIFT_FEATURE_ORDER, UPLIFT_RULE_KEYS, ModelEvaluation
 
 MANIFEST_FILE: Final = "manifest.json"
@@ -34,8 +40,16 @@ KIND_UPLIFT: Final = "uplift"
 KINDS: Final[tuple[str, ...]] = (KIND_CLV, KIND_UPLIFT)
 # Provenance of the generated placeholder. It is served only when no trained model is available for the kind.
 PROVENANCE_STUB: Final = "stub"
+# Provenance of a model trained on one organization's order summaries through POST /fit/clv.
+PROVENANCE_ORG_ORDERS: Final = "org_orders"
 # Research-only provenance is never served. Criteo-trained models stay out of the service by rule, not by convention.
-SERVED_PROVENANCES: Final[tuple[str, ...]] = ("public_dataset", "semi_synthetic", PROVENANCE_STUB)
+SERVED_PROVENANCES: Final[tuple[str, ...]] = ("public_dataset", "semi_synthetic", PROVENANCE_STUB, PROVENANCE_ORG_ORDERS)
+ORG_ARTIFACTS_DIR_NAME: Final = "_org"
+ORG_CLV_MODEL_NAME: Final = "clv_bgnbd_gg"
+CLV_FEATURE_SCHEMA_VERSION: Final = 1
+PARAMETERS_FILE: Final = "parameters.json"
+ORG_VERSION_HASH_CHARS: Final = 7
+ORG_ID_HEX_CHARS: Final = 8
 REQUIRED_MANIFEST_KEYS: Final[tuple[str, ...]] = (
     "schema_version",
     "model_name",
@@ -147,6 +161,7 @@ class UpliftPayload:
 class ClvPayload:
     transactions: BetaGeoParameters
     spend: GammaGammaParameters
+    posterior_draws: PosteriorDraws | None = None
 
 
 @dataclass(frozen=True)
@@ -163,6 +178,7 @@ class ModelInfo:
     segment_rules: dict[str, float] | None = None  # uplift only; None when the kind has no segment rules
     learner: str | None = None  # uplift only; the manifest's learner when it names a known one
     evaluation: ModelEvaluation | None = None  # only for an artifact that lists a verified evaluation.json
+    organization_id: str | None = None  # owning organization UUID for tenant-trained models; None for platform models
     payload: UpliftPayload | ClvPayload | None = field(default=None, repr=False)
 
     @property
@@ -189,7 +205,7 @@ class Registry:
         whose learner is the configured default learner of their model name win. The newest (by trained_at, then
         version) of the remaining pool is returned.
         """
-        candidates = self.available(kind)
+        candidates = [model for model in self.available(kind) if model.organization_id is None]
         if not candidates:
             return None
         trained = [m for m in candidates if m.provenance != PROVENANCE_STUB]
@@ -251,12 +267,29 @@ def _load_clv(directory: Path, manifest: dict[str, Any]) -> ClvPayload:
         parameters = json.loads(verified["parameters.json"].read_text(encoding="utf-8"))
         bg = parameters["bg_nbd"]
         gg = parameters["gamma_gamma"]
+        raw_draws = parameters.get("posterior_draws")
+        posterior_draws = parse_posterior_draws(raw_draws) if raw_draws is not None else None
         return ClvPayload(
             transactions=BetaGeoParameters(alpha=bg["alpha"], r=bg["r"], a=bg["a"], b=bg["b"]),
             spend=GammaGammaParameters(p=gg["p"], q=gg["q"], v=gg["v"]),
+            posterior_draws=posterior_draws,
         )
     except (KeyError, TypeError, ValueError) as error:
         raise ArtifactError(CODE_LOAD_FAILED, f"parameters unusable: {type(error).__name__}") from error
+
+
+def _organization_id(manifest: dict[str, Any]) -> str | None:
+    """Validate the optional owning organization UUID of a manifest; None means a platform model."""
+    value = manifest.get("organization_id")
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ArtifactError(CODE_MANIFEST_INVALID, "organization_id must be a UUID string or null")
+    try:
+        parsed = uuid.UUID(value)
+    except (ValueError, AttributeError) as error:
+        raise ArtifactError(CODE_MANIFEST_INVALID, "organization_id must be a UUID string or null") from error
+    return str(parsed)
 
 
 def _declared_learner(manifest: dict[str, Any]) -> str | None:
@@ -368,6 +401,9 @@ def load_model_directory(directory: Path) -> ModelInfo:
     """Verify and load one artifact directory. Raises ``ArtifactError`` when it cannot be served."""
     manifest = _read_manifest(directory)
     kind = manifest["kind"]
+    organization_id = _organization_id(manifest)
+    if manifest["provenance"] == PROVENANCE_ORG_ORDERS and organization_id is None:
+        raise ArtifactError(CODE_MANIFEST_INVALID, "org_orders provenance requires an organization_id")
     payload = _load_clv(directory, manifest) if kind == KIND_CLV else _load_uplift(directory, manifest)
     evaluation = _load_evaluation(directory, manifest)
     metrics = manifest.get("metrics")
@@ -386,6 +422,7 @@ def load_model_directory(directory: Path) -> ModelInfo:
         segment_rules=payload.rules if isinstance(payload, UpliftPayload) else None,
         learner=payload.learner if isinstance(payload, UpliftPayload) else None,
         evaluation=evaluation,
+        organization_id=organization_id,
         payload=payload,
     )
 
@@ -393,6 +430,10 @@ def load_model_directory(directory: Path) -> ModelInfo:
 def _unavailable(directory: Path, error: ArtifactError) -> ModelInfo:
     try:
         manifest = json.loads((directory / MANIFEST_FILE).read_text(encoding="utf-8"))
+        try:
+            organization_id = _organization_id(manifest)
+        except ArtifactError:
+            organization_id = None
         return ModelInfo(
             model_name=str(manifest.get("model_name", "unknown")),
             version=str(manifest.get("version", directory.name)),
@@ -404,6 +445,7 @@ def _unavailable(directory: Path, error: ArtifactError) -> ModelInfo:
             status="unavailable",
             error_code=error.code,
             learner=_declared_learner(manifest),
+            organization_id=organization_id,
         )
     except (OSError, ValueError, TypeError, AttributeError):
         return ModelInfo(
@@ -425,20 +467,145 @@ def _refuse_criteo_path(path: Path) -> None:
         raise ValueError("the scoring service never reads Criteo paths")
 
 
-def load_registry(root: Path, default_learners: Mapping[str, str] | None = None) -> Registry:
-    """Load every ``<root>/<version>/`` directory. A directory that fails is listed as unavailable, never skipped."""
-    _refuse_criteo_path(root)
+def _scan_models(root: Path, models: list[ModelInfo], *, skip_org_directory: bool) -> None:
+    if not root.is_dir():
+        return
+    for directory in sorted(path for path in root.iterdir() if path.is_dir()):
+        if directory.name.startswith("."):
+            continue
+        if skip_org_directory and directory.name == ORG_ARTIFACTS_DIR_NAME:
+            continue
+        if not (directory / MANIFEST_FILE).exists():
+            continue
+        try:
+            models.append(load_model_directory(directory))
+        except ArtifactError as error:
+            models.append(_unavailable(directory, error))
+        except (KeyError, TypeError, ValueError, OSError) as error:
+            # A manifest that is readable but malformed. Listed as unavailable; the other models still load.
+            unexpected = ArtifactError(CODE_MANIFEST_INVALID, f"manifest unusable: {type(error).__name__}")
+            models.append(_unavailable(directory, unexpected))
+
+
+def load_registry(
+    artifacts_dir: Path,
+    default_learners: Mapping[str, str] | None = None,
+    org_artifacts_dir: Path | None = None,
+) -> Registry:
+    """Load every ``<root>/<version>/`` directory from the platform root and the organization root.
+
+    A directory that fails is listed as unavailable, never skipped. The reserved ``_org`` subdirectory of the
+    platform root is scanned only through ``org_artifacts_dir``.
+    """
+    _refuse_criteo_path(artifacts_dir)
     models: list[ModelInfo] = []
-    if root.is_dir():
-        for directory in sorted(p for p in root.iterdir() if p.is_dir()):
-            if not (directory / MANIFEST_FILE).exists():
-                continue
-            try:
-                models.append(load_model_directory(directory))
-            except ArtifactError as error:
-                models.append(_unavailable(directory, error))
-            except (KeyError, TypeError, ValueError, OSError) as error:
-                # A manifest that is readable but malformed. Listed as unavailable; the other models still load.
-                unexpected = ArtifactError(CODE_MANIFEST_INVALID, f"manifest unusable: {type(error).__name__}")
-                models.append(_unavailable(directory, unexpected))
+    _scan_models(artifacts_dir, models, skip_org_directory=True)
+    if org_artifacts_dir is not None:
+        _refuse_criteo_path(org_artifacts_dir)
+        if org_artifacts_dir.resolve() != artifacts_dir.resolve():
+            _scan_models(org_artifacts_dir, models, skip_org_directory=False)
     return Registry(models=tuple(models), default_learners=dict(default_learners or {}))
+
+
+def _quantize_for_digest(value: Any, digits: int = 3) -> Any:
+    """Round floats before hashing the version so harmless optimizer last-bit differences do not change versions."""
+    if isinstance(value, float):
+        return round(value, digits)
+    if isinstance(value, dict):
+        return {key: _quantize_for_digest(item, digits) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_quantize_for_digest(item, digits) for item in value]
+    return value
+
+
+def write_org_clv_artifact(
+    org_artifacts_dir: Path,
+    organization_id: uuid.UUID | str,
+    bg: BetaGeoParameters,
+    gg: GammaGammaParameters,
+    draws: PosteriorDraws,
+    diagnostics: Mapping[str, Any],
+    horizon_days: int,
+    trained_at: str,
+) -> Path:
+    """Atomically write ``<org_artifacts_dir>/clv_bgnbd_gg-org-<org hex 8>-<yyyymmdd>-<hash 7>/``."""
+    org = uuid.UUID(str(organization_id))
+    version_date = date.fromisoformat(str(trained_at)[:10])
+    parameters = {
+        "bg_nbd": {"alpha": bg.alpha, "r": bg.r, "a": bg.a, "b": bg.b},
+        "gamma_gamma": {"p": gg.p, "q": gg.q, "v": gg.v},
+        "posterior_draws": {
+            "method": draws.method,
+            "count": draws.count,
+            "bg_nbd": {
+                "alpha": [float(value) for value in draws.bg_alpha],
+                "r": [float(value) for value in draws.bg_r],
+                "a": [float(value) for value in draws.bg_a],
+                "b": [float(value) for value in draws.bg_b],
+            },
+            "gamma_gamma": {
+                "p": [float(value) for value in draws.gg_p],
+                "q": [float(value) for value in draws.gg_q],
+                "v": [float(value) for value in draws.gg_v],
+            },
+        },
+    }
+    manifest_metrics = {str(key): value for key, value in diagnostics.items()}
+    content_identity = {
+        "organization_id": str(org),
+        "horizon_days": int(horizon_days),
+        "parameters": parameters,
+        "diagnostics": manifest_metrics,
+    }
+    stable_identity = _quantize_for_digest(content_identity)
+    identity_bytes = json.dumps(stable_identity, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode(
+        "utf-8"
+    )
+    digest = hashlib.sha256(identity_bytes).hexdigest()
+    version = (
+        f"{ORG_CLV_MODEL_NAME}-org-{org.hex[:ORG_ID_HEX_CHARS]}-{version_date:%Y%m%d}-"
+        f"{digest[:ORG_VERSION_HASH_CHARS]}"
+    )
+    manifest = {
+        "schema_version": MANIFEST_SCHEMA_VERSION,
+        "model_name": ORG_CLV_MODEL_NAME,
+        "version": version,
+        "kind": KIND_CLV,
+        "feature_schema_version": CLV_FEATURE_SCHEMA_VERSION,
+        "provenance": PROVENANCE_ORG_ORDERS,
+        "organization_id": str(org),
+        "trained_at": str(trained_at),
+        "horizon_days": int(horizon_days),
+        "uncertainty_method": draws.method,
+        "metrics": manifest_metrics,
+        "method": {
+            "fit": "MAP in log-parameter space (L-BFGS-B with weak log-normal prior, multi-start check)",
+            "posterior": f"customer bootstrap draws ({draws.count} succeeded replicates, warm-started)",
+            "closed_form": "parley_ml.serving.clv: BG/NBD expected purchases and P(alive); Gamma-Gamma expected spend",
+            "value_definition": "expected purchase days over the horizon times expected spend, undiscounted",
+        },
+        "files": {PARAMETERS_FILE: ""},
+    }
+    org_artifacts_dir.mkdir(parents=True, exist_ok=True)
+    temporary = Path(tempfile.mkdtemp(prefix=f".{version}.", dir=org_artifacts_dir))
+    try:
+        write_json(temporary / PARAMETERS_FILE, parameters)
+        manifest["files"] = {PARAMETERS_FILE: sha256_file(temporary / PARAMETERS_FILE)}
+        write_json(temporary / MANIFEST_FILE, manifest)
+        target = org_artifacts_dir / version
+        backup: Path | None = None
+        if target.exists():
+            backup = org_artifacts_dir / f".{version}.replaced-{uuid.uuid4().hex}"
+            os.replace(target, backup)
+        try:
+            os.replace(temporary, target)
+        except BaseException:
+            if backup is not None and backup.exists() and not target.exists():
+                os.replace(backup, target)
+            raise
+        if backup is not None and backup.exists():
+            shutil.rmtree(backup, ignore_errors=True)
+        return target
+    finally:
+        if temporary.exists():
+            shutil.rmtree(temporary, ignore_errors=True)

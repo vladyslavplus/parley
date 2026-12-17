@@ -187,6 +187,34 @@ CLV_FIXTURE_PARAMETERS: Final[dict[str, dict[str, float]]] = {
     "bg_nbd": {"alpha": 60.649492305926536, "r": 0.6458305076241568, "a": 0.14275234497573008, "b": 2.8270225477991073},
     "gamma_gamma": {"p": 4.744233578985129, "q": 2.2682654271770772, "v": 117.47889039378104},
 }
+CLV_FIXTURE_DRAWS: Final = 20
+CLV_FIXTURE_SEED: Final = 20261216
+
+
+def _clv_fixture_posterior_draws() -> dict[str, object]:
+    """Deterministic valid posterior draws around the fixture parameters for contract samples."""
+    rng = np.random.default_rng(CLV_FIXTURE_SEED)
+    factors = np.exp(rng.normal(0.0, 0.02, size=(CLV_FIXTURE_DRAWS, 7)))
+    names = ("alpha", "r", "a", "b", "p", "q", "v")
+    base = (
+        CLV_FIXTURE_PARAMETERS["bg_nbd"]["alpha"],
+        CLV_FIXTURE_PARAMETERS["bg_nbd"]["r"],
+        CLV_FIXTURE_PARAMETERS["bg_nbd"]["a"],
+        CLV_FIXTURE_PARAMETERS["bg_nbd"]["b"],
+        CLV_FIXTURE_PARAMETERS["gamma_gamma"]["p"],
+        CLV_FIXTURE_PARAMETERS["gamma_gamma"]["q"],
+        CLV_FIXTURE_PARAMETERS["gamma_gamma"]["v"],
+    )
+    draw_values = {
+        name: [float(value * float(factor)) for factor in factors[:, index]]
+        for index, (name, value) in enumerate(zip(names, base, strict=True))
+    }
+    return {
+        "method": "stub",
+        "count": CLV_FIXTURE_DRAWS,
+        "bg_nbd": {name: draw_values[name] for name in ("alpha", "r", "a", "b")},
+        "gamma_gamma": {name: draw_values[name] for name in ("p", "q", "v")},
+    }
 
 
 def write_clv_fixture(root: Path) -> Path:
@@ -200,7 +228,8 @@ def write_clv_fixture(root: Path) -> Path:
     directory = root / version
     directory.mkdir(parents=True, exist_ok=True)
     parameters_path = directory / "parameters.json"
-    parameters_path.write_text(json.dumps(CLV_FIXTURE_PARAMETERS, sort_keys=True, indent=2) + "\n", encoding="utf-8", newline="\n")
+    parameters = {**CLV_FIXTURE_PARAMETERS, "posterior_draws": _clv_fixture_posterior_draws()}
+    parameters_path.write_text(json.dumps(parameters, sort_keys=True, indent=2) + "\n", encoding="utf-8", newline="\n")
     manifest = {
         "schema_version": MANIFEST_SCHEMA_VERSION,
         "model_name": CLV_FIXTURE_MODEL,
@@ -208,6 +237,9 @@ def write_clv_fixture(root: Path) -> Path:
         "kind": "clv",
         "feature_schema_version": 1,
         "provenance": PROVENANCE,
+        "organization_id": None,
+        "horizon_days": 365,
+        "uncertainty_method": "stub",
         "trained_at": STUB_VERSION_DATE.isoformat(),
         "note": "Fixture for contract samples and tests. Not an evaluated model.",
         "metrics": {"status": "stub, not evaluated"},

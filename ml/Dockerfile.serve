@@ -11,7 +11,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     VIRTUAL_ENV=/app/.venv \
     PATH="/app/.venv/bin:$PATH" \
     PYTHONPATH=/app \
-    PARLEY_ML_ARTIFACTS_DIR=/artifacts/models
+    PARLEY_ML_ARTIFACTS_DIR=/artifacts/models \
+    PARLEY_ML_ORG_ARTIFACTS_DIR=/artifacts/org-models
 
 COPY --from=ghcr.io/astral-sh/uv:0.13.6 /uv /uvx /bin/
 
@@ -35,6 +36,8 @@ COPY configs/serving.yaml ./configs/serving.yaml
 
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --group serve --no-install-project --no-install-package nvidia-nccl-cu13
+
+RUN mkdir -p /artifacts/org-models && chown -R ml:ml /artifacts/org-models
 
 USER ml
 

@@ -29,10 +29,16 @@ def test_evaluation_excludes_first_seen_customers_and_produces_finite_metrics(tm
 
     summary = run(config)["summary"]
 
-    assert summary["exclusion"]["customers_first_seen_in_holdout"] == 908
-    assert summary["population"]["all_customers"] == 4944
-    assert summary["horizon_days"] == 183
-    for population in ("all_customers", "repeat_buyers"):
+    assert summary["exclusion"]["customers_first_seen_in_holdout"] == 1567
+    assert summary["population"]["all_customers"] == 4285
+    assert summary["population"]["repeat_buyers"] + summary["population"]["single_order"] == 4285
+    assert summary["horizon_days"] == 365
+    for population in ("all_customers", "repeat_buyers", "single_order"):
         assert all(np.isfinite(value) for value in summary["metrics"][population].values())
+    assert summary["uncertainty"]["method"] == "nuts"
+    assert summary["uncertainty"]["draws"] == 200
+    assert summary["population_prior"]["clv"] > 0
+    assert summary["spend_comparison"]["rows"] == 54
     assert (tmp_path / "results" / "clv" / "metrics.csv").exists()
+    assert (tmp_path / "results" / "clv" / "spend_comparison.csv").exists()
     assert (tmp_path / "models").exists()

@@ -8,6 +8,34 @@
           "title": "Clv",
           "type": "number"
         },
+        "clv_high": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Upper 95% parameter-uncertainty bound.",
+          "title": "Clv High"
+        },
+        "clv_low": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Lower 95% parameter-uncertainty bound.",
+          "title": "Clv Low"
+        },
         "expected_avg_value": {
           "minimum": 0,
           "title": "Expected Avg Value",
@@ -23,6 +51,11 @@
           "minimum": 0,
           "title": "Horizon Days",
           "type": "integer"
+        },
+        "is_cold_start": {
+          "description": "True when spend uses the population prior: frequency is 0 or monetary_value is at most 0.",
+          "title": "Is Cold Start",
+          "type": "boolean"
         },
         "p_alive": {
           "maximum": 1,
@@ -41,7 +74,8 @@
         "p_alive",
         "expected_purchases",
         "expected_avg_value",
-        "horizon_days"
+        "horizon_days",
+        "is_cold_start"
       ],
       "title": "ClvScore",
       "type": "object"

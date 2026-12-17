@@ -88,13 +88,14 @@ public sealed class DemoInsightsSeeder(
         try
         {
             await modelsSync.SyncAsync(cancellationToken);
-            var uplift = await ActiveModelResolver.FindAsync(dbContext, ScoreKinds.Uplift, configuredVersion: null, cancellationToken);
+            var organizationId = tenantContext.OrganizationId;
+            var uplift = await ActiveModelResolver.FindAsync(dbContext, organizationId, ScoreKinds.Uplift, configuredVersion: null, cancellationToken);
             if (uplift is null)
             {
                 return (false, "no available crm_uplift model");
             }
 
-            var clv = await ActiveModelResolver.FindAsync(dbContext, ScoreKinds.Clv, configuredVersion: null, cancellationToken);
+            var clv = await ActiveModelResolver.FindAsync(dbContext, organizationId, ScoreKinds.Clv, configuredVersion: null, cancellationToken);
             var setting = await dbContext.MlSettings.FirstOrDefaultAsync(cancellationToken);
             if (setting is null)
             {

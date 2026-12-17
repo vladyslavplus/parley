@@ -9,13 +9,17 @@ from __future__ import annotations
 
 import json
 import tempfile
+from datetime import date
 from pathlib import Path
 from typing import Any, Final
+from unittest.mock import patch
 
 from pydantic import BaseModel
 
 from parley_ml.serving.artifacts import load_registry
 from parley_ml.serving.schemas import (
+    ClvFitRequest,
+    ClvFitResponse,
     ClvItem,
     ClvScoreRequest,
     ClvScoreResponse,
@@ -35,6 +39,7 @@ SAMPLES_DIR: Final = CONTRACTS_DIR / "samples"
 INDEX_FILE: Final = "index.json"
 SAMPLE_KEY: Final = "contract-sample-key"  # only the generator and the tests use it; it is never deployed
 FLOAT_DIGITS: Final = 10
+FIT_SAMPLE_FLOAT_DIGITS: Final = 4
 MODEL_CONTRACTS: Final[dict[str, type[BaseModel]]] = {
     "health_response": HealthResponse,
     "models_response": ModelsResponse,
@@ -43,6 +48,8 @@ MODEL_CONTRACTS: Final[dict[str, type[BaseModel]]] = {
     "uplift_response": UpliftScoreResponse,
     "clv_request": ClvScoreRequest,
     "clv_response": ClvScoreResponse,
+    "clv_fit_request": ClvFitRequest,
+    "clv_fit_response": ClvFitResponse,
     "error_response": ErrorBody,
 }
 ITEM_MODELS: Final[dict[str, type[BaseModel]]] = {"uplift_request": UpliftItem, "clv_request": ClvItem}
@@ -51,6 +58,10 @@ REQUEST_ID_HEADER: Final = "X-Request-Id"
 KEY_HEADER: Final = "X-Parley-Ml-Key"
 BATCH_LIMIT: Final = 1000
 COMPACT_ITEM_THRESHOLD: Final = 50
+FIT_SAMPLE_DATE: Final = date(2026, 12, 16)
+FIT_SAMPLE_ORGANIZATION: Final = "0192f5a1-0000-7000-8000-0000000000aa"
+FIT_SAMPLE_CUSTOMERS: Final = 60
+FIT_SAMPLE_BOOTSTRAP_REPLICATES: Final = 10
 
 
 def render_schema(name: str) -> str:
@@ -73,13 +84,13 @@ def render_schema(name: str) -> str:
     return json.dumps(schema, indent=2, sort_keys=True, ensure_ascii=True) + "\n"
 
 
-def _round_floats(value: Any) -> Any:
+def _round_floats(value: Any, digits: int = FLOAT_DIGITS) -> Any:
     if isinstance(value, float):
-        return round(value, FLOAT_DIGITS)
+        return round(value, digits)
     if isinstance(value, dict):
-        return {key: _round_floats(item) for key, item in value.items()}
+        return {key: _round_floats(item, digits) for key, item in value.items()}
     if isinstance(value, list):
-        return [_round_floats(item) for item in value]
+        return [_round_floats(item, digits) for item in value]
     return value
 
 
@@ -110,6 +121,24 @@ def _clv_item(index: int) -> dict[str, Any]:
             "monetary_value": 203.1,
         },
     }
+
+
+def _clv_fit_items() -> list[dict[str, Any]]:
+    items = []
+    for index in range(FIT_SAMPLE_CUSTOMERS):
+        frequency = index % 5
+        tenure = 180 + (index * 37) % 500
+        recency = 0 if frequency == 0 else min(tenure, 20 + frequency * 45 + (index % 23))
+        monetary = 0.0 if frequency == 0 else round(18.0 + 9.5 * (index % 11) + 2.25 * (index % 4), 2)
+        items.append(
+            {
+                "frequency": frequency,
+                "recency_days_since_first": recency,
+                "tenure_days": tenure,
+                "monetary_value": monetary,
+            }
+        )
+    return items
 
 
 def _request_samples(uplift_version: str, clv_version: str) -> dict[str, tuple[str, dict[str, Any], str]]:
@@ -159,6 +188,16 @@ def _request_samples(uplift_version: str, clv_version: str) -> dict[str, tuple[s
                 "horizon_days": 365,
                 "feature_schema_version": 1,
                 "items": [_clv_item(1), _clv_item(2)],
+            },
+            "key",
+        ),
+        "clv_fit_request_valid": (
+            "/fit/clv",
+            {
+                "organization_id": FIT_SAMPLE_ORGANIZATION,
+                "horizon_days": 365,
+                "bootstrap_replicates": FIT_SAMPLE_BOOTSTRAP_REPLICATES,
+                "items": _clv_fit_items(),
             },
             "key",
         ),
@@ -222,41 +261,52 @@ def build_samples(workdir: Path) -> dict[str, dict[str, Any]]:
     registry = load_registry(models_dir)
     uplift_version = next(m.version for m in registry.models if m.kind == "uplift")
     clv_version = next(m.version for m in registry.models if m.kind == "clv")
-    settings = ServiceSettings(key=SAMPLE_KEY, artifacts_dir=models_dir, config=ServingConfig(max_batch_size=BATCH_LIMIT))
+    settings = ServiceSettings(
+        key=SAMPLE_KEY,
+        artifacts_dir=models_dir,
+        org_artifacts_dir=workdir / "org_models",
+        config=ServingConfig(max_batch_size=BATCH_LIMIT),
+    )
     app = create_app(settings)
 
     outputs: dict[str, dict[str, Any]] = {}
     index: list[dict[str, Any]] = []
     with TestClient(app, raise_server_exceptions=False) as client:
-        for name, (path, body, mode) in _request_samples(uplift_version, clv_version).items():
-            request_id = f"sample-{name.replace('_', '-')}"  # fixed ids keep trace_id stable across regenerations
-            headers = {REQUEST_ID_HEADER: request_id}
-            if mode == "key":
-                headers[KEY_HEADER] = SAMPLE_KEY
-            response = client.post(path, json=body, headers=headers)
-            outputs[f"{name}.json"] = body
-            response_name = name.replace("_request_", "_response_", 1)
-            if response.status_code == 200:
-                outputs[f"{response_name}.json"] = _round_floats(response.json())
-            else:
-                response_name = f"error_{name.split('_request_', 1)[1]}"
-                outputs[f"{response_name}.json"] = response.json()
-            index.append(
-                {
-                    "name": name,
-                    "method": "POST",
-                    "path": path,
-                    "request": f"{name}.json",
-                    "send_key": mode == "key",
-                    "expected_status": response.status_code,
-                    "response": f"{response_name}.json",
-                    "error_code": None if response.status_code == 200 else response.json()["code"],
-                }
-            )
+        with patch("parley_ml.serving.service._training_date", return_value=FIT_SAMPLE_DATE):
+            for name, (path, body, mode) in _request_samples(uplift_version, clv_version).items():
+                request_id = f"sample-{name.replace('_', '-')}"  # fixed ids keep trace_id stable across regenerations
+                headers = {REQUEST_ID_HEADER: request_id}
+                if mode == "key":
+                    headers[KEY_HEADER] = SAMPLE_KEY
+                response = client.post(path, json=body, headers=headers)
+                outputs[f"{name}.json"] = body
+                response_name = name.replace("_request_", "_response_", 1)
+                if response.status_code == 200:
+                    digits = FIT_SAMPLE_FLOAT_DIGITS if response_name == "clv_fit_response_valid" else FLOAT_DIGITS
+                    outputs[f"{response_name}.json"] = _round_floats(response.json(), digits)
+                else:
+                    response_name = f"error_{name.split('_request_', 1)[1]}"
+                    outputs[f"{response_name}.json"] = response.json()
+                index.append(
+                    {
+                        "name": name,
+                        "method": "POST",
+                        "path": path,
+                        "request": f"{name}.json",
+                        "send_key": mode == "key",
+                        "expected_status": response.status_code,
+                        "response": f"{response_name}.json",
+                        "error_code": None if response.status_code == 200 else response.json()["code"],
+                    }
+                )
         health = client.get("/health")
         models = client.get("/models", headers={KEY_HEADER: SAMPLE_KEY})
         outputs["health_response.json"] = health.json()
-        outputs["models_response.json"] = _round_floats(models.json())
+        models_payload = models.json()
+        for entry in models_payload.get("models", []):
+            if entry.get("organization_id") is not None:
+                entry["metrics"] = _round_floats(entry.get("metrics", {}), FIT_SAMPLE_FLOAT_DIGITS)
+        outputs["models_response.json"] = _round_floats(models_payload)
     outputs["model_evaluation.json"] = _evaluation_sample()
     outputs[INDEX_FILE] = {
         "description": (

@@ -11,4 +11,7 @@ public static class ScoringProvenances
 
     /// <summary>A model trained on a public dataset, such as the CLV model on Online Retail II.</summary>
     public const string PublicDataset = "public_dataset";
+
+    /// <summary>A CLV model trained on one organization's own anonymized order summaries.</summary>
+    public const string OrgOrders = "org_orders";
 }

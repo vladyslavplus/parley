@@ -11,6 +11,7 @@ from typing import Any, Final, Mapping
 import yaml
 
 METHOD_MAP: Final = "map"
+METHOD_NUTS: Final = "nuts"
 # Hex characters of the config SHA-256 used in run directory names (fit and evaluation).
 RUN_HASH_CHARS: Final = 12
 PRIORS_LIBRARY_DEFAULTS: Final = "library_defaults"
@@ -31,6 +32,20 @@ class FitChecksConfig:
 
 
 @dataclass(frozen=True)
+class PosteriorConfig:
+    method: str
+    chains: int
+    tune: int
+    draws: int
+    saved_draws: int
+    target_accept: float
+    random_seed: int
+    max_rhat: float
+    min_ess_bulk: float
+    cores: int
+
+
+@dataclass(frozen=True)
 class FitConfig:
     dataset_name: str
     input_dir: Path
@@ -39,6 +54,7 @@ class FitConfig:
     holdout_end: date
     gamma_gamma: GammaGammaConfig
     checks: FitChecksConfig
+    posterior: PosteriorConfig
     budget_seconds: float
     config_sha256: str
 
@@ -60,6 +76,7 @@ def parse_fit_config(raw: Mapping[str, Any], root: Path, config_sha256: str) -> 
     bg = _mapping(models, "bg_nbd")
     gg = _mapping(models, "gamma_gamma")
     checks = _mapping(raw, "checks")
+    posterior = _mapping(raw, "posterior")
 
     _require_method(bg, "models.bg_nbd")
     _require_method(gg, "models.gamma_gamma")
@@ -88,6 +105,8 @@ def parse_fit_config(raw: Mapping[str, Any], root: Path, config_sha256: str) -> 
     if budget <= 0:
         raise ValueError("budget_seconds must be positive")
 
+    posterior_config = _posterior(posterior)
+
     return FitConfig(
         dataset_name=_str(dataset, "name", "dataset"),
         input_dir=root / _str(paths, "input_dir", "paths"),
@@ -101,8 +120,48 @@ def parse_fit_config(raw: Mapping[str, Any], root: Path, config_sha256: str) -> 
             restart_scales=tuple(restart_scales),
             max_relative_objective_gap=max_gap,
         ),
+        posterior=posterior_config,
         budget_seconds=budget,
         config_sha256=config_sha256,
+    )
+
+
+def _posterior(section: Mapping[str, Any]) -> PosteriorConfig:
+    method = _str(section, "method", "posterior")
+    if method != METHOD_NUTS:
+        raise ValueError(f"posterior.method must be '{METHOD_NUTS}'")
+    chains = _int(section, "chains", "posterior")
+    tune = _int(section, "tune", "posterior")
+    draws = _int(section, "draws", "posterior")
+    saved = _int(section, "saved_draws", "posterior")
+    cores = _int(section, "cores", "posterior")
+    if chains < 1 or tune < 0 or draws < 1 or cores < 1:
+        raise ValueError("posterior chains, tune, draws and cores must be positive (tune may be 0)")
+    if saved < 1 or saved > chains * draws:
+        raise ValueError("posterior.saved_draws must be from 1 to chains * draws")
+    target_accept = _float(section, "target_accept", "posterior")
+    if not 0.0 < target_accept <= 1.0:
+        raise ValueError("posterior.target_accept must be in (0, 1]")
+    random_seed = _int(section, "random_seed", "posterior")
+    if random_seed < 0:
+        raise ValueError("posterior.random_seed must not be negative")
+    max_rhat = _float(section, "max_rhat", "posterior")
+    if max_rhat <= 1.0:
+        raise ValueError("posterior.max_rhat must be greater than 1")
+    min_ess_bulk = _float(section, "min_ess_bulk", "posterior")
+    if min_ess_bulk <= 0:
+        raise ValueError("posterior.min_ess_bulk must be positive")
+    return PosteriorConfig(
+        method=method,
+        chains=chains,
+        tune=tune,
+        draws=draws,
+        saved_draws=saved,
+        target_accept=target_accept,
+        random_seed=random_seed,
+        max_rhat=max_rhat,
+        min_ess_bulk=min_ess_bulk,
+        cores=cores,
     )
 
 

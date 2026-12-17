@@ -20,15 +20,22 @@ from parley_ml.serving.clv import (
     REASON_TENURE_RANGE,
     BetaGeoParameters,
     GammaGammaParameters,
+    PosteriorDraws,
+    clv_interval,
     expected_purchases,
     expected_spend,
+    is_cold_start,
+    parse_posterior_draws,
+    population_prior_clv,
     probability_alive,
     validate_items,
 )
-# MAP estimates from the clean Online Retail II calibration fit (clv_fit-14e62fd3ac3c).
-BG = BetaGeoParameters(alpha=60.649492305926536, r=0.6458305076241568, a=0.14275234497573008, b=2.8270225477991073)
-GG = GammaGammaParameters(p=4.744233578985129, q=2.2682654271770772, v=117.47889039378104)
-HORIZON = 183
+# MAP estimates from the clean Online Retail II 365-day calibration fit (clv_fit-fe02c8312fca).
+BG = BetaGeoParameters(
+    alpha=64.30436317082098, r=0.8139835545752637, a=0.007806210690217738, b=1.4097590949686076
+)
+GG = GammaGammaParameters(p=4.546840731452922, q=2.091876659859832, v=115.29271389014728)
+HORIZON = 365
 CUSTOMERS = 1_000
 RNG_SEED = 20261109
 
@@ -174,36 +181,74 @@ def test_probability_alive_is_one_without_repeat_purchases_and_within_unit_inter
     assert np.all((alive >= 0.0) & (alive <= 1.0))
 
 
+def _fixture_draws(scale: float = 1.0, count: int = 3) -> PosteriorDraws:
+    factors = [1.0 + 0.01 * scale * (index - (count - 1) / 2.0) for index in range(count)]
+    return PosteriorDraws(
+        method="nuts",
+        bg_alpha=np.array([BG.alpha * factor for factor in factors]),
+        bg_r=np.array([BG.r * factor for factor in factors]),
+        bg_a=np.array([BG.a * factor for factor in factors]),
+        bg_b=np.array([BG.b * factor for factor in factors]),
+        gg_p=np.array([GG.p * factor for factor in factors]),
+        gg_q=np.array([GG.q * factor for factor in factors]),
+        gg_v=np.array([GG.v * factor for factor in factors]),
+    )
+
+
+def _draws_payload(draws: PosteriorDraws) -> dict[str, object]:
+    return {
+        "method": draws.method,
+        "count": draws.count,
+        "bg_nbd": {
+            "alpha": draws.bg_alpha.tolist(),
+            "r": draws.bg_r.tolist(),
+            "a": draws.bg_a.tolist(),
+            "b": draws.bg_b.tolist(),
+        },
+        "gamma_gamma": {
+            "p": draws.gg_p.tolist(),
+            "q": draws.gg_q.tolist(),
+            "v": draws.gg_v.tolist(),
+        },
+    }
+
+
 def test_load_artifact_rejects_a_changed_parameter_file(tmp_path: Path) -> None:
     fit = {
-        "config_sha256": "14e62fd3ac3c7c94b9c455738af7698d1222ec3fdcf06bfca54f05126e337a1c",
-        "run_id": "clv_fit-14e62fd3ac3c",
+        "config_sha256": "fe02c8312fca99ed184010a949071f04ef954f6f71f06c61d2ebea5b786acd9e",
+        "run_id": "clv_fit-fe02c8312fca",
         "dataset": {"name": "online_retail_ii", "transactions_sha256": "0" * 64},
-        "counts": {"split": {"calibration_end": "2011-06-09", "holdout_end": "2011-12-09"}},
+        "counts": {"split": {"calibration_end": "2010-12-09", "holdout_end": "2011-12-09"}},
     }
     evaluation = {
-        "population": {"all_customers": 1, "repeat_buyers": 1},
+        "population": {"all_customers": 1, "repeat_buyers": 1, "single_order": 1},
         "exclusion": {},
         "metrics": {},
         "metrics_intervals": {},
         "calibration": {},
         "libraries": {"numpy": "2.4.6", "pandas": "3.1.1"},
     }
+    draws = _fixture_draws(count=2)
     directory = write_artifact(
         root=tmp_path,
         fit=fit,
         transaction_parameters=BG,
         spend_parameters=GG,
-        version_date=date(2026, 11, 9),
+        version_date=date(2026, 12, 16),
         horizon_days=365,
         evaluation=evaluation,
         evaluation_run="clv_eval-test",
+        posterior_draws=_draws_payload(draws),
+        population_prior={"horizon_days": 365, "clv": 1.0},
     )
 
     loaded = load_model_directory(directory)
-    assert loaded.version == "clv_bgnbd_gg-20261109-14e62fd"
+    assert loaded.version == "clv_bgnbd_gg-20261216-fe02c83"
     assert loaded.available
+    assert loaded.organization_id is None
     assert loaded.payload.transactions.alpha == pytest.approx(BG.alpha)
+    assert loaded.payload.posterior_draws is not None
+    assert loaded.payload.posterior_draws.count == 2
 
     parameters_path = directory / "parameters.json"
     tampered = json.loads(parameters_path.read_text(encoding="utf-8"))
@@ -212,3 +257,111 @@ def test_load_artifact_rejects_a_changed_parameter_file(tmp_path: Path) -> None:
     with pytest.raises(ArtifactError) as refused:
         load_model_directory(directory)
     assert refused.value.code == CODE_CHECKSUM_MISMATCH
+
+
+def test_posterior_draws_validate_domain_and_roundtrip() -> None:
+    draws = _fixture_draws()
+    parsed = parse_posterior_draws(_draws_payload(draws))
+
+    assert parsed.count == 3
+    assert parsed.method == "nuts"
+    np.testing.assert_allclose(parsed.bg_alpha, draws.bg_alpha)
+    with pytest.raises(ValueError, match="q > 1"):
+        PosteriorDraws(
+            method="nuts",
+            bg_alpha=draws.bg_alpha,
+            bg_r=draws.bg_r,
+            bg_a=draws.bg_a,
+            bg_b=draws.bg_b,
+            gg_p=draws.gg_p,
+            gg_q=np.array([1.0, 2.0, 2.0]),
+            gg_v=draws.gg_v,
+        )
+    with pytest.raises(ValueError, match="a equal to 1"):
+        PosteriorDraws(
+            method="nuts",
+            bg_alpha=draws.bg_alpha,
+            bg_r=draws.bg_r,
+            bg_a=np.array([1.0, 0.2, 0.2]),
+            bg_b=draws.bg_b,
+            gg_p=draws.gg_p,
+            gg_q=draws.gg_q,
+            gg_v=draws.gg_v,
+        )
+    with pytest.raises(ValueError, match="same count"):
+        PosteriorDraws(
+            method="nuts",
+            bg_alpha=np.array([BG.alpha]),
+            bg_r=draws.bg_r,
+            bg_a=draws.bg_a,
+            bg_b=draws.bg_b,
+            gg_p=draws.gg_p,
+            gg_q=draws.gg_q,
+            gg_v=draws.gg_v,
+        )
+    bad_payload = _draws_payload(draws)
+    bad_payload["count"] = 2  # type: ignore[assignment]
+    with pytest.raises(ValueError, match="count"):
+        parse_posterior_draws(bad_payload)
+
+
+def test_is_cold_start_flags_zero_frequency_or_nonpositive_spend() -> None:
+    flags = is_cold_start(
+        np.array([0.0, 1.0, 2.0, 3.0]),
+        np.array([50.0, 0.0, -10.0, 20.0]),
+    )
+
+    assert flags.tolist() == [True, True, True, False]
+
+
+def test_population_prior_clv_for_a_newly_acquired_customer() -> None:
+    draws = _fixture_draws(count=4)
+    prior = population_prior_clv(BG, GG, 365.0, draws, 0.95)
+
+    expected_purchases_value = expected_purchases(
+        BG, np.array([0.0]), np.array([0.0]), np.array([0.0]), 365.0
+    )[0]
+    expected_spend_value = expected_spend(GG, np.array([0.0]), np.array([0.0]))[0]
+    assert prior.expected_purchases == pytest.approx(expected_purchases_value)
+    assert prior.expected_spend == pytest.approx(expected_spend_value)
+    assert prior.clv == pytest.approx(expected_purchases_value * expected_spend_value)
+    assert prior.clv_low is not None and prior.clv_high is not None
+    assert prior.clv_low <= prior.clv <= prior.clv_high
+    without_draws = population_prior_clv(BG, GG, 365.0)
+    assert without_draws.clv_low is None and without_draws.clv_high is None
+    with pytest.raises(ValueError, match="level"):
+        population_prior_clv(BG, GG, 365.0, draws, 1.0)
+
+
+def test_clv_interval_uses_draw_quantiles_and_guards_invalid_items() -> None:
+    draws = _fixture_draws(count=5)
+    frequency = np.array([2.0, 0.0, 2.5])
+    recency = np.array([100.0, 0.0, 50.0])
+    tenure = np.array([300.0, 100.0, 200.0])
+    monetary = np.array([40.0, 0.0, 30.0])
+
+    low, high = clv_interval(draws, frequency, recency, tenure, monetary, 365.0, 0.95)
+
+    draw_values = []
+    for index in range(draws.count):
+        bg = BetaGeoParameters(
+            alpha=float(draws.bg_alpha[index]),
+            r=float(draws.bg_r[index]),
+            a=float(draws.bg_a[index]),
+            b=float(draws.bg_b[index]),
+        )
+        gg = GammaGammaParameters(
+            p=float(draws.gg_p[index]),
+            q=float(draws.gg_q[index]),
+            v=float(draws.gg_v[index]),
+        )
+        purchases = expected_purchases(bg, frequency[:2], recency[:2], tenure[:2], 365.0)
+        spend = expected_spend(gg, frequency[:2], monetary[:2])
+        draw_values.append(purchases * spend)
+    values = np.vstack(draw_values)
+    np.testing.assert_allclose(low[:2], np.percentile(values, 2.5, axis=0))
+    np.testing.assert_allclose(high[:2], np.percentile(values, 97.5, axis=0))
+    assert np.isnan(low[2]) and np.isnan(high[2])
+    assert low[0] > 0 and high[0] > low[0]
+    with pytest.raises(ValueError, match="level"):
+        clv_interval(draws, frequency, recency, tenure, monetary, 365.0, 0.0)

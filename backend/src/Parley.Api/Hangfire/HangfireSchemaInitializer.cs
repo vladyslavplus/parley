@@ -11,6 +11,7 @@ using Parley.Campaigns.Options;
 using Parley.Crm.Exports;
 using Parley.Crm.Imports;
 using Parley.Crm.Tasks;
+using Parley.Insights.Features.Clv.Refit.Run;
 using Parley.Insights.Features.Daily;
 using Parley.Insights.Features.Refresh;
 using Parley.Insights.Features.Scoring.Models;
@@ -235,6 +236,21 @@ public sealed class HangfireSchemaInitializer(
             logger.LogWarning(
                 exception,
                 "Recurring scoring model sync registration was deferred until the database is available.");
+        }
+
+        try
+        {
+            recurringJobs.AddOrUpdate(
+                HangfireConstants.InsightsClvRefitRunSweepJobId,
+                Job.FromExpression<ClvRefitRunSweepJob>(job => job.ExecuteAsync(null, CancellationToken.None)),
+                HangfireConstants.InsightsClvRefitRunSweepCron,
+                new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(
+                exception,
+                "Recurring insights CLV refit sweep registration was deferred until the database is available.");
         }
 
         try

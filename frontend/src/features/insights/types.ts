@@ -17,4 +17,6 @@ export type ScoringKindStatus = Schemas["ScoringKindStatusView"];
 export type ScoringFreshness = ScoringKindStatus["freshness"];
 export type ContactScores = Schemas["ContactScoresView"];
 export type ContactScore = Schemas["ContactScoreItemView"];
+export type ClvRefitReadinessView = Schemas["ClvRefitReadinessView"];
+export type ClvRefitRunView = Schemas["ClvRefitRunView"];
 export type ModelEvaluation = Schemas["ModelEvaluationView"];

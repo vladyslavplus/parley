@@ -40,6 +40,11 @@ public static class HangfireConstants
     public const string CampaignAttributionRefreshSweepJobName = "campaigns-attribution-refresh-sweep";
     /// <summary>Every five minutes: an order change reaches the results of the completed campaigns it touches soon after its debounce.</summary>
     public const string CampaignAttributionRefreshSweepCron = "*/5 * * * *";
+    public const string InsightsClvRefitRunSweepJobId = "insights-clv-refit-run-sweep";
+
+    /// <summary>Every 10 minutes: an abandoned refit blocks its organization until the sweep fails it, so the sweep runs often.</summary>
+    public const string InsightsClvRefitRunSweepCron = "*/10 * * * *";
+
     public const string InsightsScoringRunSweepJobName = "insights-scoring-run-sweep";
 
     /// <summary>Every 10 minutes: an abandoned run blocks its kind until the sweep fails it, so the sweep runs often.</summary>

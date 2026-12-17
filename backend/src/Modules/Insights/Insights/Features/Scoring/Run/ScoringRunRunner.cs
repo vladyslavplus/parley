@@ -100,7 +100,7 @@ public sealed class ScoringRunRunner(
         }
 
         var configuredVersion = kind == ScoreKinds.Uplift ? setting.ActiveUpliftVersion : setting.ActiveClvVersion;
-        var model = await ActiveModelResolver.FindAsync(dbContext, kind, configuredVersion, cancellationToken);
+        var model = await ActiveModelResolver.FindAsync(dbContext, tenantContext.OrganizationId, kind, configuredVersion, cancellationToken);
         if (model is null)
         {
             // The model is pinned from the synced registry only: a version the sync has not seen cannot be scored with.
@@ -284,8 +284,9 @@ public sealed class ScoringRunRunner(
         var items = rows
             .Select(row => new ClvItemRequest(row.ContactId.ToString("D"), ScoringFeatureMapper.Clv(row, asOf)))
             .ToList();
+        var organizationId = tenantContext.OrganizationId;
         var response = await client.ScoreClvAsync(
-            new ClvScoreRequest(horizonDays, featureSchemaVersion, items, modelVersion),
+            new ClvScoreRequest(horizonDays, featureSchemaVersion, items, modelVersion, organizationId),
             cancellationToken);
         if (!ScoringRunRules.MatchesPinnedModel(response.ModelVersion, response.FeatureSchemaVersion, modelVersion, featureSchemaVersion))
         {
@@ -301,14 +302,25 @@ public sealed class ScoringRunRunner(
                 continue;
             }
 
-            scores.Add(NewScore(runId, contactId, ScoreKinds.Clv, modelName, modelVersion, featureSchemaVersion, item.Clv, asOf,
-                new Dictionary<string, object?>
-                {
-                    ["p_alive"] = item.PAlive,
-                    ["expected_purchases"] = item.ExpectedPurchases,
-                    ["expected_avg_value"] = item.ExpectedAvgValue,
-                    ["horizon_days"] = item.HorizonDays,
-                }));
+            var payload = new Dictionary<string, object?>
+            {
+                [ScorePayloadKeys.PAlive] = item.PAlive,
+                [ScorePayloadKeys.ExpectedPurchases] = item.ExpectedPurchases,
+                [ScorePayloadKeys.ExpectedAverageValue] = item.ExpectedAvgValue,
+                [ScorePayloadKeys.HorizonDays] = item.HorizonDays,
+                [ScorePayloadKeys.IsColdStart] = item.IsColdStart,
+            };
+            if (item.ClvLow is { } clvLow)
+            {
+                payload[ScorePayloadKeys.ClvLow] = clvLow;
+            }
+
+            if (item.ClvHigh is { } clvHigh)
+            {
+                payload[ScorePayloadKeys.ClvHigh] = clvHigh;
+            }
+
+            scores.Add(NewScore(runId, contactId, ScoreKinds.Clv, modelName, modelVersion, featureSchemaVersion, item.Clv, asOf, payload));
         }
 
         await WriteAsync(scores, cancellationToken);

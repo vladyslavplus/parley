@@ -1270,6 +1270,187 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/insights/clv-refit/readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Whether the organization can start a per-organization CLV refit now: the ML switch, the customer and repeat customer counts against the configured thresholds, the active refit run and the latest run. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ClvRefitReadinessView"];
+                        "application/json": components["schemas"]["ClvRefitReadinessView"];
+                        "text/json": components["schemas"]["ClvRefitReadinessView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/insights/clv-refit-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Queues a CLV refit on the organization's own anonymized order summaries. The fit runs in the background; poll the run at the Location header. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ClvRefitRunView"];
+                        "application/json": components["schemas"]["ClvRefitRunView"];
+                        "text/json": components["schemas"]["ClvRefitRunView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/insights/clv-refit-runs/{runId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    runId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ClvRefitRunView"];
+                        "application/json": components["schemas"]["ClvRefitRunView"];
+                        "text/json": components["schemas"]["ClvRefitRunView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/contacts/{contactId}/scores": {
         parameters: {
             query?: never;
@@ -10795,6 +10976,49 @@ export interface components {
             /** Format: uuid */
             teamId: null | string;
         };
+        /**
+         * @description Whether the organization can start a CLV refit now, with the customer counts against the configured thresholds and the
+         *     active and latest runs. `Ready` is true when ML is on, no refit is active, the organization has at least the minimum
+         *     customers and repeat customers and does not exceed the maximum customer limit.
+         */
+        ClvRefitReadinessView: {
+            mlEnabled: boolean;
+            ready: boolean;
+            /** Format: int32 */
+            customersCount: number | string;
+            /** Format: int32 */
+            minimumCustomers: number | string;
+            /** Format: int32 */
+            maximumCustomers: number | string;
+            /** Format: int32 */
+            repeatCustomersCount: number | string;
+            /** Format: int32 */
+            minimumRepeatCustomers: number | string;
+            /** Format: uuid */
+            activeRunId: null | string;
+            latestRun: null | components["schemas"]["ClvRefitRunView"];
+        };
+        /**
+         * @description One per-organization CLV refit run as the API shows it. `ModelVersion` is the registered organization-owned model the
+         *     completed run produced; `CustomersUsed` and `RepeatCustomersUsed` come from the fit diagnostics.
+         */
+        ClvRefitRunView: {
+            /** Format: uuid */
+            id: string;
+            status: string;
+            modelVersion: null | string;
+            /** Format: int32 */
+            customersUsed: number | string;
+            /** Format: int32 */
+            repeatCustomersUsed: number | string;
+            errorCode: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            startedAt: null | string;
+            /** Format: date-time */
+            completedAt: null | string;
+        };
         /** @description Body of company create. The owner defaults to the caller when omitted. */
         CompanyRequest: {
             name: null | string;
@@ -10893,7 +11117,8 @@ export interface components {
         /**
          * @description One score entry with the typed fields of its payload. The value, the payload fields and the currency are null for a
          *     caller without the ML view. Uplift fills `PTreated` and `PControl`; CLV fills `PAlive`,
-         *     `ExpectedPurchases`, `ExpectedAverageValue` and `HorizonDays`, and carries the organization currency.
+         *     `ExpectedPurchases`, `ExpectedAverageValue`, `HorizonDays`, the 95% uncertainty bounds `ClvLow` and
+         *     `ClvHigh`, the `IsColdStart` flag, and carries the organization currency.
          */
         ContactScoreItemView: {
             kind: string;
@@ -10917,6 +11142,11 @@ export interface components {
             /** Format: int32 */
             horizonDays: null | number | string;
             currency: null | string;
+            /** Format: double */
+            clvLow: null | number | string;
+            /** Format: double */
+            clvHigh: null | number | string;
+            isColdStart: null | boolean;
         };
         /** @description The scores of a contact: its segments as chips, and the score entries the caller may see. */
         ContactScoresView: {
@@ -12353,6 +12583,7 @@ export interface components {
          *     `SegmentRules` are the uplift segment thresholds of the manifest; null for a model without them. `Learner` is the
          *     uplift learner (null for other kinds). `IsDefault` is true for the version the scoring service uses by default.
          *     `IsAvailable` is false for a row the last successful sync no longer saw: it stays as history and can never be used.
+         *     `IsOrganizationOwned` is true for a model trained on the organization's own orders; platform models are shared.
          */
         ScoringModelView: {
             modelName: string;
@@ -12371,6 +12602,7 @@ export interface components {
             isDefault: boolean;
             isAvailable: boolean;
             isActive: boolean;
+            isOrganizationOwned: boolean;
         };
         /** @description Body of a scoring run start. */
         ScoringRunRequest: {

@@ -24,6 +24,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Final
 
+import arviz as az
 import numpy as np
 import pandas as pd
 import pymc as pm
@@ -91,8 +92,16 @@ def run(config: FitConfig, config_path: Path) -> dict[str, Any]:
     gg_model = clv.GammaGammaModel()
     gg_result = _fit_map(gg_model, gg_input, GG_PARAMETERS, config)
 
+    bg_posterior = _fit_nuts(bg_model, calibration_summary, ("alpha", "r", "a", "b"), config, _valid_bg_arrays)
+    gg_posterior = _fit_nuts(gg_model, gg_input, ("p", "q", "v"), config, _valid_gg_arrays)
+    posterior_draws = _posterior_draws(bg_posterior, gg_posterior, config)
+
     correlation = _frequency_monetary_correlation(gg_input)
-    checks_passed = bg_result["checks"]["passed"] and gg_result["checks"]["passed"]
+    checks_passed = (
+        bg_result["checks"]["passed"]
+        and gg_result["checks"]["passed"]
+        and posterior_draws["checks"]["passed"]
+    )
 
     run_id = f"{RUN_PREFIX}-{config.config_sha256[:RUN_HASH_CHARS]}"
     run_dir = config.output_dir / run_id
@@ -122,6 +131,7 @@ def run(config: FitConfig, config_path: Path) -> dict[str, Any]:
         "priors": {"bg_nbd": _prior_strings(bg_model), "gamma_gamma": _prior_strings(gg_model)},
         "bg_nbd": bg_result,
         "gamma_gamma": gg_result,
+        "posterior_draws": posterior_draws,
         "frequency_monetary_correlation": correlation,
         "libraries": _library_versions(),
         "outputs": outputs,
@@ -134,6 +144,12 @@ def run(config: FitConfig, config_path: Path) -> dict[str, Any]:
         "holdout_end": config.holdout_end.isoformat(),
         "bg_nbd_parameters": bg_result["parameters"],
         "gamma_gamma_parameters": gg_result["parameters"],
+        "posterior": {
+            "max_rhat": posterior_draws["max_rhat"],
+            "min_ess_bulk": posterior_draws["min_ess_bulk"],
+            "count": posterior_draws["count"],
+            "checks_passed": posterior_draws["checks"]["passed"],
+        },
         "frequency_monetary_correlation": correlation,
         "all_checks_passed": checks_passed,
         "output_dir": str(run_dir),
@@ -191,7 +207,7 @@ def _fit_map(model: Any, data: pd.DataFrame, names: tuple[str, ...], config: Fit
 
     restarts = []
     for scale in config.checks.restart_scales:
-        start = {name: parameters[name] * scale for name in value_names}
+        start = _scaled_start(parameters, value_names, float(scale))
         restart_point, restart_optimizer = pm.find_MAP(
             model=model.model, return_raw=True, progressbar=False, start=start
         )
@@ -230,6 +246,136 @@ def _fit_map(model: Any, data: pd.DataFrame, names: tuple[str, ...], config: Fit
         "restarts": restarts,
         "max_relative_objective_gap": float(objective_gap),
         "checks": checks,
+    }
+
+
+def _scaled_start(parameters: dict[str, float], names: list[str], scale: float) -> dict[str, float]:
+    """Scale MAP parameters into prior support: kappa keeps its lower bound of 1, phi stays in (0, 1)."""
+    start: dict[str, float] = {}
+    for name in names:
+        value = float(parameters[name])
+        if name == "kappa_dropout":
+            start[name] = 1.0 + max((value - 1.0) * scale, 1e-6)
+        elif name == "phi_dropout":
+            start[name] = float(min(max(value * scale, 1e-6), 1.0 - 1e-6))
+        else:
+            start[name] = value * scale
+    return start
+
+
+def _fit_nuts(
+    model: Any,
+    data: pd.DataFrame,
+    names: tuple[str, ...],
+    config: FitConfig,
+    valid_draws: Any,
+) -> dict[str, Any]:
+    """Sample the posterior with PyMC's NUTS sampler, check ArviZ diagnostics and thin to saved draws.
+
+    The library calls NUTS through ``method="mcmc"``. Chains run in one job (``cores`` from the config) to avoid
+    Windows multiprocessing spawn issues. Invalid-domain draws are filtered out; at least ``saved_draws`` must remain.
+    """
+    posterior = config.posterior
+    with warnings.catch_warnings():
+        warnings.filterwarnings("ignore", message=_T_ZERO_WARNING)
+        model.fit(
+            data=data,
+            method="mcmc",
+            chains=posterior.chains,
+            tune=posterior.tune,
+            draws=posterior.draws,
+            target_accept=posterior.target_accept,
+            random_seed=posterior.random_seed,
+            cores=posterior.cores,
+            progressbar=False,
+        )
+    summary = az.summary(model.fit_result, var_names=list(names))
+    diagnostics = {
+        name: {
+            "r_hat": float(summary.loc[name, "r_hat"]),
+            "ess_bulk": float(summary.loc[name, "ess_bulk"]),
+        }
+        for name in names
+    }
+    raw = {
+        name: np.asarray(model.fit_result[name].values, dtype=float).reshape(-1)
+        for name in names
+    }
+    valid_mask = valid_draws(raw)
+    valid = {name: values[valid_mask] for name, values in raw.items()}
+    valid_count = int(valid_mask.sum())
+    if valid_count < posterior.saved_draws:
+        raise ValueError(
+            f"posterior has {valid_count} domain-valid draws, fewer than saved_draws={posterior.saved_draws}"
+        )
+    indices = np.floor((np.arange(posterior.saved_draws) + 0.5) * valid_count / posterior.saved_draws).astype(int)
+    indices = np.clip(indices, 0, valid_count - 1)
+    thinned = {name: values[indices] for name, values in valid.items()}
+    return {
+        "draws": {name: [float(value) for value in values] for name, values in thinned.items()},
+        "diagnostics": diagnostics,
+        "max_rhat": max(entry["r_hat"] for entry in diagnostics.values()),
+        "min_ess_bulk": min(entry["ess_bulk"] for entry in diagnostics.values()),
+        "sampled_draws": int(raw[names[0]].size),
+        "valid_draws": valid_count,
+        "dropped_draws": int(raw[names[0]].size - valid_count),
+    }
+
+
+def _valid_bg_arrays(raw: dict[str, np.ndarray]) -> np.ndarray:
+    alpha, r, a, b = (raw[name] for name in ("alpha", "r", "a", "b"))
+    with np.errstate(all="ignore"):
+        return (
+            np.isfinite(alpha)
+            & np.isfinite(r)
+            & np.isfinite(a)
+            & np.isfinite(b)
+            & (alpha > 0)
+            & (r > 0)
+            & (a > 0)
+            & (b > 0)
+            & (a != 1.0)
+            & (a + b > 1.0)
+        )
+
+
+def _valid_gg_arrays(raw: dict[str, np.ndarray]) -> np.ndarray:
+    p, q, v = (raw[name] for name in ("p", "q", "v"))
+    with np.errstate(all="ignore"):
+        return np.isfinite(p) & np.isfinite(q) & np.isfinite(v) & (p > 0) & (v > 0) & (q > 1.0)
+
+
+def _posterior_draws(bg: dict[str, Any], gg: dict[str, Any], config: FitConfig) -> dict[str, Any]:
+    posterior = config.posterior
+    diagnostics = {**bg["diagnostics"], **gg["diagnostics"]}
+    max_rhat = max(entry["r_hat"] for entry in diagnostics.values())
+    min_ess_bulk = min(entry["ess_bulk"] for entry in diagnostics.values())
+    complete = all(len(values) == posterior.saved_draws for values in bg["draws"].values()) and all(
+        len(values) == posterior.saved_draws for values in gg["draws"].values()
+    )
+    checks = {
+        "rhat_within_tolerance": bool(max_rhat <= posterior.max_rhat),
+        "ess_bulk_above_minimum": bool(min_ess_bulk >= posterior.min_ess_bulk),
+        "draws_domain_valid": bool(bg["valid_draws"] >= posterior.saved_draws and gg["valid_draws"] >= posterior.saved_draws),
+        "saved_draws_complete": bool(complete),
+    }
+    checks["passed"] = all(checks.values())
+    return {
+        "method": posterior.method,
+        "count": posterior.saved_draws,
+        "chains": posterior.chains,
+        "draws_per_chain": posterior.draws,
+        "tune": posterior.tune,
+        "target_accept": posterior.target_accept,
+        "random_seed": posterior.random_seed,
+        "max_rhat": float(max_rhat),
+        "min_ess_bulk": float(min_ess_bulk),
+        "valid_draws": {"bg_nbd": bg["valid_draws"], "gamma_gamma": gg["valid_draws"]},
+        "dropped_draws": {"bg_nbd": bg["dropped_draws"], "gamma_gamma": gg["dropped_draws"]},
+        "diagnostics": diagnostics,
+        "checks": checks,
+        "bg_nbd": bg["draws"],
+        "gamma_gamma": gg["draws"],
     }
 
 

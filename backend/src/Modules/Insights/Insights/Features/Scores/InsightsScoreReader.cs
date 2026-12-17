@@ -43,6 +43,7 @@ public sealed class InsightsScoreReader(InsightsDbContext dbContext) : IScoreRea
         }
 
         var provenance = await dbContext.ModelVersions.AsNoTracking()
+            .VisibleTo(dbContext.TenantContext.OrganizationId)
             .Where(model => model.ModelName == run.ModelName && model.Version == run.ModelVersion)
             .Select(model => model.Provenance)
             .FirstOrDefaultAsync(cancellationToken);

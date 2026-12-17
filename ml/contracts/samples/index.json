@@ -70,6 +70,16 @@
       "request": "clv_request_valid.json",
       "response": "clv_response_valid.json",
       "send_key": true
+    },
+    {
+      "error_code": null,
+      "expected_status": 200,
+      "method": "POST",
+      "name": "clv_fit_request_valid",
+      "path": "/fit/clv",
+      "request": "clv_fit_request_valid.json",
+      "response": "clv_fit_response_valid.json",
+      "send_key": true
     }
   ]
 }

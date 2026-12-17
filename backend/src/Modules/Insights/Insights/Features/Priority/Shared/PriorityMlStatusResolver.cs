@@ -17,7 +17,12 @@ public static class PriorityMlStatusResolver
         var setting = await dbContext.MlSettings.AsNoTracking()
             .Select(row => new { row.MlEnabled, row.ActiveUpliftVersion })
             .FirstOrDefaultAsync(cancellationToken);
-        var model = await ActiveModelResolver.FindAsync(dbContext, ScoreKinds.Uplift, setting?.ActiveUpliftVersion, cancellationToken);
+        var model = await ActiveModelResolver.FindAsync(
+            dbContext,
+            dbContext.TenantContext.OrganizationId,
+            ScoreKinds.Uplift,
+            setting?.ActiveUpliftVersion,
+            cancellationToken);
 
         // Ready needs a completed run of the version in use now: scores of an earlier model do not make the list ML.
         var activeRun = await ActiveScoringRuns.FindActiveRunIdAsync(dbContext, ScoreKinds.Uplift, cancellationToken);
@@ -33,7 +38,12 @@ public static class PriorityMlStatusResolver
         var version = await dbContext.MlSettings.AsNoTracking()
             .Select(row => row.ActiveUpliftVersion)
             .FirstOrDefaultAsync(cancellationToken);
-        var model = await ActiveModelResolver.FindAsync(dbContext, ScoreKinds.Uplift, version, cancellationToken);
+        var model = await ActiveModelResolver.FindAsync(
+            dbContext,
+            dbContext.TenantContext.OrganizationId,
+            ScoreKinds.Uplift,
+            version,
+            cancellationToken);
         return model?.Provenance;
     }
 }

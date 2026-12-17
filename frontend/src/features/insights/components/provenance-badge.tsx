@@ -13,9 +13,10 @@ export function ProvenanceBadge({ provenance }: { provenance: string | null }) {
   const entry = provenanceOf(provenance);
   const label = entry ? t(entry.key) : t("provenance.unknown");
   const loud = entry?.loud ?? true;
+  const tone = entry?.tone ?? (loud ? "warning" : "neutral");
   return (
     <Badge
-      tone={loud ? "warning" : "neutral"}
+      tone={tone}
       variant={loud ? "filled" : "outline"}
       shape="pill"
       icon={Database}

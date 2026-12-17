@@ -1,0 +1,38 @@
+{
+  "diagnostics": {
+    "bootstrap_replicates_succeeded": 10,
+    "customers": 60,
+    "frequency_monetary_pearson": 0.0296,
+    "frequency_monetary_spearman": 0.0235,
+    "gg_customers": 48,
+    "population_mean_spend": 67.5475,
+    "population_prior_clv": 130.9312,
+    "purchase_rate_per_day": 0.0113,
+    "repeat_customers": 48
+  },
+  "model": {
+    "error_code": null,
+    "feature_schema_version": 1,
+    "is_default": false,
+    "kind": "clv",
+    "learner": null,
+    "metrics": {
+      "bootstrap_replicates_succeeded": 10,
+      "customers": 60,
+      "frequency_monetary_pearson": 0.0296,
+      "frequency_monetary_spearman": 0.0235,
+      "gg_customers": 48,
+      "population_mean_spend": 67.5475,
+      "population_prior_clv": 130.9312,
+      "purchase_rate_per_day": 0.0113,
+      "repeat_customers": 48
+    },
+    "model_name": "clv_bgnbd_gg",
+    "organization_id": "0192f5a1-0000-7000-8000-0000000000aa",
+    "provenance": "org_orders",
+    "segment_rules": null,
+    "status": "available",
+    "trained_at": "2026-12-16",
+    "version": "clv_bgnbd_gg-org-0192f5a1-20261216-d9ccb1c"
+  }
+}

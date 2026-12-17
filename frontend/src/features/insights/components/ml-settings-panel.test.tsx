@@ -58,6 +58,7 @@ const models = vi.hoisted(() => [
     metrics: {},
     isAvailable: true,
     isActive: true,
+    isOrganizationOwned: false,
   },
   {
     modelName: "crm_uplift",
@@ -72,6 +73,7 @@ const models = vi.hoisted(() => [
     metrics: {},
     isAvailable: false,
     isActive: false,
+    isOrganizationOwned: false,
   },
   {
     modelName: "clv_bgnbd_gg",
@@ -86,6 +88,22 @@ const models = vi.hoisted(() => [
     metrics: {},
     isAvailable: true,
     isActive: true,
+    isOrganizationOwned: false,
+  },
+  {
+    modelName: "clv_bgnbd_gg",
+    version: "clv-org-20261216",
+    kind: "clv",
+    learner: null,
+    isDefault: false,
+    featureSchemaVersion: 1,
+    provenance: "org_orders",
+    trainedAt: "2026-12-16T00:00:00Z",
+    syncedAt: "2026-12-16T00:00:00Z",
+    metrics: {},
+    isAvailable: true,
+    isActive: false,
+    isOrganizationOwned: true,
   },
 ]);
 
@@ -276,6 +294,13 @@ describe("ML settings model picker", () => {
       await screen.findByRole("option", {
         name: new RegExp(
           `clv-available.*${insightsEn.scoring.serviceDefault}.*${insightsEn.ml.model.inUse}`,
+        ),
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("option", {
+        name: new RegExp(
+          `clv-org-20261216.*${insightsEn.scoring.registry.organizationOwned}`,
         ),
       }),
     ).toBeInTheDocument();

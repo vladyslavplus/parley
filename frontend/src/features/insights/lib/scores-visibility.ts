@@ -18,6 +18,9 @@ export interface VisibleScore {
   expectedAverageValue: number | null;
   horizonDays: number | null;
   currency: string | null;
+  clvLow: number | null;
+  clvHigh: number | null;
+  isColdStart: boolean | null;
 }
 
 function asNumber(
@@ -45,5 +48,11 @@ export function visibleScore(
     expectedAverageValue: asNumber(score.expectedAverageValue, canViewNumbers),
     horizonDays: asNumber(score.horizonDays, canViewNumbers),
     currency: canViewNumbers ? score.currency : null,
+    clvLow: asNumber(score.clvLow, canViewNumbers),
+    clvHigh: asNumber(score.clvHigh, canViewNumbers),
+    isColdStart:
+      canViewNumbers && typeof score.isColdStart === "boolean"
+        ? score.isColdStart
+        : null,
   };
 }

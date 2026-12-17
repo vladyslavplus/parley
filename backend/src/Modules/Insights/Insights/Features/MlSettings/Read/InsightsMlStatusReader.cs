@@ -18,6 +18,7 @@ public sealed class InsightsMlStatusReader(InsightsDbContext dbContext) : IMlSta
             .FirstOrDefaultAsync(cancellationToken);
         var effective = await ActiveModelResolver.ReadEffectiveAsync(
             dbContext,
+            dbContext.TenantContext.OrganizationId,
             setting?.ActiveUpliftVersion,
             setting?.ActiveClvVersion,
             cancellationToken);

@@ -85,6 +85,20 @@
       ],
       "default": null,
       "title": "Model Version"
+    },
+    "organization_id": {
+      "anyOf": [
+        {
+          "format": "uuid",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Calling organization UUID; required when scoring with an organization-owned model.",
+      "title": "Organization Id"
     }
   },
   "required": [

@@ -23,6 +23,7 @@ public static class InsightsSchemaNames
 
     public const string LatestScoresTable = "latest_scores";
     public const string DataRefreshRequestsTable = "data_refresh_requests";
+    public const string ClvRefitRunsTable = "clv_refit_runs";
 
     public const string DailyRunDayIndex = "ux_daily_runs_organization_id_as_of";
 
@@ -38,6 +39,9 @@ public static class InsightsSchemaNames
 
     public const string ModelVersionNameIndex = "ux_model_versions_model_name_version";
 
+    /// <summary>Visible models of an organization and kind: platform rows (null organization) and the organization's own.</summary>
+    public const string ModelVersionOrganizationIndex = "ix_model_versions_org_name_available";
+
     public const string ScoreRunContactKindIndex = "ux_scores_scoring_run_id_contact_id_score_kind";
 
     /// <summary>One active (queued or running) scoring run per organization and kind.</summary>
@@ -45,4 +49,10 @@ public static class InsightsSchemaNames
 
     /// <summary>Latest completed run of a kind.</summary>
     public const string ScoringRunLatestIndex = "ix_scoring_runs_organization_id_kind_status_finished_at";
+
+    /// <summary>One active (queued or running) CLV refit run per organization.</summary>
+    public const string ClvRefitRunActiveIndex = "ux_clv_refit_runs_active_org";
+
+    /// <summary>Latest CLV refit run of an organization, newest first.</summary>
+    public const string ClvRefitRunLatestIndex = "ix_clv_refit_runs_organization_id_created_at";
 }
