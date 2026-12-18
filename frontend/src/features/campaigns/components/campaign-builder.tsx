@@ -12,6 +12,7 @@ import { PERMISSIONS } from "@/constants/permissions";
 import { queryKeys } from "@/constants/query-keys";
 import { ROUTES, campaignRoute } from "@/constants/routes";
 import { AudienceStep } from "@/features/campaigns/components/builder/audience-step";
+import { CampaignDraftActions } from "@/features/campaigns/components/campaign-actions";
 import { ExperimentStep } from "@/features/campaigns/components/builder/experiment-step";
 import { ReviewStep } from "@/features/campaigns/components/builder/review-step";
 import { TargetingStep } from "@/features/campaigns/components/builder/targeting-step";
@@ -65,6 +66,11 @@ export function CampaignBuilder({ initial }: Props) {
   // Once the first save created the campaign, the address points at it so a
   // refresh resumes the same draft.
   const savedId = autosave.campaignId;
+
+  async function flushDraft(): Promise<void> {
+    if (await autosave.flush()) return;
+    throw autosave.error ?? new Error("Campaign draft could not be saved");
+  }
   useEffect(() => {
     if (!initial && savedId) {
       window.history.replaceState(
@@ -120,16 +126,26 @@ export function CampaignBuilder({ initial }: Props) {
             {t("subtitle")}
           </p>
         </div>
-        <Link
-          href={ROUTES.campaigns}
-          className={buttonVariants({
-            variant: "secondary",
-            className: "gap-1.5 px-3 text-xs",
-          })}
-        >
-          <ArrowLeft className="h-4 w-4" />
-          <span>{t("backToList")}</span>
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          {savedId ? (
+            <CampaignDraftActions
+              campaignId={savedId}
+              campaignName={draft.name.trim() || initial?.name || ""}
+              flush={flushDraft}
+              onSettled={() => autosave.dispose()}
+            />
+          ) : null}
+          <Link
+            href={ROUTES.campaigns}
+            className={buttonVariants({
+              variant: "secondary",
+              className: "gap-1.5 px-3 text-xs",
+            })}
+          >
+            <ArrowLeft className="h-4 w-4" />
+            <span>{t("backToList")}</span>
+          </Link>
+        </div>
       </div>
 
       {autosave.state === "conflict" ? (

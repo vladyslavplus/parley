@@ -198,7 +198,14 @@
       "crm_order_webhook_updated": "Order webhook updated",
       "crm_order_webhook_deleted": "Order webhook deleted",
       "insights_ml_settings_changed": "ML settings changed",
-      "insights_clv_refit_started": "CLV refit started"
+      "insights_clv_refit_started": "CLV refit started",
+      "campaigns_campaign_started": "Campaign started",
+      "campaigns_campaign_cancelled": "Campaign cancelled",
+      "campaigns_campaign_paused": "Campaign paused",
+      "campaigns_campaign_resumed": "Campaign resumed",
+      "campaigns_campaign_scheduled": "Campaign scheduled",
+      "campaigns_campaign_deleted": "Campaign deleted",
+      "campaigns_campaign_copied": "Campaign copied"
     },
     "invalidDateRange": "The start date must not be after the end date.",
     "empty": "No events yet.",

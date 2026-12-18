@@ -25,3 +25,27 @@ describe("model evaluation proxy route", () => {
     });
   });
 });
+
+describe("campaign lifecycle proxy routes", () => {
+  const id = "11111111-2222-3333-4444-555555555555";
+  it.each([
+    ["DELETE", ["campaigns", id]],
+    ["POST", ["campaigns", id, "cancel"]],
+    ["POST", ["campaigns", id, "pause"]],
+    ["POST", ["campaigns", id, "resume"]],
+    ["POST", ["campaigns", id, "copy"]],
+    ["PUT", ["campaigns", id, "schedule"]],
+  ] as const)("allows %s %s", (method, segments) => {
+    expect(matchProxyRoute(method, [...segments])).toEqual({ kind: "allowed" });
+  });
+
+  it("refuses other methods and non-GUID campaign ids", () => {
+    expect(matchProxyRoute("GET", ["campaigns", id, "pause"])).toEqual({
+      kind: "method-not-allowed",
+      allowed: ["POST"],
+    });
+    expect(
+      matchProxyRoute("POST", ["campaigns", "not-a-guid", "copy"]),
+    ).toEqual({ kind: "not-found" });
+  });
+});

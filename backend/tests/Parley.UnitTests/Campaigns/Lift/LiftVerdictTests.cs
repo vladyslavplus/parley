@@ -27,10 +27,10 @@ public sealed class LiftVerdictTests
     }
 
     [Fact]
-    public void FinalResult_WithIntervalBelowZero_IsMeasurableLift_WithANegativeSign()
+    public void FinalResult_WithIntervalBelowZero_IsHarmful()
     {
         LiftVerdict.Decide(isFinal: true, srmPValue: 0.5, SrmAlarmP, ciLow: -0.08, ciHigh: -0.01)
-            .Should().Be(LiftVerdict.MeasurableLift);
+            .Should().Be(LiftVerdict.Harmful);
     }
 
     [Fact]

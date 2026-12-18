@@ -33,6 +33,7 @@ export const CONVERSION_DELETED = "deleted";
 // `tooEarly` is also the fallback for a value the UI does not know.
 export const RESULT_VERDICTS = {
   measurableLift: "measurable_lift",
+  harmful: "harmful",
   noMeasurableEffect: "no_measurable_effect",
   tooEarly: "too_early",
   unreliable: "unreliable",
@@ -79,6 +80,7 @@ export const CAMPAIGN_STATUSES = {
   preparing: "preparing",
   ready: "ready",
   sending: "sending",
+  paused: "paused",
   completed: "completed",
   cancelled: "cancelled",
   failed: "failed",

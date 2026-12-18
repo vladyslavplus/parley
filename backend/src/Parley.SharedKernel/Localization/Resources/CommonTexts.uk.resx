@@ -444,6 +444,15 @@
   <data name="campaigns.campaign.no_profitable_recipients" xml:space="preserve">
     <value>Жоден одержувач не має додатної очікуваної цінності після вартості контакту, тому нікого таргетувати.</value>
   </data>
+  <data name="campaigns.campaign.scheduled_at_in_past" xml:space="preserve">
+    <value>Запланований час відправки має бути в майбутньому.</value>
+  </data>
+  <data name="campaigns.campaign.scheduled_at_too_far" xml:space="preserve">
+    <value>Запланований час відправки занадто далеко в майбутньому.</value>
+  </data>
+  <data name="campaigns.campaign.copy_name_format" xml:space="preserve">
+    <value>{0} (Копія)</value>
+  </data>
   <data name="campaigns.send.mail_unavailable" xml:space="preserve">
     <value>Поштовий сервер не прийняв з'єднання. Відправку буде повторено.</value>
   </data>

@@ -1,3 +1,4 @@
+import { LIMITS } from "@/constants/limits";
 import { CAMPAIGN_STATUSES, toNumber } from "@/features/campaigns/types";
 import type { CampaignProgress } from "@/features/campaigns/types";
 
@@ -41,10 +42,34 @@ export function shouldPollProgress(status: string | undefined): boolean {
   return status === CAMPAIGN_STATUSES.sending;
 }
 
+// A sending campaign polls at the progress pace. A ready campaign with a
+// planned send polls faster as its scheduled instant approaches, so the view
+// picks up the transition to `sending` without a manual refresh.
+export function campaignRefetchInterval(
+  campaign: { status: string; scheduledAt?: string | null } | undefined,
+  nowMs = Date.now(),
+): number | false {
+  if (!campaign) return false;
+  if (shouldPollProgress(campaign.status)) {
+    return LIMITS.campaignProgressPollMs;
+  }
+  if (campaign.status === CAMPAIGN_STATUSES.ready && campaign.scheduledAt) {
+    const scheduledMs = Date.parse(campaign.scheduledAt);
+    if (!Number.isFinite(scheduledMs)) return false;
+    const remaining = scheduledMs - nowMs;
+    return Math.min(
+      LIMITS.campaignScheduledPollMaxMs,
+      Math.max(LIMITS.campaignProgressPollMs, remaining),
+    );
+  }
+  return false;
+}
+
 // Statuses that have a delivery to show.
 export function hasDelivery(status: string): boolean {
   return (
     status === CAMPAIGN_STATUSES.sending ||
+    status === CAMPAIGN_STATUSES.paused ||
     status === CAMPAIGN_STATUSES.completed ||
     status === CAMPAIGN_STATUSES.failed ||
     status === CAMPAIGN_STATUSES.cancelled

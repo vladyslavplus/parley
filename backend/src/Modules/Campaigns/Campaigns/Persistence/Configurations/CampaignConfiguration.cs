@@ -9,6 +9,8 @@ namespace Parley.Campaigns.Persistence.Configurations;
 /// <summary>Mapping of <see cref="Campaign"/>.</summary>
 public sealed class CampaignConfiguration : IEntityTypeConfiguration<Campaign>
 {
+    private static readonly string DueScheduledFilter = $"status = '{CampaignStatuses.Ready}' AND scheduled_at IS NOT NULL";
+
     public void Configure(EntityTypeBuilder<Campaign> builder)
     {
         builder.ToTable(CampaignsSchemaNames.CampaignsTable);
@@ -21,11 +23,14 @@ public sealed class CampaignConfiguration : IEntityTypeConfiguration<Campaign>
         builder.Property(campaign => campaign.TargetingModelName).HasMaxLength(CampaignsLimits.NameMaximumLength);
         builder.Property(campaign => campaign.TargetingModelVersion).HasMaxLength(CampaignsLimits.TargetingModelVersionMaximumLength);
         builder.Property(campaign => campaign.TargetingProvenance).HasMaxLength(CampaignsLimits.TargetingProvenanceMaximumLength);
-        foreach (var instant in new[] { nameof(Campaign.PrepareAsOf), nameof(Campaign.AudienceFrozenAt), nameof(Campaign.ScheduledAt), nameof(Campaign.StartedAt), nameof(Campaign.CompletedAt) })
+        foreach (var instant in new[] { nameof(Campaign.PrepareAsOf), nameof(Campaign.AudienceFrozenAt), nameof(Campaign.ScheduledAt), nameof(Campaign.StartedAt), nameof(Campaign.PausedAt), nameof(Campaign.CompletedAt) })
         {
             builder.Property(instant).HasColumnType("timestamptz").HasConversion(CampaignsUtcValueConverters.Optional);
         }
 
         builder.HasTenantIndex(CampaignsSchemaNames.CampaignListIndex, nameof(Campaign.Name), nameof(Campaign.Id));
+        builder.HasIndex(campaign => campaign.ScheduledAt)
+            .HasDatabaseName(CampaignsSchemaNames.CampaignDueScheduledIndex)
+            .HasFilter(DueScheduledFilter);
     }
 }

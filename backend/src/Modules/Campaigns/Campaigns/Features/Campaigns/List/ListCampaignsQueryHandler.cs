@@ -33,7 +33,9 @@ public sealed class ListCampaignsQueryHandler(CampaignsDbContext dbContext)
             EF.Property<uint>(campaign, PersistenceConstants.XminPropertyName),
             campaign.TemplateId,
             campaign.SegmentId,
-            campaign.Source),
+            campaign.Source,
+            campaign.ScheduledAt,
+            campaign.PausedAt),
         campaign.CreatedAt);
 
     public async ValueTask<Result<KeysetCursorPage<CampaignSummaryView>>> Handle(ListCampaignsQuery query, CancellationToken cancellationToken)

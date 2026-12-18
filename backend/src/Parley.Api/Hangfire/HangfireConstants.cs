@@ -23,6 +23,8 @@ public static class HangfireConstants
 
     public const string CampaignSendRecoveryJobName = "campaigns-send-recovery";
 
+    public const string CampaignScheduleSweepJobName = "campaigns-schedule-sweep";
+
     public const string CampaignPrepareRecoveryJobName = "campaigns-prepare-recovery";
 
     public const string CampaignAttributionSweepJobName = "campaigns-attribution-daily";

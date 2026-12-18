@@ -1,9 +1,12 @@
 using Mediator;
 using Microsoft.EntityFrameworkCore;
+using Parley.Campaigns.Contracts.Audit;
 using Parley.Campaigns.Contracts.Errors;
 using Parley.Campaigns.Domain.Campaigns;
 using Parley.Campaigns.Features.Campaigns.Shared;
 using Parley.Campaigns.Persistence;
+using Parley.SharedKernel.Outbox.Audit;
+using Parley.SharedKernel.Outbox.Publishing;
 using Parley.SharedKernel.Results;
 using Parley.SharedKernel.Tenancy.Abstractions;
 
@@ -13,6 +16,7 @@ public sealed class StartCampaignCommandHandler(
     CampaignsDbContext dbContext,
     ITenantContext tenantContext,
     ICurrentUser currentUser,
+    IModuleOutbox<CampaignsDbContext> outbox,
     CampaignSendScheduler scheduler,
     TimeProvider timeProvider) : IRequestHandler<StartCampaignCommand, Result<CampaignView>>
 {
@@ -44,12 +48,21 @@ public sealed class StartCampaignCommandHandler(
                 .SetProperty(campaign => campaign.Status, CampaignStatuses.Sending)
                 .SetProperty(campaign => campaign.StartedAt, now.UtcDateTime)
                 .SetProperty(campaign => campaign.StartedBy, (Guid?)userId)
+                .SetProperty(campaign => campaign.ScheduledAt, (DateTime?)null)
+                .SetProperty(campaign => campaign.ScheduledBy, (Guid?)null)
                 .SetProperty(campaign => campaign.UpdatedAt, now.UtcDateTime), cancellationToken);
         if (updated == 0)
         {
             return Result<CampaignView>.Failure(Error.Conflict(CampaignsErrorCodes.CampaignInvalidState));
         }
 
+        outbox.AddAuditRecorded(
+            userId,
+            tenantContext.OrganizationId,
+            CampaignsAuditActions.CampaignStarted,
+            timeProvider,
+            CampaignsAuditTargetTypes.Campaign,
+            command.Id);
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 

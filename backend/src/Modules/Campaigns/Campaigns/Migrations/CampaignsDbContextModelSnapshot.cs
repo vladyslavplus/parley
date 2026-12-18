@@ -335,6 +335,10 @@ namespace Parley.Campaigns.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("name");
 
+                    b.Property<DateTime?>("PausedAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("paused_at");
+
                     b.Property<DateTime?>("PrepareAsOf")
                         .HasColumnType("timestamptz")
                         .HasColumnName("prepare_as_of");
@@ -342,6 +346,10 @@ namespace Parley.Campaigns.Migrations
                     b.Property<DateTime?>("ScheduledAt")
                         .HasColumnType("timestamptz")
                         .HasColumnName("scheduled_at");
+
+                    b.Property<Guid?>("ScheduledBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scheduled_by");
 
                     b.Property<Guid?>("SegmentId")
                         .HasColumnType("uuid")
@@ -395,6 +403,10 @@ namespace Parley.Campaigns.Migrations
                     b.Property<Guid>("TemplateId")
                         .HasColumnType("uuid")
                         .HasColumnName("template_id");
+
+                    b.HasIndex("ScheduledAt")
+                        .HasDatabaseName("ix_campaigns_due_scheduled")
+                        .HasFilter("status = 'ready' AND scheduled_at IS NOT NULL");
 
                     b.HasIndex("OrganizationId", "Name", "Id")
                         .HasDatabaseName("ix_campaigns_organization_id_name_id");

@@ -5,14 +5,20 @@ using Parley.Api.Controllers.Common;
 using Parley.Api.Idempotency;
 using Parley.Api.Localization;
 using Parley.Campaigns.Domain.Campaigns;
+using Parley.Campaigns.Features.Campaigns.Cancel;
+using Parley.Campaigns.Features.Campaigns.Copy;
 using Parley.Campaigns.Features.Campaigns.Create;
+using Parley.Campaigns.Features.Campaigns.Delete;
 using Parley.Campaigns.Features.Campaigns.Get;
 using Parley.Campaigns.Features.Campaigns.List;
+using Parley.Campaigns.Features.Campaigns.Pause;
 using Parley.Campaigns.Features.Campaigns.Prepare;
 using Parley.Campaigns.Features.Campaigns.Progress;
 using Parley.Campaigns.Features.Campaigns.Recipients;
 using Parley.Campaigns.Features.Campaigns.Results;
+using Parley.Campaigns.Features.Campaigns.Resume;
 using Parley.Campaigns.Features.Campaigns.Review;
+using Parley.Campaigns.Features.Campaigns.Schedule;
 using Parley.Campaigns.Features.Campaigns.Shared;
 using Parley.Campaigns.Features.Campaigns.Start;
 using Parley.Campaigns.Features.Campaigns.TestSend;
@@ -133,6 +139,83 @@ public sealed class CampaignsController(IMediator mediator, ErrorTextLocalizer e
     {
         var result = await mediator.Send(new StartCampaignCommand(id), cancellationToken);
         return FromResult(result, Accepted);
+    }
+
+    [HttpPost(CampaignsRoutes.CampaignCancel)]
+    [CampaignsIdempotencyKey]
+    [RequiresPermission(Permissions.CampaignsManage)]
+    [ProducesResponseType<CampaignView>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Cancel(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await mediator.Send(new CancelCampaignCommand(id), cancellationToken);
+        return FromResult(result, Ok);
+    }
+
+    [HttpPost(CampaignsRoutes.CampaignPause)]
+    [CampaignsIdempotencyKey]
+    [RequiresPermission(Permissions.CampaignsSend)]
+    [ProducesResponseType<CampaignView>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Pause(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await mediator.Send(new PauseCampaignCommand(id), cancellationToken);
+        return FromResult(result, Ok);
+    }
+
+    [HttpPost(CampaignsRoutes.CampaignResume)]
+    [CampaignsIdempotencyKey]
+    [RequiresPermission(Permissions.CampaignsSend)]
+    [ProducesResponseType<CampaignView>(StatusCodes.Status202Accepted)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Resume(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await mediator.Send(new ResumeCampaignCommand(id), cancellationToken);
+        return FromResult(result, Accepted);
+    }
+
+    [HttpDelete(CampaignsRoutes.CampaignById)]
+    [RequiresPermission(Permissions.CampaignsManage)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await mediator.Send(new DeleteCampaignCommand(id), cancellationToken);
+        return FromResult(result);
+    }
+
+    [HttpPost(CampaignsRoutes.CampaignCopy)]
+    [CampaignsIdempotencyKey]
+    [RequiresPermission(Permissions.CampaignsManage)]
+    [ProducesResponseType<CampaignView>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Copy(Guid id, [FromBody] CopyCampaignRequest? request, CancellationToken cancellationToken)
+    {
+        var result = await mediator.Send(new CopyCampaignCommand(id, request?.Name), cancellationToken);
+        return FromResult(result, view => Created($"{CampaignsRoutes.Campaigns}/{view.Id:D}", view));
+    }
+
+    [HttpPut(CampaignsRoutes.CampaignSchedule)]
+    [RequiresPermission(Permissions.CampaignsSend)]
+    [ProducesResponseType<CampaignView>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Schedule(Guid id, [FromBody] ScheduleCampaignRequest? request, CancellationToken cancellationToken)
+    {
+        var result = await mediator.Send(new ScheduleCampaignCommand(id, request?.ScheduledAt), cancellationToken);
+        return FromResult(result, Ok);
     }
 
     [HttpGet(CampaignsRoutes.CampaignProgress)]

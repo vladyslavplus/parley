@@ -15,7 +15,7 @@ namespace Parley.Campaigns.Features.Campaigns.Results;
 /// <param name="WindowEndsAt">Completion plus the window length: the instant the result becomes final.</param>
 /// <param name="ComputedAt">When the attribution job last computed the figures; null when it never ran.</param>
 /// <param name="Simulated">True when the window holds simulated orders. The UI labels the campaign as a demo with a simulated effect.</param>
-/// <param name="Verdict"><c>measurable_lift</c>, <c>no_measurable_effect</c>, <c>unreliable</c> (final, but the sample ratio alarms, so no conclusion is drawn) or <c>too_early</c> (not final yet).</param>
+/// <param name="Verdict"><c>measurable_lift</c>, <c>harmful</c> (final, and the interval of the lift lies entirely below zero), <c>no_measurable_effect</c>, <c>unreliable</c> (final, but the sample ratio alarms, so no conclusion is drawn) or <c>too_early</c> (not final yet).</param>
 /// <param name="SrmWarning">True when the sample ratio check alarms: a final result is then labeled <c>unreliable</c>.</param>
 /// <param name="HoldoutShareBps">Share of the audience in the holdout.</param>
 /// <param name="Treatment">The treatment arm.</param>

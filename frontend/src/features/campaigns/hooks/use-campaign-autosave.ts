@@ -123,6 +123,8 @@ export function useCampaignAutosave(draft: CampaignDraft, initial?: Campaign) {
     error,
     campaignId,
     flush: () => queue.flush(),
+    // Stops pending saves once the draft is copied, cancelled or deleted.
+    dispose: () => queue.dispose(),
     retry: () => {
       if (isSaveable(draft)) queue.schedule(draft);
       return queue.flush();

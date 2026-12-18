@@ -168,6 +168,19 @@ function VerdictText({
       </p>
     );
   }
+  if (view.verdict === RESULT_VERDICTS.harmful) {
+    return (
+      <p>
+        {t("harmful", {
+          treatment: treatmentRate === null ? "—" : plain.format(treatmentRate),
+          holdout: holdoutRate === null ? "—" : plain.format(holdoutRate),
+          lift: points.format(lift),
+          low: points.format(low),
+          high: points.format(high),
+        })}
+      </p>
+    );
+  }
   return (
     <p>
       {t("noMeasurableEffect", {

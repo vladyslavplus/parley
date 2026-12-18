@@ -7,6 +7,7 @@ using Parley.Campaigns.Features.Campaigns.Attribution;
 using Parley.Campaigns.Features.Campaigns.Attribution.Refresh;
 using Parley.Campaigns.Features.Campaigns.Dispatch.Job;
 using Parley.Campaigns.Features.Campaigns.Prepare;
+using Parley.Campaigns.Features.Campaigns.Schedule;
 using Parley.Campaigns.Options;
 using Parley.Crm.Exports;
 using Parley.Crm.Imports;
@@ -34,6 +35,7 @@ public sealed class HangfireSchemaInitializer(
     IOptions<DatabaseOptions> databaseOptions,
     IOptions<CampaignsSendOptions> campaignSendOptions,
     IOptions<CampaignsPrepareOptions> campaignPrepareOptions,
+    IOptions<CampaignsScheduleOptions> campaignScheduleOptions,
     IRecurringJobManager recurringJobs,
     TimeProvider timeProvider,
     ILogger<HangfireSchemaInitializer> logger) : IHostedService
@@ -266,6 +268,21 @@ public sealed class HangfireSchemaInitializer(
             logger.LogWarning(
                 exception,
                 "Recurring campaign prepare recovery registration was deferred until the database is available.");
+        }
+
+        try
+        {
+            recurringJobs.AddOrUpdate(
+                HangfireConstants.CampaignScheduleSweepJobName,
+                Job.FromExpression<CampaignScheduleSweepJob>(job => job.ExecuteAsync(null, CancellationToken.None)),
+                IntervalCron(campaignScheduleOptions.Value.SweepInterval),
+                new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(
+                exception,
+                "Recurring campaign schedule sweep registration was deferred until the database is available.");
         }
     }
 

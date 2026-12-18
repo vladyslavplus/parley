@@ -198,7 +198,14 @@
       "crm_order_webhook_updated": "Оновлено вебхук замовлень",
       "crm_order_webhook_deleted": "Видалено вебхук замовлень",
       "insights_ml_settings_changed": "Змінено налаштування ML",
-      "insights_clv_refit_started": "Запущено перенавчання CLV"
+      "insights_clv_refit_started": "Запущено перенавчання CLV",
+      "campaigns_campaign_started": "Кампанію запущено",
+      "campaigns_campaign_cancelled": "Кампанію скасовано",
+      "campaigns_campaign_paused": "Кампанію призупинено",
+      "campaigns_campaign_resumed": "Кампанію відновлено",
+      "campaigns_campaign_scheduled": "Кампанію заплановано",
+      "campaigns_campaign_deleted": "Кампанію видалено",
+      "campaigns_campaign_copied": "Кампанію скопійовано"
     },
     "invalidDateRange": "Початкова дата не може бути пізнішою за кінцеву дату.",
     "empty": "Подій ще немає.",

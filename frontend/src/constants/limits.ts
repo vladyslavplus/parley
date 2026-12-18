@@ -94,6 +94,9 @@ export const LIMITS = {
   // Delivery progress and the status of a sending campaign are polled at this
   // pace until the campaign leaves `sending`.
   campaignProgressPollMs: 2000,
+  // A ready campaign with a planned send is polled at most this often while
+  // waiting for its scheduled instant.
+  campaignScheduledPollMaxMs: 60_000,
   // After "refresh results" the figures are polled until they are recomputed,
   // for at most this long.
   resultsRefreshPollMs: 2000,

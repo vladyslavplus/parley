@@ -23,6 +23,10 @@ const campaign: Campaign = {
   targetingModelName: null,
   targetingModelVersion: null,
   targetingProvenance: null,
+  scheduledAt: null,
+  pausedAt: null,
+  startedAt: null,
+  completedAt: null,
   version: "42",
   source: "user",
 };

@@ -444,6 +444,15 @@
   <data name="campaigns.campaign.no_profitable_recipients" xml:space="preserve">
     <value>No recipient has a positive expected value after contact cost, so there is nobody to target.</value>
   </data>
+  <data name="campaigns.campaign.scheduled_at_in_past" xml:space="preserve">
+    <value>The scheduled send time must be in the future.</value>
+  </data>
+  <data name="campaigns.campaign.scheduled_at_too_far" xml:space="preserve">
+    <value>The scheduled send time is too far in the future.</value>
+  </data>
+  <data name="campaigns.campaign.copy_name_format" xml:space="preserve">
+    <value>{0} (Copy)</value>
+  </data>
   <data name="campaigns.send.mail_unavailable" xml:space="preserve">
     <value>The mail server did not accept the connection. The send will be retried.</value>
   </data>

@@ -5,7 +5,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using Parley.Api.Controllers.Campaigns;
+using Parley.Campaigns.Contracts.Results;
 using Parley.Campaigns.Domain.Campaigns;
+using Parley.Campaigns.Domain.Lift;
 using Parley.Campaigns.Domain.Recipients;
 using Parley.Campaigns.Features.Campaigns.Attribution;
 using Parley.Campaigns.Features.Campaigns.Recipients;
@@ -20,6 +22,7 @@ using Parley.IntegrationTests.Identity.Support;
 using Parley.IntegrationTests.Infrastructure.Auth;
 using Parley.IntegrationTests.Infrastructure.Fixtures;
 using Parley.IntegrationTests.Infrastructure.Hosting;
+using Parley.SharedKernel.Tenancy.Abstractions;
 using Xunit;
 
 namespace Parley.IntegrationTests.Campaigns.Attribution;
@@ -95,6 +98,8 @@ public sealed class CampaignAttributionTests(PostgresFixture postgres, MailpitFi
     private const string VerdictTooEarly = "too_early";
 
     private const string VerdictNoMeasurableEffect = "no_measurable_effect";
+
+    private const string VerdictHarmful = "harmful";
 
     private const string ParameterCampaign = "campaign";
 
@@ -225,6 +230,35 @@ public sealed class CampaignAttributionTests(PostgresFixture postgres, MailpitFi
         results.GetProperty(IsFinalProperty).GetBoolean().Should().BeTrue();
         results.GetProperty(VerdictProperty).GetString().Should().Be(VerdictNoMeasurableEffect);
         results.GetProperty(LiftProperty).GetDouble().Should().Be(0d);
+    }
+
+    [Fact]
+    public async Task ClosedWindow_WithTreatmentConvertingLess_IsHarmful()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var (organizationId, admin, campaignId) = await SendCampaignAsync(token);
+        var recipients = await CampaignSendHarness.ReadRecipientsAsync(_connectionString, campaignId, token);
+        var holdout = recipients.Where(row => row.Arm == HoldoutArm).Select(row => row.ContactId).ToList();
+        holdout.Should().NotBeEmpty();
+        var sentAt = await ReadStartedAtAsync(campaignId, token);
+
+        // Every holdout recipient converts and no treatment recipient converts, so the interval of the lift lies below zero.
+        foreach (var contactId in holdout)
+        {
+            await InsertOrderAsync(organizationId, contactId, sentAt + OneDay, token);
+        }
+
+        _factory.Clock.Advance(ClosedWindowAdvance);
+        await RunAttributionAsync(organizationId, campaignId, token);
+
+        var results = await GetResultsAsync(admin, campaignId, token);
+        results.GetProperty(VerdictProperty).GetString().Should().Be(VerdictHarmful);
+
+        using var scope = _factory.Services.CreateScope();
+        scope.ServiceProvider.GetRequiredService<IMutableTenantContext>().Set(organizationId);
+        var latest = await scope.ServiceProvider.GetRequiredService<ICampaignResultsReader>().FindLatestCompletedAsync(token);
+        latest.Should().NotBeNull();
+        latest!.Verdict.Should().Be(LiftVerdict.Harmful);
     }
 
     /// <summary>

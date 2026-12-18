@@ -5,7 +5,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import crmEn from "../../../../messages/en/crm.json";
 import settingsEn from "../../../../messages/en/settings.json";
+import settingsUk from "../../../../messages/uk/settings.json";
 import tableEn from "../../../../messages/en/table.json";
+import {
+  AUDIT_ACTIONS,
+  auditActionMessageKey,
+} from "@/constants/audit-actions";
 import { displayTimeZone } from "@/lib/time-zones";
 
 const OCCURRED_AT = "2026-06-01T22:30:00Z";
@@ -64,6 +69,36 @@ describe("audit timestamps", () => {
     renderPanel();
     // 22:30 UTC is 18:30 in New York (summer time).
     expect(screen.getByText(/6:30:00\sPM/)).toBeInTheDocument();
+  });
+});
+
+describe("audit action labels", () => {
+  it("localizes every known action in English and Ukrainian", () => {
+    for (const code of AUDIT_ACTIONS) {
+      const key = auditActionMessageKey(code);
+      expect(settingsEn.audit.actions).toHaveProperty(key);
+      expect(settingsUk.audit.actions).toHaveProperty(key);
+    }
+  });
+
+  it("covers the campaign lifecycle actions", () => {
+    for (const code of [
+      "campaigns.campaign.started",
+      "campaigns.campaign.cancelled",
+      "campaigns.campaign.paused",
+      "campaigns.campaign.resumed",
+      "campaigns.campaign.scheduled",
+      "campaigns.campaign.deleted",
+      "campaigns.campaign.copied",
+    ]) {
+      expect(AUDIT_ACTIONS).toContain(code);
+      expect(settingsEn.audit.actions).toHaveProperty(
+        auditActionMessageKey(code),
+      );
+      expect(settingsUk.audit.actions).toHaveProperty(
+        auditActionMessageKey(code),
+      );
+    }
   });
 });
 

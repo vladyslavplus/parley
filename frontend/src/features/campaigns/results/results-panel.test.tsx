@@ -57,6 +57,7 @@ const computed: CampaignResults = {
 };
 
 let current: CampaignResults = results;
+let allowCharts = false;
 
 vi.mock("next-intl", () => ({
   useTranslations: () => (key: string) => key,
@@ -69,10 +70,11 @@ vi.mock("@/features/campaigns/hooks/use-campaign-delivery", () => ({
     refreshing: false,
     refresh: vi.fn(),
   }),
-  // The charts are withheld while provisional or unreliable, so the hook must
-  // not be reached by these tests at all.
+  // The charts are withheld while provisional or unreliable; a final harmful
+  // result is reliable enough to keep them.
   useCampaignResultCharts: () => {
-    throw new Error("charts must stay withheld");
+    if (!allowCharts) throw new Error("charts must stay withheld");
+    return { isPending: true, isError: false, data: undefined };
   },
 }));
 vi.mock("@/features/campaigns/hooks/use-error-text", () => ({
@@ -89,6 +91,7 @@ describe("ResultsPanel", () => {
   afterEach(() => {
     cleanup();
     current = results;
+    allowCharts = false;
   });
 
   it("shows one calm empty state instead of zero figures when nothing is calculated", () => {
@@ -157,5 +160,29 @@ describe("ResultsPanel", () => {
       screen.queryByText("stats.revenueDifference"),
     ).not.toBeInTheDocument();
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  });
+
+  it("shows a final harmful result as an error and keeps its numbers and charts", () => {
+    allowCharts = true;
+    current = {
+      ...computed,
+      windowState: "closed",
+      isFinal: true,
+      verdict: "harmful",
+      lift: -0.04,
+      liftCiLow: -0.07,
+      liftCiHigh: -0.01,
+      pValue: 0.012,
+    };
+    render(<ResultsPanel campaignId="c-1" enabled />);
+
+    const verdict = screen.getByText("harmful");
+    expect(verdict.parentElement).toHaveAttribute("role", "alert");
+    expect(screen.queryByText("noMeasurableEffect")).not.toBeInTheDocument();
+    expect(screen.getByText("stats.difference")).toBeInTheDocument();
+    expect(screen.getByText("stats.interval")).toBeInTheDocument();
+    expect(screen.getByText("stats.pValue")).toBeInTheDocument();
+    expect(screen.getByText("stats.revenueDifference")).toBeInTheDocument();
+    expect(screen.getByRole("img")).toBeInTheDocument();
   });
 });

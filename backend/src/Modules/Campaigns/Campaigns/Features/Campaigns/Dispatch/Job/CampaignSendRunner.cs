@@ -73,6 +73,11 @@ public sealed class CampaignSendRunner(
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (!await IsSendingAsync(campaignId, cancellationToken))
+            {
+                return;
+            }
+
             await claimer.ExpireLeasesAsync(campaignId, cancellationToken);
             var batch = await claimer.ClaimBatchAsync(campaignId, cancellationToken);
             if (batch.Claimed == 0)
@@ -88,16 +93,38 @@ public sealed class CampaignSendRunner(
 
             var profileRows = await profiles.ReadBatchAsync(batch.Sendable.Select(send => send.ContactId).Distinct().ToList(), cancellationToken);
             var profilesByContact = profileRows.ToDictionary(row => row.ContactId);
-            foreach (var send in batch.Sendable)
+            for (var index = 0; index < batch.Sendable.Count; index++)
             {
-                await SendOneAsync(campaignId, send, profilesByContact, compiled.Value!, demo, cancellationToken);
+                var paused = await SendOneAsync(campaignId, batch.Sendable[index], profilesByContact, compiled.Value!, demo, cancellationToken);
+                if (paused)
+                {
+                    await claimer.ReleaseUnsubmittedClaimsAsync(campaignId, RemainingSendIds(batch.Sendable, index), CancellationToken.None);
+                    return;
+                }
             }
         }
 
         await completion.TryCompleteAsync(campaignId, cancellationToken);
     }
 
-    private async Task SendOneAsync(
+    private Task<bool> IsSendingAsync(Guid campaignId, CancellationToken cancellationToken) =>
+        dbContext.Campaigns
+            .AsNoTracking()
+            .AnyAsync(campaign => campaign.Id == campaignId && campaign.Status == CampaignStatuses.Sending, cancellationToken);
+
+    private static List<Guid> RemainingSendIds(IReadOnlyList<ClaimedSend> sendable, int start)
+    {
+        var ids = new List<Guid>(sendable.Count - start);
+        for (var index = start; index < sendable.Count; index++)
+        {
+            ids.Add(sendable[index].SendId);
+        }
+
+        return ids;
+    }
+
+    /// <summary>Sends one claimed mail; returns true when the campaign is paused and the current claim was not submitted.</summary>
+    private async Task<bool> SendOneAsync(
         Guid campaignId,
         ClaimedSend send,
         IReadOnlyDictionary<Guid, CrmRecipientProfileRow> profilesByContact,
@@ -111,7 +138,7 @@ public sealed class CampaignSendRunner(
             || !MailboxAddress.TryParse(send.Address, out _))
         {
             await recorder.MarkFailedAsync(send, CampaignsErrorCodes.SendRecipientUnavailable, CancellationToken.None);
-            return;
+            return false;
         }
 
         var token = tokens.Issue(tenantContext.OrganizationId, campaignId, send.ContactId);
@@ -125,7 +152,12 @@ public sealed class CampaignSendRunner(
         if (!rendered.IsSuccess)
         {
             await recorder.MarkFailedAsync(send, rendered.Error!.Code, CancellationToken.None);
-            return;
+            return false;
+        }
+
+        if (!await IsSendingAsync(campaignId, cancellationToken))
+        {
+            return true;
         }
 
         // The pacer limits the mail server only. The demo sender opens no connection, so its sends are not paced.
@@ -135,10 +167,11 @@ public sealed class CampaignSendRunner(
         }
 
         // The renewal is the submission stamp: a claim whose lease already ended is not submitted, and the expiry sweep
-        // returns it to the pool because no submission was stamped.
-        if (!await claimer.RenewLeaseAsync(send, cancellationToken))
+        // returns it to the pool because no submission was stamped. It also re-checks the campaign is still sending, so
+        // a pause that commits before the renewal stops the mail here.
+        if (!await claimer.RenewLeaseAsync(campaignId, send, cancellationToken))
         {
-            return;
+            return !await IsSendingAsync(campaignId, cancellationToken);
         }
 
         var message = new CampaignMailMessage(
@@ -181,5 +214,7 @@ public sealed class CampaignSendRunner(
                 await recorder.MarkUnknownAsync(send, CampaignsErrorCodes.SendResultUnknown, CancellationToken.None);
                 break;
         }
+
+        return false;
     }
 }
