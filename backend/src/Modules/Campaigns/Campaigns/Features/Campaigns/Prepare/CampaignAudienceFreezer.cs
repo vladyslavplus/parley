@@ -10,7 +10,6 @@ using Parley.Campaigns.Options;
 using Parley.Campaigns.Persistence;
 using Parley.Crm.Contracts.Audience;
 using Parley.Crm.Contracts.Metrics;
-using Parley.Insights.Contracts.Clv;
 using Parley.Insights.Contracts.Scores;
 using Parley.SharedKernel.Tenancy.Abstractions;
 
@@ -29,7 +28,7 @@ public sealed class CampaignAudienceFreezer(
     CampaignsDbContext dbContext,
     ICrmAudienceReader audienceReader,
     IScoreReader scoreReader,
-    IClvSegmentReader clvSegments,
+    SegmentAudienceCompiler audienceCompiler,
     ITenantContext tenantContext,
     IOptions<CampaignsPrepareOptions> prepareOptions,
     TimeProvider timeProvider)
@@ -165,11 +164,9 @@ public sealed class CampaignAudienceFreezer(
         var candidates = new List<CampaignFreezeCandidate>();
         var scores = new Dictionary<Guid, ContactScore>();
 
-        // One RFM day for the whole audience: every batch below reads the same complete day, so the freeze is never half of one day.
+        // One RFM day and one completed run of each needed kind for the whole audience: every batch of the freeze reads
+        // the same pinned inputs, so the audience never mixes two days or two runs.
         var rfmDay = await scoreReader.ReadLatestRfmDayAsync(cancellationToken);
-        var segmentClvRunId = SegmentAudienceRules.NeedsClv(definition)
-            ? await scoreReader.ReadLatestScoringRunAsync(ScoreKinds.Clv, cancellationToken)
-            : null;
 
         // The ML scores come from one completed run, resolved once: every batch below reads that run, so the audience never mixes two runs.
         Guid? scoringRunId = null;
@@ -193,24 +190,37 @@ public sealed class CampaignAudienceFreezer(
                 ?? throw new InvalidOperationException("The pinned scoring run no longer exists.");
         }
 
+        var clvSegmentRunId = SegmentAudienceRules.NeedsClv(definition)
+            ? clvScoringRunId ?? await scoreReader.ReadLatestScoringRunAsync(ScoreKinds.Clv, cancellationToken)
+            : null;
+        var upliftSegmentRunId = SegmentAudienceRules.NeedsUplift(definition)
+            ? expectedValueTargeting || scoreKind == ScoreKinds.Uplift
+                ? scoringRunId
+                : await scoreReader.ReadLatestScoringRunAsync(ScoreKinds.Uplift, cancellationToken)
+            : null;
+        var audienceFilter = await audienceCompiler.CompilePinnedAsync(
+            definition,
+            asOfUtc,
+            rfmDay,
+            clvSegmentRunId,
+            upliftSegmentRunId,
+            cancellationToken);
+
         Guid? afterContactId = null;
         while (true)
         {
-            var batch = await audienceReader.ReadEligibleBatchAsync(afterContactId, CrmCustomerMetricsContract.MaximumBatchSize, cancellationToken);
+            var batch = await audienceReader.ReadEligibleBatchAsync(
+                audienceFilter,
+                afterContactId,
+                CrmCustomerMetricsContract.MaximumBatchSize,
+                cancellationToken);
             if (batch.Count == 0)
             {
                 break;
             }
 
-            var matched = await RfmSegmentFilter.ApplyAsync(
-                batch.Where(row => SegmentAudienceRules.Matches(row, definition, asOfUtc)).ToList(),
-                definition,
-                scoreReader,
-                rfmDay,
-                cancellationToken);
-            matched = await ClvSegmentFilter.ApplyAsync(matched, definition, clvSegments, segmentClvRunId, cancellationToken);
-            var suppression = await ReadSuppressionAsync(matched, cancellationToken);
-            var eligible = matched
+            var suppression = await ReadSuppressionAsync(batch, cancellationToken);
+            var eligible = batch
                 .Where(row => !suppression.Contacts.Contains(row.ContactId)
                     && (row.EmailNormalized is null || !suppression.Emails.Contains(row.EmailNormalized)))
                 .ToList();

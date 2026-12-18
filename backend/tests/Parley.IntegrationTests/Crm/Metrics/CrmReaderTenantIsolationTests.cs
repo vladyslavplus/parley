@@ -56,7 +56,7 @@ public sealed class CrmReaderTenantIsolationTests(PostgresFixture postgres) : IA
         var tenant = scope.ServiceProvider.GetRequiredService<IMutableTenantContext>();
         tenant.Set(_organizationId);
         var audience = await scope.ServiceProvider.GetRequiredService<ICrmAudienceReader>()
-            .ReadEligibleBatchAsync(null, 1000, token);
+            .ReadEligibleBatchAsync(CrmAudienceFilter.Empty, null, 1000, token);
         audience.Select(row => row.ContactId).Should().Equal(_data.ContactIds);
         audience.Should().NotContain(row => row.ContactId == otherContact);
 

@@ -1,3 +1,4 @@
+import { CUSTOM_FIELD_TYPES } from "@/features/crm/types";
 import type { Schemas } from "@/lib/api/schemas";
 
 export type Template = Schemas["TemplateView"];
@@ -10,6 +11,64 @@ export type SegmentSummary = Schemas["SegmentSummaryView"];
 export type SegmentPage = Schemas["KeysetCursorPageOfSegmentSummaryView"];
 export type SegmentPreview = Schemas["SegmentPreviewView"];
 export type SegmentDefinition = Schemas["SegmentDefinition"];
+export type SegmentDefinitionRequest = Schemas["SegmentDefinitionRequest"];
+export type SegmentCustomFieldFilter = Schemas["SegmentCustomFieldFilter"];
+export type SegmentCustomFieldFilterRequest =
+  Schemas["SegmentCustomFieldFilterRequest"];
+
+export const SEGMENT_MATCH_MODES = {
+  all: "all",
+  any: "any",
+} as const;
+export type SegmentMatchMode =
+  (typeof SEGMENT_MATCH_MODES)[keyof typeof SEGMENT_MATCH_MODES];
+export const SEGMENT_MATCH_MODE_LIST = [
+  SEGMENT_MATCH_MODES.all,
+  SEGMENT_MATCH_MODES.any,
+] as const;
+
+export const SEGMENT_CUSTOM_FIELD_OPERATORS = {
+  eq: "eq",
+  neq: "neq",
+  contains: "contains",
+  gt: "gt",
+  gte: "gte",
+  lt: "lt",
+  lte: "lte",
+  isSet: "is_set",
+  isNotSet: "is_not_set",
+} as const;
+export type SegmentCustomFieldOperator =
+  (typeof SEGMENT_CUSTOM_FIELD_OPERATORS)[keyof typeof SEGMENT_CUSTOM_FIELD_OPERATORS];
+export const SEGMENT_CUSTOM_FIELD_OPERATOR_LIST = Object.values(
+  SEGMENT_CUSTOM_FIELD_OPERATORS,
+) as readonly SegmentCustomFieldOperator[];
+
+const { eq, neq, contains, gt, gte, lt, lte, isSet, isNotSet } =
+  SEGMENT_CUSTOM_FIELD_OPERATORS;
+
+const OPERATORS_BY_FIELD_TYPE: Record<
+  string,
+  readonly SegmentCustomFieldOperator[]
+> = {
+  [CUSTOM_FIELD_TYPES.text]: [eq, neq, contains, isSet, isNotSet],
+  [CUSTOM_FIELD_TYPES.number]: [eq, neq, gt, gte, lt, lte, isSet, isNotSet],
+  [CUSTOM_FIELD_TYPES.date]: [eq, neq, gt, gte, lt, lte, isSet, isNotSet],
+  [CUSTOM_FIELD_TYPES.boolean]: [eq, neq, isSet, isNotSet],
+  [CUSTOM_FIELD_TYPES.select]: [eq, neq, isSet, isNotSet],
+};
+
+// The operators a contact custom field of this type accepts, in menu order.
+export function operatorsForFieldType(
+  fieldType: string,
+): readonly SegmentCustomFieldOperator[] {
+  return OPERATORS_BY_FIELD_TYPE[fieldType] ?? [];
+}
+
+// True when the operator compares against a value; `is_set`/`is_not_set` do not.
+export function operatorRequiresValue(operator: string): boolean {
+  return operator !== isSet && operator !== isNotSet;
+}
 
 export type Campaign = Schemas["CampaignView"];
 export type CampaignReview = Schemas["CampaignReviewView"];

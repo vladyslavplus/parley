@@ -44,6 +44,8 @@ public sealed class DealConfiguration : IEntityTypeConfiguration<Deal>
         builder.HasTenantIndex(CrmSchemaNames.DealNameIndex, nameof(Deal.TitleNormalized), nameof(Deal.Id));
         builder.HasTenantIndex(CrmSchemaNames.DealAmountIndex, nameof(Deal.Amount), nameof(Deal.Id));
         builder.HasTenantIndex(CrmSchemaNames.DealCreatedIndex, nameof(Deal.CreatedAt), nameof(Deal.Id));
+        builder.HasTenantIndex(CrmSchemaNames.DealContactStageIndex, nameof(Deal.ContactId), nameof(Deal.StageId))
+            .HasFilter(CrmSql.DealContactStageFilter);
         builder.HasIndex(CrmSchemaNames.SearchVectorProperty)
             .HasDatabaseName(CrmSchemaNames.DealSearchIndex)
             .HasMethod(CrmSchemaNames.GinMethod);

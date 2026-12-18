@@ -10,7 +10,6 @@ using Parley.Campaigns.Persistence;
 using Parley.Crm.Contracts.Audience;
 using Parley.Crm.Contracts.Metrics;
 using Parley.Identity.Contracts.Authorization;
-using Parley.Insights.Contracts.Clv;
 using Parley.Insights.Contracts.Scores;
 using Parley.SharedKernel.Results;
 using Parley.SharedKernel.Tenancy.Abstractions;
@@ -24,7 +23,7 @@ public sealed class PrepareCampaignCommandHandler(
     IPermissionChecker permissions,
     IScoreReader scoreReader,
     ICrmAudienceReader audienceReader,
-    IClvSegmentReader clvSegments,
+    SegmentAudienceCompiler audienceCompiler,
     CampaignPrepareScheduler scheduler,
     TimeProvider timeProvider)
     : IRequestHandler<PrepareCampaignCommand, Result<CampaignView>>
@@ -82,6 +81,12 @@ public sealed class PrepareCampaignCommandHandler(
                 && !await scoreReader.HasScoresAsync(ScoreKinds.Clv, cancellationToken))
             {
                 return Result<CampaignView>.Failure(Error.Validation(CampaignsErrorCodes.SegmentClvNotAvailable));
+            }
+
+            if (SegmentAudienceRules.NeedsUplift(definition)
+                && !await scoreReader.HasScoresAsync(ScoreKinds.Uplift, cancellationToken))
+            {
+                return Result<CampaignView>.Failure(Error.Validation(CampaignsErrorCodes.SegmentUpliftNotAvailable));
             }
         }
 
@@ -143,76 +148,76 @@ public sealed class PrepareCampaignCommandHandler(
 
         var clvRunId = await scoreReader.ReadLatestScoringRunAsync(ScoreKinds.Clv, cancellationToken);
         var economics = await scoreReader.ReadExpectedValueEconomicsAsync(cancellationToken);
-        var segmentClvRunId = SegmentAudienceRules.NeedsClv(definition) ? clvRunId : null;
         var rfmDay = await scoreReader.ReadLatestRfmDayAsync(cancellationToken);
         var asOfUtc = timeProvider.GetUtcNow().UtcDateTime;
+        var audienceFilter = await audienceCompiler.CompilePinnedAsync(
+            definition,
+            asOfUtc,
+            rfmDay,
+            clvRunId,
+            upliftRunId,
+            cancellationToken);
         var nonDndCount = 0;
         var positiveCount = 0;
         Guid? afterContactId = null;
         while (true)
         {
-            var batch = await audienceReader.ReadEligibleBatchAsync(afterContactId, CrmCustomerMetricsContract.MaximumBatchSize, cancellationToken);
+            var batch = await audienceReader.ReadEligibleBatchAsync(
+                audienceFilter,
+                afterContactId,
+                CrmCustomerMetricsContract.MaximumBatchSize,
+                cancellationToken);
             if (batch.Count == 0)
             {
                 break;
             }
 
-            var matched = await RfmSegmentFilter.ApplyAsync(
-                batch.Where(row => SegmentAudienceRules.Matches(row, definition, asOfUtc)).ToList(),
-                definition,
-                scoreReader,
-                rfmDay,
-                cancellationToken);
-            matched = await ClvSegmentFilter.ApplyAsync(matched, definition, clvSegments, segmentClvRunId, cancellationToken);
-            if (matched.Count > 0)
+            var contactIds = batch.Select(row => row.ContactId).ToList();
+            var emails = batch
+                .Where(row => row.EmailNormalized is not null)
+                .Select(row => row.EmailNormalized!)
+                .Distinct()
+                .ToList();
+            var suppressed = await dbContext.Suppressions.AsNoTracking()
+                .Where(suppression => (suppression.ContactId != null && contactIds.Contains(suppression.ContactId.Value))
+                    || emails.Contains(suppression.EmailNormalized))
+                .Select(suppression => new { suppression.ContactId, suppression.EmailNormalized })
+                .ToListAsync(cancellationToken);
+            var suppressedContacts = suppressed
+                .Where(row => row.ContactId is not null)
+                .Select(row => row.ContactId!.Value)
+                .ToHashSet();
+            var suppressedEmails = suppressed.Select(row => row.EmailNormalized).ToHashSet();
+            var eligible = batch
+                .Where(row => !suppressedContacts.Contains(row.ContactId)
+                    && (row.EmailNormalized is null || !suppressedEmails.Contains(row.EmailNormalized)))
+                .ToList();
+            if (eligible.Count > 0)
             {
-                var contactIds = matched.Select(row => row.ContactId).ToList();
-                var emails = matched
-                    .Where(row => row.EmailNormalized is not null)
-                    .Select(row => row.EmailNormalized!)
-                    .Distinct()
-                    .ToList();
-                var suppressed = await dbContext.Suppressions.AsNoTracking()
-                    .Where(suppression => (suppression.ContactId != null && contactIds.Contains(suppression.ContactId.Value))
-                        || emails.Contains(suppression.EmailNormalized))
-                    .Select(suppression => new { suppression.ContactId, suppression.EmailNormalized })
-                    .ToListAsync(cancellationToken);
-                var suppressedContacts = suppressed
-                    .Where(row => row.ContactId is not null)
-                    .Select(row => row.ContactId!.Value)
-                    .ToHashSet();
-                var suppressedEmails = suppressed.Select(row => row.EmailNormalized).ToHashSet();
-                var eligible = matched
-                    .Where(row => !suppressedContacts.Contains(row.ContactId)
-                        && (row.EmailNormalized is null || !suppressedEmails.Contains(row.EmailNormalized)))
-                    .ToList();
-                if (eligible.Count > 0)
+                var expectedValues = await scoreReader.ReadExpectedValuesAsync(
+                    eligible.Select(row => row.ContactId).ToList(),
+                    rfmDay,
+                    upliftRunId,
+                    clvRunId,
+                    economics,
+                    cancellationToken);
+                foreach (var row in eligible)
                 {
-                    var expectedValues = await scoreReader.ReadExpectedValuesAsync(
-                        eligible.Select(row => row.ContactId).ToList(),
-                        rfmDay,
-                        upliftRunId,
-                        clvRunId,
-                        economics,
-                        cancellationToken);
-                    foreach (var row in eligible)
+                    if (!expectedValues.TryGetValue(row.ContactId, out var score))
                     {
-                        if (!expectedValues.TryGetValue(row.ContactId, out var score))
-                        {
-                            nonDndCount++;
-                            continue;
-                        }
-
-                        if (score.Segment == UpliftSegmentNames.DoNotDisturb)
-                        {
-                            continue;
-                        }
-
                         nonDndCount++;
-                        if (score.Value > 0m)
-                        {
-                            positiveCount++;
-                        }
+                        continue;
+                    }
+
+                    if (score.Segment == UpliftSegmentNames.DoNotDisturb)
+                    {
+                        continue;
+                    }
+
+                    nonDndCount++;
+                    if (score.Value > 0m)
+                    {
+                        positiveCount++;
                     }
                 }
             }

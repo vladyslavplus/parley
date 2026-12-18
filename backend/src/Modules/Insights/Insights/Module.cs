@@ -60,6 +60,7 @@ public static class Module
         services.AddMemoryCache();
 
         services.AddScoped<IScoreReader, InsightsScoreReader>();
+        services.AddScoped<ISegmentScoreMembershipReader, InsightsSegmentScoreMembershipReader>();
         services.AddScoped<IRfmSegmentReader, InsightsRfmSegmentReader>();
         services.AddScoped<IClvSegmentReader, InsightsClvSegmentReader>();
         services.AddScoped<IPriorityReader, InsightsPriorityReader>();

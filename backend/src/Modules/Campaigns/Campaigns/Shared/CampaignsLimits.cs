@@ -36,6 +36,21 @@ public static class CampaignsLimits
     /// <summary>Largest recency filter, in days.</summary>
     public const int SegmentDaysSinceLastOrderMaximum = 3650;
 
+    /// <summary>Deepest child group nesting allowed under the root group.</summary>
+    public const int SegmentMaxDepth = 3;
+
+    /// <summary>Most child groups one rule group lists.</summary>
+    public const int SegmentMaxGroupsPerLevel = 10;
+
+    /// <summary>Most groups in one segment definition tree, including the root.</summary>
+    public const int SegmentMaxTotalNodes = 25;
+
+    /// <summary>Most custom field filters one group lists.</summary>
+    public const int SegmentCustomFieldMaximumCount = 20;
+
+    /// <summary>Longest custom field filter value accepted.</summary>
+    public const int SegmentCustomFieldValueMaximumLength = 200;
+
     /// <summary>Contact identifiers returned as the sample of a segment preview.</summary>
     public const int SegmentPreviewSampleSize = 20;
 

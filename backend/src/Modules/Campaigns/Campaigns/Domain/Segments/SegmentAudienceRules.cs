@@ -1,63 +1,68 @@
-using Parley.Crm.Contracts.Audience;
-
 namespace Parley.Campaigns.Domain.Segments;
 
 /// <summary>
-/// The one predicate that decides whether an audience row belongs to a segment. The segment preview counts with it and
-/// the campaign audience freeze uses the same rule, so both agree on the count. Owner, country, tags and recency are
-/// evaluated here; the RFM filter needs insights data and is reported by the callers before any count runs.
+/// Pure inspection helpers of a segment rule tree. The audience itself is filtered in PostgreSQL through the CRM
+/// audience reader; these helpers tell the callers which scores a tree needs and whether a group carries any criterion.
 /// </summary>
 public static class SegmentAudienceRules
 {
-    /// <summary>
-    /// True when <paramref name="row"/> passes every filter of <paramref name="definition"/>. Recency is measured
-    /// from <paramref name="asOfUtc"/>.
-    /// </summary>
-    public static bool Matches(CrmAudienceRow row, SegmentDefinition definition, DateTime asOfUtc)
+    /// <summary>True when the tree sets at least one active criterion or a non-empty subgroup.</summary>
+    public static bool HasAnyCriterion(SegmentDefinition definition)
     {
-        ArgumentNullException.ThrowIfNull(row);
         ArgumentNullException.ThrowIfNull(definition);
 
-        return OwnerMatches(row, definition)
-            && CountryMatches(row, definition)
-            && TagsMatch(row, definition)
-            && RecencyMatches(row, definition, asOfUtc);
+        return definition.OwnerUserIds.Count > 0
+            || definition.CountryCodes.Count > 0
+            || definition.TagIds.Count > 0
+            || definition.RfmSegments.Count > 0
+            || definition.ClvSegments.Count > 0
+            || definition.UpliftSegments.Count > 0
+            || definition.DaysSinceLastOrder is not null
+            || definition.DealStageIds.Count > 0
+            || definition.CustomFields.Count > 0
+            || definition.Groups.Any(HasAnyCriterion);
     }
 
-    /// <summary>True when the definition sets an RFM filter, which needs insights data.</summary>
-    public static bool NeedsRfm(SegmentDefinition definition) => definition.RfmSegments.Count > 0;
-
-    /// <summary>True when the definition sets a CLV segment filter, which needs CLV scores.</summary>
-    public static bool NeedsClv(SegmentDefinition definition) => definition.ClvSegments.Count > 0;
-
-    private static bool OwnerMatches(CrmAudienceRow row, SegmentDefinition definition) =>
-        definition.OwnerUserIds.Count == 0
-        || (row.OwnerUserId is { } owner && definition.OwnerUserIds.Contains(owner));
-
-    private static bool CountryMatches(CrmAudienceRow row, SegmentDefinition definition) =>
-        definition.CountryCodes.Count == 0
-        || (row.CountryIso2 is { } country && definition.CountryCodes.Contains(country, StringComparer.OrdinalIgnoreCase));
-
-    /// <summary>A contact must carry every listed tag.</summary>
-    private static bool TagsMatch(CrmAudienceRow row, SegmentDefinition definition)
+    /// <summary>True when the tree sets an RFM filter, which needs insights data.</summary>
+    public static bool NeedsRfm(SegmentDefinition definition)
     {
-        if (definition.TagIds.Count == 0)
-        {
-            return true;
-        }
-
-        var contactTags = row.TagIds ?? [];
-        return definition.TagIds.All(tag => contactTags.Contains(tag));
+        ArgumentNullException.ThrowIfNull(definition);
+        return definition.RfmSegments.Count > 0 || definition.Groups.Any(NeedsRfm);
     }
 
-    /// <summary>A contact's last order must fall within the last <see cref="SegmentDefinition.DaysSinceLastOrder"/> days.</summary>
-    private static bool RecencyMatches(CrmAudienceRow row, SegmentDefinition definition, DateTime asOfUtc)
+    /// <summary>True when the tree sets a CLV segment filter, which needs CLV scores.</summary>
+    public static bool NeedsClv(SegmentDefinition definition)
     {
-        if (definition.DaysSinceLastOrder is not { } days)
-        {
-            return true;
-        }
+        ArgumentNullException.ThrowIfNull(definition);
+        return definition.ClvSegments.Count > 0 || definition.Groups.Any(NeedsClv);
+    }
 
-        return row.LastOrderAt is { } lastOrder && lastOrder >= asOfUtc.AddDays(-days);
+    /// <summary>True when the tree sets an uplift segment filter, which needs uplift scores.</summary>
+    public static bool NeedsUplift(SegmentDefinition definition)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        return definition.UpliftSegments.Count > 0 || definition.Groups.Any(NeedsUplift);
+    }
+
+    /// <summary>Every custom field filter of the tree in depth-first order, including filters inside subgroups.</summary>
+    public static IReadOnlyList<SegmentCustomFieldFilter> CollectCustomFieldFilters(SegmentDefinition definition)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+
+        var filters = new List<SegmentCustomFieldFilter>();
+        Collect(definition, filters);
+        return filters;
+
+        static void Collect(SegmentDefinition node, List<SegmentCustomFieldFilter> collected)
+        {
+            collected.AddRange(node.CustomFields);
+            foreach (var group in node.Groups)
+            {
+                if (group is not null)
+                {
+                    Collect(group, collected);
+                }
+            }
+        }
     }
 }

@@ -8,16 +8,25 @@ using Parley.SharedKernel.Tenancy.Abstractions;
 
 namespace Parley.Campaigns.Features.Segments.Create;
 
-public sealed class CreateSegmentCommandHandler(CampaignsDbContext dbContext, ITenantContext tenantContext)
+public sealed class CreateSegmentCommandHandler(
+    CampaignsDbContext dbContext,
+    ITenantContext tenantContext,
+    SegmentCustomFieldValidator customFieldValidator)
     : IRequestHandler<CreateSegmentCommand, Result<SegmentView>>
 {
     public async ValueTask<Result<SegmentView>> Handle(CreateSegmentCommand command, CancellationToken cancellationToken)
     {
+        var definition = SegmentDefinitionRules.Normalize(command.Definition);
+        if (await customFieldValidator.ValidateAsync(definition, allowArchived: false, cancellationToken) is { } error)
+        {
+            return Result<SegmentView>.Failure(error);
+        }
+
         var segment = new Segment
         {
             OrganizationId = tenantContext.OrganizationId,
             Name = command.Name.Trim(),
-            Definition = SegmentDefinitionRules.Normalize(command.Definition),
+            Definition = definition,
         };
         dbContext.Segments.Add(segment);
         await dbContext.SaveChangesAsync(cancellationToken);

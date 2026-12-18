@@ -610,6 +610,10 @@ namespace Parley.Crm.Migrations
                     b.HasIndex("OrganizationId", "Amount", "Id")
                         .HasDatabaseName("ix_deals_organization_id_amount_id");
 
+                    b.HasIndex("OrganizationId", "ContactId", "StageId")
+                        .HasDatabaseName("ix_deals_organization_id_contact_id_stage_id")
+                        .HasFilter("\"deleted_at\" IS NULL AND \"contact_id\" IS NOT NULL");
+
                     b.HasIndex("OrganizationId", "CreatedAt", "Id")
                         .HasDatabaseName("ix_deals_organization_id_created_at_id");
 

@@ -408,6 +408,24 @@
   <data name="campaigns.segment.clv_not_available" xml:space="preserve">
     <value>Filter by CLV segment is not available yet.</value>
   </data>
+  <data name="campaigns.segment.uplift_not_available" xml:space="preserve">
+    <value>Filter by uplift segment is not available yet.</value>
+  </data>
+  <data name="campaigns.segment.group_empty" xml:space="preserve">
+    <value>A rule group must contain at least one filter.</value>
+  </data>
+  <data name="campaigns.segment.tree_too_deep" xml:space="preserve">
+    <value>The segment rule groups are too deep or contain too many groups.</value>
+  </data>
+  <data name="campaigns.segment.custom_field_invalid" xml:space="preserve">
+    <value>The custom field filter refers to an unknown or archived contact field.</value>
+  </data>
+  <data name="campaigns.segment.custom_field_operator_invalid" xml:space="preserve">
+    <value>The operator is not supported for this custom field.</value>
+  </data>
+  <data name="campaigns.segment.custom_field_value_invalid" xml:space="preserve">
+    <value>The filter value is not valid for this custom field.</value>
+  </data>
   <data name="campaigns.template.version_conflict" xml:space="preserve">
     <value>The template was changed by someone else. Reload it and try again.</value>
   </data>

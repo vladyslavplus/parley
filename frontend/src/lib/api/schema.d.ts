@@ -13661,26 +13661,55 @@ export interface components {
             title: string;
             subtitle: null | string;
         };
+        /** @description A condition on one contact custom field value. */
+        SegmentCustomFieldFilter: {
+            /** @description Custom field definition key. */
+            key: string;
+            /** @description One of SegmentCustomFieldOperators. */
+            operator: string;
+            /** @description Value the operator compares against; null for operators that need none. */
+            value?: null | string;
+        };
+        /** @description Custom field condition of a segment definition as sent by the client. */
+        SegmentCustomFieldFilterRequest: {
+            /** @description Custom field definition key. */
+            key: null | string;
+            /** @description Filter operator. */
+            operator: null | string;
+            /** @description Value compared against; null for operators that need none. */
+            value: null | string;
+        };
         /**
-         * @description Typed filter tree of a segment. An empty list (or a null day count) leaves that filter open; a contact must pass
-         *     every filter that is set.
+         * @description Typed filter tree of a segment. An empty list (or a null day count) leaves that filter open; within a group every
+         *     filter that is set must pass when string SegmentDefinition.Match is string SegmentMatchModes.All, or at least one when it
+         *     is string SegmentMatchModes.Any. Groups nest with their own match mode.
          */
         SegmentDefinition: {
+            /** @description string SegmentMatchModes.All or string SegmentMatchModes.Any for the criteria of this group. */
+            match?: string;
             /** @description Owners whose contacts match. Empty means any owner, including none. */
             ownerUserIds?: string[];
             /** @description ISO 3166-1 alpha-2 codes whose contacts match. Empty means any country. */
             countryCodes?: string[];
             /** @description Tags a contact must carry; a contact must have every listed tag. */
             tagIds?: string[];
-            /** @description RFM segment names. Not evaluated until the insights module provides RFM data; the preview reports this. */
+            /** @description RFM segment names validated against the known RFM segments. */
             rfmSegments?: string[];
             /** @description CLV segment names. Defaults to an empty list so stored definitions without the field read as open. */
             clvSegments?: string[];
+            /** @description Uplift segment names validated against the known uplift segments. */
+            upliftSegments?: string[];
             /**
              * Format: int32
              * @description Contacts whose last order is at most this many days before the evaluation instant.
              */
             daysSinceLastOrder?: null | number | string;
+            /** @description Deal stages; a contact matches when it has at least one live deal in any listed stage. */
+            dealStageIds?: string[];
+            /** @description Conditions on contact custom field values. */
+            customFields?: components["schemas"]["SegmentCustomFieldFilter"][];
+            /** @description Nested rule groups evaluated with the group's match mode. */
+            groups?: components["schemas"]["SegmentDefinition"][];
         };
         /** @description Filter definition of a segment as sent by the client. Missing lists mean open filters. */
         SegmentDefinitionRequest: {
@@ -13699,6 +13728,16 @@ export interface components {
             daysSinceLastOrder: null | number | string;
             /** @description CLV segment names. */
             clvSegments?: null | string[];
+            /** @description How the group combines its criteria and child groups. */
+            match?: null | string;
+            /** @description Uplift segment names. */
+            upliftSegments?: null | string[];
+            /** @description Deal stages a contact must have a live deal in. */
+            dealStageIds?: null | string[];
+            /** @description Contact custom field conditions. */
+            customFields?: null | components["schemas"]["SegmentCustomFieldFilterRequest"][];
+            /** @description Nested rule groups. */
+            groups?: null | components["schemas"]["SegmentDefinitionRequest"][];
         };
         /**
          * @description Size of the audience a definition selects, and a sample of contact identifiers. The preview carries no contact

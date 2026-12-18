@@ -17,6 +17,12 @@ public static class CampaignsErrorCodes
     public const string SegmentNotFound = "campaigns.segment.not_found";
     public const string SegmentRfmNotAvailable = "campaigns.segment.rfm_not_available";
     public const string SegmentClvNotAvailable = "campaigns.segment.clv_not_available";
+    public const string SegmentUpliftNotAvailable = "campaigns.segment.uplift_not_available";
+    public const string SegmentGroupEmpty = "campaigns.segment.group_empty";
+    public const string SegmentTreeTooDeep = "campaigns.segment.tree_too_deep";
+    public const string SegmentCustomFieldInvalid = "campaigns.segment.custom_field_invalid";
+    public const string SegmentCustomFieldOperatorInvalid = "campaigns.segment.custom_field_operator_invalid";
+    public const string SegmentCustomFieldValueInvalid = "campaigns.segment.custom_field_value_invalid";
     public const string SegmentVersionConflict = "campaigns.segment.version_conflict";
     public const string TestSendRateLimited = "campaigns.test_send.rate_limited";
     public const string CampaignNotFound = "campaigns.campaign.not_found";
