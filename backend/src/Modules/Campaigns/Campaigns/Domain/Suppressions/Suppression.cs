@@ -5,7 +5,8 @@ namespace Parley.Campaigns.Domain.Suppressions;
 /// <summary>An address that must not receive campaign email. Suppressed contacts enter neither arm.</summary>
 public sealed class Suppression : BusinessEntity
 {
-    public Guid ContactId { get; set; }
+    /// <summary>The suppressed CRM contact, or null when the suppression is for an address with no live contact.</summary>
+    public Guid? ContactId { get; set; }
 
     /// <summary>Normalized (lowercase) address the suppression applies to.</summary>
     public string EmailNormalized { get; set; } = string.Empty;

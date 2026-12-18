@@ -205,7 +205,12 @@
       "campaigns_campaign_resumed": "Кампанію відновлено",
       "campaigns_campaign_scheduled": "Кампанію заплановано",
       "campaigns_campaign_deleted": "Кампанію видалено",
-      "campaigns_campaign_copied": "Кампанію скопійовано"
+      "campaigns_campaign_copied": "Кампанію скопійовано",
+      "campaigns_suppression_added": "Додано виключення",
+      "campaigns_suppression_removed": "Вилучено виключення",
+      "campaigns_delivery_webhook_secret_rotated": "Змінено секрет вебхука доставки",
+      "campaigns_delivery_webhook_updated": "Оновлено вебхук доставки",
+      "campaigns_delivery_webhook_deleted": "Видалено вебхук доставки"
     },
     "invalidDateRange": "Початкова дата не може бути пізнішою за кінцеву дату.",
     "empty": "Подій ще немає.",

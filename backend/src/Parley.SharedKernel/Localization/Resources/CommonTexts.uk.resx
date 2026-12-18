@@ -474,6 +474,27 @@
   <data name="campaigns.unsubscribe.token_expired" xml:space="preserve">
     <value>Термін дії цього посилання для відписки минув.</value>
   </data>
+  <data name="campaigns.suppression.not_found" xml:space="preserve">
+    <value>Запис про придушення розсилки не знайдено.</value>
+  </data>
+  <data name="campaigns.suppression.email_invalid" xml:space="preserve">
+    <value>Введіть дійсну адресу електронної пошти для придушення розсилки.</value>
+  </data>
+  <data name="campaigns.suppression.already_exists" xml:space="preserve">
+    <value>Ця адреса електронної пошти вже придушена.</value>
+  </data>
+  <data name="campaigns.suppression.not_removable" xml:space="preserve">
+    <value>Відписані адреси та скарги на спам не можна видалити зі списку виключень.</value>
+  </data>
+  <data name="campaigns.delivery_webhook.not_found" xml:space="preserve">
+    <value>Вебхук доставки не налаштовано.</value>
+  </data>
+  <data name="campaigns.delivery_webhook.unauthorized" xml:space="preserve">
+    <value>Не вдалося автентифікувати запит вебхука доставки.</value>
+  </data>
+  <data name="campaigns.delivery_webhook.payload_invalid" xml:space="preserve">
+    <value>Тіло запиту вебхука доставки недійсне.</value>
+  </data>
   <data name="campaigns.segment.version_conflict" xml:space="preserve">
     <value>Сегмент змінив інший користувач. Оновіть його і спробуйте ще раз.</value>
   </data>

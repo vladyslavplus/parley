@@ -6,6 +6,7 @@ using Parley.Campaigns.Domain.Segments;
 using Parley.Campaigns.Domain.Sends;
 using Parley.Campaigns.Domain.Suppressions;
 using Parley.Campaigns.Domain.Templates;
+using Parley.Campaigns.Domain.Webhooks;
 using Parley.SharedKernel.Idempotency.Persistence;
 using Parley.SharedKernel.Outbox.Mapping;
 using Parley.SharedKernel.Persistence.Conventions;
@@ -33,6 +34,10 @@ public sealed class CampaignsDbContext(DbContextOptions<CampaignsDbContext> opti
     public DbSet<Recipient> Recipients => Set<Recipient>();
 
     public DbSet<Suppression> Suppressions => Set<Suppression>();
+
+    public DbSet<DeliveryWebhook> DeliveryWebhooks => Set<DeliveryWebhook>();
+
+    public DbSet<DeliveryWebhookEvent> DeliveryWebhookEvents => Set<DeliveryWebhookEvent>();
 
     public DbSet<SendRecord> Sends => Set<SendRecord>();
 

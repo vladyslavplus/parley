@@ -138,6 +138,11 @@ export const queryKeys = {
     [...queryKeys.all, "campaigns", "recipients", id, filters] as const,
   campaignReview: (id: string) =>
     [...queryKeys.all, "campaigns", "review", id] as const,
+  deliveryWebhook: () =>
+    [...queryKeys.all, "campaigns", "delivery-webhook"] as const,
+  suppressionsAll: () => [...queryKeys.all, "suppressions"] as const,
+  suppressionsList: (filters?: Record<string, unknown>) =>
+    [...queryKeys.all, "suppressions", "list", filters] as const,
   ordersAll: () => [...queryKeys.all, "orders"] as const,
   orderWebhook: () => [...queryKeys.all, "orders", "webhook"] as const,
   ordersList: (filters?: Record<string, unknown>) =>

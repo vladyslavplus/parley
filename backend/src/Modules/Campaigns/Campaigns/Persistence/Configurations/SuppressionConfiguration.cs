@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Parley.Campaigns.Domain.Suppressions;
 using Parley.Campaigns.Shared;
+using Parley.SharedKernel.Persistence.Conventions;
 
 namespace Parley.Campaigns.Persistence.Configurations;
 
@@ -13,9 +14,10 @@ public sealed class SuppressionConfiguration : IEntityTypeConfiguration<Suppress
         builder.ToTable(CampaignsSchemaNames.SuppressionsTable);
         builder.Property(suppression => suppression.EmailNormalized).HasMaxLength(CampaignsLimits.EmailMaximumLength).IsRequired();
         builder.Property(suppression => suppression.Reason).HasMaxLength(CampaignsLimits.StatusMaximumLength).IsRequired();
-        builder.Property(suppression => suppression.SuppressedAt).HasColumnType("timestamptz");
-        builder.HasIndex(nameof(Suppression.OrganizationId), nameof(Suppression.EmailNormalized))
-            .IsUnique()
-            .HasDatabaseName(CampaignsSchemaNames.SuppressionEmailIndex);
+        builder.Property(suppression => suppression.SuppressedAt)
+            .HasColumnType("timestamptz")
+            .HasConversion(CampaignsUtcValueConverters.Required);
+        builder.HasTenantUniqueIndex(CampaignsSchemaNames.SuppressionEmailIndex, nameof(Suppression.EmailNormalized));
+        builder.HasTenantIndex(CampaignsSchemaNames.SuppressionListIndex, nameof(Suppression.SuppressedAt), nameof(Suppression.Id));
     }
 }

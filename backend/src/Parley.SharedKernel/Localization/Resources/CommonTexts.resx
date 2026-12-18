@@ -474,6 +474,27 @@
   <data name="campaigns.unsubscribe.token_expired" xml:space="preserve">
     <value>This unsubscribe link has expired.</value>
   </data>
+  <data name="campaigns.suppression.not_found" xml:space="preserve">
+    <value>The suppression was not found.</value>
+  </data>
+  <data name="campaigns.suppression.email_invalid" xml:space="preserve">
+    <value>Enter a valid email address to suppress.</value>
+  </data>
+  <data name="campaigns.suppression.already_exists" xml:space="preserve">
+    <value>This email address is already suppressed.</value>
+  </data>
+  <data name="campaigns.suppression.not_removable" xml:space="preserve">
+    <value>Unsubscribed addresses and spam complaints cannot be removed from the suppression list.</value>
+  </data>
+  <data name="campaigns.delivery_webhook.not_found" xml:space="preserve">
+    <value>The delivery webhook is not configured.</value>
+  </data>
+  <data name="campaigns.delivery_webhook.unauthorized" xml:space="preserve">
+    <value>The delivery webhook request could not be authenticated.</value>
+  </data>
+  <data name="campaigns.delivery_webhook.payload_invalid" xml:space="preserve">
+    <value>The delivery webhook payload is invalid.</value>
+  </data>
   <data name="campaigns.segment.version_conflict" xml:space="preserve">
     <value>The segment was changed by someone else. Reload it and try again.</value>
   </data>

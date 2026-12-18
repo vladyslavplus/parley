@@ -62,4 +62,19 @@ public static class CampaignsLimits
 
     /// <summary>Longest stored model provenance, as the registry allows it.</summary>
     public const int TargetingProvenanceMaximumLength = 32;
+
+    /// <summary>Largest raw body of an inbound delivery webhook request.</summary>
+    public const int DeliveryWebhookMaximumBodyBytes = 64 * 1024;
+
+    /// <summary>Column length of a delivery webhook signing secret.</summary>
+    public const int DeliveryWebhookSecretMaximumLength = 128;
+
+    /// <summary>Column length of the displayed prefix of a delivery webhook signing secret.</summary>
+    public const int DeliveryWebhookSecretPrefixMaximumLength = 16;
+
+    /// <summary>Longest external event identifier accepted by the delivery webhook.</summary>
+    public const int DeliveryWebhookEventIdMaximumLength = 200;
+
+    /// <summary>Longest stored delivery webhook event type.</summary>
+    public const int DeliveryWebhookEventTypeMaximumLength = 32;
 }

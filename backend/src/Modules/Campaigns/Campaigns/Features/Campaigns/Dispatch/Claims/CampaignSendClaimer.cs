@@ -230,8 +230,8 @@ public sealed class CampaignSendClaimer(
         var claimContactIds = claims.Select(claim => claim.ContactId).Distinct().ToList();
         var suppressedContacts = (await dbContext.Suppressions
             .AsNoTracking()
-            .Where(suppression => claimContactIds.Contains(suppression.ContactId))
-            .Select(suppression => suppression.ContactId)
+            .Where(suppression => suppression.ContactId != null && claimContactIds.Contains(suppression.ContactId.Value))
+            .Select(suppression => suppression.ContactId!.Value)
             .ToListAsync(cancellationToken)).ToHashSet();
 
         var suppressedIds = claims

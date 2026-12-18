@@ -23,6 +23,44 @@ export type CampaignRecipient = Schemas["CampaignRecipientView"];
 export type CampaignRecipientPage =
   Schemas["KeysetCursorPageOfCampaignRecipientView"];
 
+export type Suppression = Schemas["SuppressionView"];
+export type SuppressionPage = Schemas["KeysetCursorPageOfSuppressionView"];
+export type DeliveryWebhookConfig = Schemas["DeliveryWebhookConfigView"];
+export type DeliveryWebhookSecret = Schemas["DeliveryWebhookSecretView"];
+
+export const SUPPRESSION_REASONS = {
+  unsubscribed: "unsubscribed",
+  manual: "manual",
+  hardBounce: "hard_bounce",
+  complaint: "complaint",
+} as const;
+export type SuppressionReason =
+  (typeof SUPPRESSION_REASONS)[keyof typeof SUPPRESSION_REASONS];
+export const SUPPRESSION_REASON_LIST = Object.values(SUPPRESSION_REASONS);
+
+// Only manual entries and hard bounces can be lifted; unsubscribes and
+// complaints are permanent for the address.
+export const REMOVABLE_SUPPRESSION_REASONS = [
+  SUPPRESSION_REASONS.manual,
+  SUPPRESSION_REASONS.hardBounce,
+] as const;
+
+export function isRemovableSuppressionReason(reason: string): boolean {
+  return (REMOVABLE_SUPPRESSION_REASONS as readonly string[]).includes(reason);
+}
+
+export const SUPPRESSION_SORTS = ["suppressed_at", "email"] as const;
+export type SuppressionSort = (typeof SUPPRESSION_SORTS)[number];
+
+export interface SuppressionFilters {
+  q?: string;
+  reason?: string;
+  sort?: string;
+  order?: string;
+  after?: string | null;
+  limit?: number;
+}
+
 // The conversion of a recipient whose outcome the viewer may not see.
 export const CONVERSION_NOT_VISIBLE = "not_visible";
 

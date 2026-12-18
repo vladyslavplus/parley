@@ -100,6 +100,24 @@ describe("audit action labels", () => {
       );
     }
   });
+
+  it("covers the suppression and delivery webhook actions", () => {
+    for (const code of [
+      "campaigns.suppression.added",
+      "campaigns.suppression.removed",
+      "campaigns.delivery_webhook.secret_rotated",
+      "campaigns.delivery_webhook.updated",
+      "campaigns.delivery_webhook.deleted",
+    ]) {
+      expect(AUDIT_ACTIONS).toContain(code);
+      expect(settingsEn.audit.actions).toHaveProperty(
+        auditActionMessageKey(code),
+      );
+      expect(settingsUk.audit.actions).toHaveProperty(
+        auditActionMessageKey(code),
+      );
+    }
+  });
 });
 
 describe("displayTimeZone", () => {

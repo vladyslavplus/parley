@@ -62,11 +62,18 @@ public sealed class UnsubscribeCommandHandler(
             return Result.Failure(Error.Validation(CampaignsErrorCodes.UnsubscribeTokenInvalid));
         }
 
-        var alreadySuppressed = await dbContext.Suppressions
-            .AsNoTracking()
-            .AnyAsync(suppression => suppression.EmailNormalized == normalized, cancellationToken);
-        if (alreadySuppressed)
+        var existing = await dbContext.Suppressions
+            .FirstOrDefaultAsync(suppression => suppression.EmailNormalized == normalized, cancellationToken);
+        if (existing is not null)
         {
+            if (existing.ContactId is null)
+            {
+                // A manual or webhook suppression of the same address predates this contact: link it now so a later
+                // address change on the contact does not lift the suppression.
+                existing.ContactId = claims.ContactId;
+                await dbContext.SaveChangesAsync(cancellationToken);
+            }
+
             return Result.Success();
         }
 

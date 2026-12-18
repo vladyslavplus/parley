@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 
 import { PERMISSIONS } from "@/constants/permissions";
+import { DeliveryWebhookCard } from "@/features/campaigns/components/delivery-webhook-card";
 import { OrderWebhookCard } from "@/features/orders/components/order-webhook-card";
 import { OrganizationForm } from "@/features/organization/components/organization-form";
 import { Can } from "@/features/session/components/can";
@@ -37,6 +38,7 @@ export default async function SettingsOrganizationFormPage({
       <OrganizationForm />
       <Can permission={PERMISSIONS.orgManage}>
         <OrderWebhookCard />
+        <DeliveryWebhookCard />
       </Can>
     </section>
   );
