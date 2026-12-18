@@ -53,6 +53,25 @@ public sealed class ValidationBehaviorTests
     }
 
     [Fact]
+    public async Task FailureWithoutPlaceholderValues_ReturnsFieldErrorInsteadOfThrowing()
+    {
+        var behavior = new ValidationBehavior<SampleQuery, Result<string>>(
+            [new NullPlaceholderValidator()]);
+        var token = TestContext.Current.CancellationToken;
+
+        var result = await behavior.Handle(
+            new SampleQuery("value"),
+            (message, ct) => new ValueTask<Result<string>>(Result<string>.Success(message.Value!)),
+            token);
+
+        result.IsSuccess.Should().BeFalse();
+        var field = result.Error!.FieldErrors!.Single();
+        field.Field.Should().Be(nameof(SampleQuery.Value));
+        field.Code.Should().Be(ErrorCodes.ValidationFailed);
+        field.Parameters.Should().BeNull();
+    }
+
+    [Fact]
     public async Task ValidMessage_CallsNext()
     {
         var behavior = new ValidationBehavior<SampleQuery, Result<string>>(

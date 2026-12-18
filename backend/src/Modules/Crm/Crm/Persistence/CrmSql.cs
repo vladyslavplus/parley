@@ -57,6 +57,8 @@ public static class CrmSql
 
     public const string ExternalRefPresentFilter = "\"external_ref\" IS NOT NULL";
 
+    public const string DealContactStageFilter = "\"deleted_at\" IS NULL AND \"contact_id\" IS NOT NULL";
+
     public static string TagColorCheck { get; } =
         $"\"color_index\" BETWEEN {CrmLimits.TagColorMinimumIndex} AND {CrmLimits.TagColorMaximumIndex}";
 }

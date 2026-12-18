@@ -40,12 +40,16 @@ import {
   type CreateCustomFieldValues,
   type UpdateCustomFieldValues,
 } from "@/features/crm/schemas/custom-field-schema";
-import type { CustomFieldDefinition } from "@/features/crm/types";
+import {
+  CUSTOM_FIELD_TYPES,
+  CUSTOM_FIELD_TYPE_LIST,
+  type CustomFieldDefinition,
+} from "@/features/crm/types";
 import { Can, useCanStatus } from "@/features/session/components/can";
 import { showSuccessToast } from "@/lib/toasts";
 import { cn } from "@/lib/utils";
 
-const FIELD_TYPES = ["text", "number", "boolean", "select", "date"] as const;
+const FIELD_TYPES = CUSTOM_FIELD_TYPE_LIST;
 
 const CREATE_FIELD_FORM_ID = "custom-field-create-form";
 const EDIT_FIELD_FORM_ID = "custom-field-edit-form";
@@ -115,7 +119,7 @@ export function CustomFieldsSettingsPanel() {
       key: "",
       label: "",
       entityType,
-      fieldType: "text",
+      fieldType: CUSTOM_FIELD_TYPES.text,
       options: "",
       isRequired: false,
       position: 0,
@@ -131,7 +135,7 @@ export function CustomFieldsSettingsPanel() {
     ],
     submit: async (values) => {
       const optionsArray =
-        values.fieldType === "select" && values.options
+        values.fieldType === CUSTOM_FIELD_TYPES.select && values.options
           ? values.options
               .split(",")
               .map((s) => s.trim())
@@ -173,7 +177,7 @@ export function CustomFieldsSettingsPanel() {
       if (!editingField) return;
 
       const optionsArray =
-        editingField.fieldType === "select" && values.options
+        editingField.fieldType === CUSTOM_FIELD_TYPES.select && values.options
           ? values.options
               .split(",")
               .map((s) => s.trim())
@@ -356,7 +360,7 @@ export function CustomFieldsSettingsPanel() {
                 key: "",
                 label: "",
                 entityType,
-                fieldType: "text",
+                fieldType: CUSTOM_FIELD_TYPES.text,
                 options: "",
                 isRequired: false,
                 position: activeCount,
@@ -483,7 +487,7 @@ export function CustomFieldsSettingsPanel() {
               key: "",
               label: "",
               entityType,
-              fieldType: "text",
+              fieldType: CUSTOM_FIELD_TYPES.text,
               options: "",
               isRequired: false,
               position: activeCount,
@@ -646,7 +650,7 @@ export function CustomFieldsSettingsPanel() {
             />
           </FormField>
 
-          {editingField?.fieldType === "select" && (
+          {editingField?.fieldType === CUSTOM_FIELD_TYPES.select && (
             <FormField
               label={t("fields.options")}
               hint={t("fields.optionsHelp")}

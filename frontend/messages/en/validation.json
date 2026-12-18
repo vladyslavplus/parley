@@ -11,5 +11,6 @@
   "hexColor": "Enter a color as #rrggbb, for example #2453be.",
   "orderedInFuture": "The order date cannot be in the future.",
   "orderAmount": "Enter an amount above zero with at most two decimal places.",
-  "wholeNumberRange": "Enter a whole number from {min} to {max}."
+  "wholeNumberRange": "Enter a whole number from {min} to {max}.",
+  "segmentGroupEmpty": "Add at least one rule to this group or remove it."
 }

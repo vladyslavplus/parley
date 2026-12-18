@@ -108,17 +108,59 @@
       "countryPlaceholder": "PL",
       "countryInvalid": "Use a two-letter country code.",
       "tags": "Tags",
-      "tagsHint": "Contacts with any of the chosen tags.",
+      "tagsHint": "Contacts that have all of the chosen tags.",
       "noTags": "No tags yet.",
+      "rfmSegments": "RFM segments",
+      "rfmSegmentsHint": "Contacts in any of the chosen RFM segments. Needs a completed RFM scoring run.",
+      "upliftSegments": "Uplift segments",
+      "upliftSegmentsHint": "Contacts in any of the chosen uplift segments. Needs a completed uplift scoring run.",
       "clvSegments": "CLV segments",
       "clvSegmentsHint": "Contacts in any of the chosen CLV value segments. Needs a completed CLV scoring run.",
+      "dealStages": "Deal stages",
+      "dealStagesHint": "Contacts with a live deal in any of the chosen stages.",
+      "noDealStages": "No pipeline stages available.",
+      "loadingDealStages": "Loading deal stages...",
+      "unknownDealStage": "Deleted stage",
+      "customFields": "Custom fields",
+      "customFieldsHint": "Conditions on contact custom field values.",
       "daysSinceLastOrder": "Days since last order",
-      "daysSinceLastOrderHint": "Contacts whose last order is at least this many days old. Leave empty to ignore.",
+      "daysSinceLastOrderHint": "Matches contacts whose last order was within this many days. Leave empty to ignore.",
       "daysPlaceholder": "90",
       "removeValue": "Remove {value}",
-      "rfm": {
-        "title": "RFM segments",
-        "unavailable": "Not available yet. RFM filters appear once customer scoring has run."
+      "group": {
+        "rootTitle": "Filters",
+        "childTitle": "Rule group",
+        "matchLabel": "Combine rules with",
+        "matchAll": "Match all (AND)",
+        "matchAny": "Match any (OR)",
+        "add": "Add rule group",
+        "remove": "Remove rule group"
+      },
+      "customFieldRow": {
+        "field": "Field",
+        "fieldPlaceholder": "Select field",
+        "operator": "Operator",
+        "operatorPlaceholder": "Select operator",
+        "value": "Value",
+        "valuePlaceholder": "Enter a value",
+        "selectValue": "Select value",
+        "yes": "Yes",
+        "no": "No",
+        "remove": "Remove custom field rule",
+        "add": "Add custom field rule",
+        "noFields": "No active contact custom fields.",
+        "archived": "(archived)"
+      },
+      "customFieldOperators": {
+        "eq": "equals",
+        "neq": "does not equal",
+        "contains": "contains",
+        "gt": "greater than",
+        "gte": "greater than or equal",
+        "lt": "less than",
+        "lte": "less than or equal",
+        "isSet": "is set",
+        "isNotSet": "is not set"
       }
     }
   },
@@ -150,8 +192,7 @@
       "choose": "Audience",
       "chooseHint": "Pick a saved segment, or send to everyone with an email address.",
       "search": "Search segments",
-      "everyone": "Everyone with an email address",
-      "rfmUnavailable": "RFM filters are not available yet. They appear once customer scoring has run."
+      "everyone": "Everyone with an email address"
     },
     "experiment": {
       "sliderLabel": "Holdout size (control group)",

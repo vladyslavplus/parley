@@ -1,41 +1,34 @@
-using System.Runtime.CompilerServices;
 using Parley.Crm.Persistence;
 
 namespace Parley.Crm.Readers;
 
 /// <summary>
-/// Keyset batch statement of the email-reachable contacts with their tags and last order instant. Tags come from a
-/// correlated array in the same statement, so a batch costs one round trip. Parameters: organization, after contact
-/// id, limit.
+/// Statements of the audience reader over the contacts table. The WHERE clause is built by
+/// <see cref="CrmAudienceSqlCompiler"/> and only references parameters; the reader adds the keyset, limit and sample
+/// parameters. Parameters: the compiled filter parameters plus after contact id, limit or sample size.
 /// </summary>
 public static class AudienceSql
 {
+    public const string AfterParameter = "after";
+
+    public const string LimitParameter = "limit";
+
+    public const string SampleSizeParameter = "sample_size";
+
     private const string Contacts = "\"" + CrmSchemaNames.Schema + "\".\"" + CrmSchemaNames.ContactsTable + "\"";
 
-    private const string ContactTags = "\"" + CrmSchemaNames.Schema + "\".\"" + CrmSchemaNames.ContactTagsTable + "\"";
+    public static string Count(string whereClause) =>
+        $"SELECT COUNT(*)::int AS \"Value\" FROM {Contacts} c WHERE {whereClause}";
 
-    private const string Statement = $$"""
-        SELECT c."id" AS "contact_id",
-               c."owner_user_id" AS "owner_user_id",
-               c."country" AS "country_iso2",
-               c."last_order_at" AS "last_order_at",
-               c."email" AS "email",
-               c."email_normalized" AS "email_normalized",
-               ARRAY(
-                   SELECT ct."tag_id"
-                   FROM {{ContactTags}} ct
-                   WHERE ct."organization_id" = {0}
-                     AND ct."contact_id" = c."id"
-               ) AS "tag_ids"
-        FROM {{Contacts}} c
-        WHERE c."organization_id" = {0}
-          AND c."deleted_at" IS NULL
-          AND c."email_normalized" IS NOT NULL
-          AND ({1}::uuid IS NULL OR c."id" > {1}::uuid)
-        ORDER BY c."id"
-        LIMIT {2}
-        """;
+    public static string Sample(string whereClause) =>
+        $"SELECT c.\"id\" AS \"Value\" FROM {Contacts} c WHERE {whereClause} ORDER BY c.\"id\" LIMIT @{SampleSizeParameter}";
 
-    public static FormattableString Batch(Guid organizationId, Guid? afterContactId, int limit) =>
-        FormattableStringFactory.Create(Statement, organizationId, afterContactId, limit);
+    public static string Batch(string whereClause, bool hasAfterContactId)
+    {
+        var keyset = hasAfterContactId
+            ? $" AND c.\"id\" > @{AfterParameter}"
+            : string.Empty;
+        return $"SELECT c.\"id\" AS \"contact_id\", c.\"email\" AS \"email\", c.\"email_normalized\" AS \"email_normalized\""
+            + $" FROM {Contacts} c WHERE {whereClause}{keyset} ORDER BY c.\"id\" LIMIT @{LimitParameter}";
+    }
 }

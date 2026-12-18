@@ -8,7 +8,9 @@ using Parley.SharedKernel.Results;
 
 namespace Parley.Campaigns.Features.Segments.Update;
 
-public sealed class UpdateSegmentCommandHandler(CampaignsDbContext dbContext)
+public sealed class UpdateSegmentCommandHandler(
+    CampaignsDbContext dbContext,
+    SegmentCustomFieldValidator customFieldValidator)
     : IRequestHandler<UpdateSegmentCommand, Result<SegmentView>>
 {
     public async ValueTask<Result<SegmentView>> Handle(UpdateSegmentCommand command, CancellationToken cancellationToken)
@@ -19,8 +21,14 @@ public sealed class UpdateSegmentCommandHandler(CampaignsDbContext dbContext)
             return Result<SegmentView>.Failure(Error.NotFound(CampaignsErrorCodes.SegmentNotFound));
         }
 
+        var definition = SegmentDefinitionRules.Normalize(command.Definition);
+        if (await customFieldValidator.ValidateAsync(definition, allowArchived: true, cancellationToken) is { } error)
+        {
+            return Result<SegmentView>.Failure(error);
+        }
+
         segment.Name = command.Name.Trim();
-        segment.Definition = SegmentDefinitionRules.Normalize(command.Definition);
+        segment.Definition = definition;
 
         // The stale-write check: the UPDATE matches the client's row version, so a row changed since then affects nothing.
         var entry = dbContext.Entry(segment);

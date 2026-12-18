@@ -408,6 +408,24 @@
   <data name="campaigns.segment.clv_not_available" xml:space="preserve">
     <value>Фільтр за CLV-сегментом поки недоступний.</value>
   </data>
+  <data name="campaigns.segment.uplift_not_available" xml:space="preserve">
+    <value>Фільтр за uplift-сегментом поки недоступний.</value>
+  </data>
+  <data name="campaigns.segment.group_empty" xml:space="preserve">
+    <value>Група правил має містити щонайменше один фільтр.</value>
+  </data>
+  <data name="campaigns.segment.tree_too_deep" xml:space="preserve">
+    <value>Групи правил сегмента занадто глибокі або містять забагато груп.</value>
+  </data>
+  <data name="campaigns.segment.custom_field_invalid" xml:space="preserve">
+    <value>Фільтр за користувацьким полем посилається на невідоме або архівне поле контакту.</value>
+  </data>
+  <data name="campaigns.segment.custom_field_operator_invalid" xml:space="preserve">
+    <value>Оператор не підтримується для цього користувацького поля.</value>
+  </data>
+  <data name="campaigns.segment.custom_field_value_invalid" xml:space="preserve">
+    <value>Значення фільтра недійсне для цього користувацького поля.</value>
+  </data>
   <data name="campaigns.template.version_conflict" xml:space="preserve">
     <value>Шаблон змінив інший користувач. Оновіть його і спробуйте ще раз.</value>
   </data>

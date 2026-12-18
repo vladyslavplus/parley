@@ -159,9 +159,6 @@ export function AudienceStep({ draft, onChange }: Props) {
             </p>
           )}
         </div>
-        <p className="rounded-[var(--radius-card)] border border-dashed border-border bg-card/40 p-3 text-xs text-muted-foreground">
-          {t("rfmUnavailable")}
-        </p>
       </div>
 
       <SegmentEditorDialog

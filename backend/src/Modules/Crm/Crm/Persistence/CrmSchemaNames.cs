@@ -148,6 +148,8 @@ public static class CrmSchemaNames
 
     public const string DealCustomFieldsIndex = "ix_deals_custom_fields";
 
+    public const string DealContactStageIndex = "ix_deals_organization_id_contact_id_stage_id";
+
     public const string ActivityCompanyIndex = "ix_activities_organization_id_company_id_occurred_at";
 
     public const string TasksTable = "tasks";

@@ -32,7 +32,7 @@ public sealed class ValidationBehavior<TMessage, TResponse>(
                 // property name and value are never echoed into params: a
                 // rejected password, email or phone must not leak through
                 // ProblemDetails and stored idempotency responses.
-                var parameters = failure.FormattedMessagePlaceholderValues
+                var parameters = (failure.FormattedMessagePlaceholderValues ?? [])
                     .Where(entry => !string.Equals(entry.Key, PropertyNamePlaceholder, StringComparison.Ordinal)
                         && !string.Equals(entry.Key, PropertyValuePlaceholder, StringComparison.Ordinal))
                     .ToDictionary(
