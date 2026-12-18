@@ -45,4 +45,13 @@ describe("campaign hints", () => {
 
     expect(tip).toHaveTextContent("within 14 days of the start of sending");
   });
+
+  it("explains the paused status and how sending continues", () => {
+    const tip = open(<StatusHint />);
+
+    expect(tip).toHaveTextContent(campaignsEn.status.paused);
+    expect(tip).toHaveTextContent(
+      hintsEn.campaignHints.status.items.paused.text,
+    );
+  });
 });

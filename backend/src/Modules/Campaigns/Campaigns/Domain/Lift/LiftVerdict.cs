@@ -2,9 +2,9 @@ namespace Parley.Campaigns.Domain.Lift;
 
 /// <summary>
 /// The one-line answer the product shows for a campaign. Computed on the server, so no client recomputes statistics.
-/// Wording rules: nothing is claimed until the result is final, a sample ratio alarm makes the result unreliable, and a lift
-/// is claimed only when the result is final, the sample ratio is sound and the interval excludes zero. The verdict reports
-/// what the randomized comparison shows; it does not claim a cause beyond that comparison.
+/// Wording rules: nothing is claimed until the result is final, a sample ratio alarm makes the result unreliable, and a
+/// measurable lift or harm is claimed only when the result is final, the sample ratio is sound and the interval excludes
+/// zero. The verdict reports what the randomized comparison shows; it does not claim a cause beyond that comparison.
 /// </summary>
 public static class LiftVerdict
 {
@@ -14,8 +14,11 @@ public static class LiftVerdict
     /// <summary>The result is final and the data does not separate the arms.</summary>
     public const string NoMeasurableEffect = "no_measurable_effect";
 
-    /// <summary>The result is final, the sample ratio is sound and the interval of the lift excludes zero.</summary>
+    /// <summary>The result is final, the sample ratio is sound and the interval of the lift is entirely above zero.</summary>
     public const string MeasurableLift = "measurable_lift";
+
+    /// <summary>The result is final, the sample ratio is sound and the interval of the lift is entirely below zero.</summary>
+    public const string Harmful = "harmful";
 
     /// <summary>
     /// The result is final but the sample ratio alarms, so the assignment is suspect and no conclusion is drawn from the
@@ -40,8 +43,19 @@ public static class LiftVerdict
             return Unreliable;
         }
 
-        return ciLow is { } low && ciHigh is { } high && (low > 0d || high < 0d)
-            ? MeasurableLift
-            : NoMeasurableEffect;
+        if (ciLow is { } low && ciHigh is { } high)
+        {
+            if (low > 0d)
+            {
+                return MeasurableLift;
+            }
+
+            if (high < 0d)
+            {
+                return Harmful;
+            }
+        }
+
+        return NoMeasurableEffect;
     }
 }

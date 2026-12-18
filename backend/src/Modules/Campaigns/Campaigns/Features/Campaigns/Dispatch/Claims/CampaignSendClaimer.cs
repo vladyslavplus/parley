@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Parley.Campaigns.Contracts.Errors;
+using Parley.Campaigns.Domain.Campaigns;
 using Parley.Campaigns.Domain.Sends;
 using Parley.Campaigns.Domain.Suppressions;
 using Parley.Campaigns.Options;
@@ -75,14 +76,17 @@ public sealed class CampaignSendClaimer(
     /// Renews the lease of one claim just before its mail is submitted and stamps the submission. The attempt number is the
     /// claim generation: a claim re-claimed by another worker has a higher attempt count, so the stale holder matches no row
     /// and must not submit. The renewal is also conditional on the claim still being <c>claimed</c> with a lease that has not
-    /// ended. Returns false when nothing was renewed.
+    /// ended, and on the campaign still being <c>sending</c>: once a pause commits, no new mail can be submitted. Returns
+    /// false when nothing was renewed.
     /// </summary>
-    public async Task<bool> RenewLeaseAsync(ClaimedSend claim, CancellationToken cancellationToken)
+    public async Task<bool> RenewLeaseAsync(Guid campaignId, ClaimedSend claim, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(claim);
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var renewed = await dbContext.Sends
             .Where(send => send.Id == claim.SendId
+                && send.CampaignId == campaignId
+                && dbContext.Campaigns.Any(campaign => campaign.Id == campaignId && campaign.Status == CampaignStatuses.Sending)
                 && send.Status == SendStatuses.Claimed
                 && send.AttemptCount == claim.AttemptCount
                 && send.LeaseExpiresAt != null
@@ -92,6 +96,45 @@ public sealed class CampaignSendClaimer(
                 .SetProperty(send => send.SubmittedAt, now)
                 .SetProperty(send => send.UpdatedAt, now), cancellationToken);
         return renewed == 1;
+    }
+
+    /// <summary>
+    /// Releases claims of the current batch that were never submitted, because the campaign was paused while the batch
+    /// was in flight. A first-attempt claim is deleted, so resuming claims it again normally; a retry claim goes back to
+    /// <c>retryable_failed</c> with its attempt restored and its retry time already due, so resuming neither waits for the
+    /// lease nor burns an attempt.
+    /// </summary>
+    public async Task ReleaseUnsubmittedClaimsAsync(Guid campaignId, IReadOnlyList<Guid> sendIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(sendIds);
+        if (sendIds.Count == 0)
+        {
+            return;
+        }
+
+        var ids = sendIds.ToList();
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        var retryCutoff = now.Subtract(_options.RetryBackoff);
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await dbContext.Sends
+            .Where(send => send.CampaignId == campaignId
+                && ids.Contains(send.Id)
+                && send.Status == SendStatuses.Claimed
+                && send.SubmittedAt == null
+                && send.AttemptCount == 1)
+            .ExecuteDeleteAsync(cancellationToken);
+        await dbContext.Sends
+            .Where(send => send.CampaignId == campaignId
+                && ids.Contains(send.Id)
+                && send.Status == SendStatuses.Claimed
+                && send.SubmittedAt == null
+                && send.AttemptCount > 1)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(send => send.Status, SendStatuses.RetryableFailed)
+                .SetProperty(send => send.AttemptCount, send => send.AttemptCount - 1)
+                .SetProperty(send => send.LeaseExpiresAt, (DateTime?)null)
+                .SetProperty(send => send.UpdatedAt, retryCutoff), cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
     }
 
     /// <summary>

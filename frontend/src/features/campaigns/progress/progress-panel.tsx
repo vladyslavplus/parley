@@ -1,6 +1,12 @@
 "use client";
 
-import { CheckCircle2, Loader2 } from "lucide-react";
+import {
+  Ban,
+  CheckCircle2,
+  CircleAlert,
+  Loader2,
+  PauseCircle,
+} from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 
 import { LoadingBlock } from "@/components/layout/loading-block";
@@ -10,15 +16,80 @@ import { useCampaignProgress } from "@/features/campaigns/hooks/use-campaign-del
 import { useErrorText } from "@/features/campaigns/hooks/use-error-text";
 import { summarizeProgress } from "@/features/campaigns/progress/progress-state";
 import { CAMPAIGN_STATUSES } from "@/features/campaigns/types";
+import { useMe } from "@/lib/api/hooks/use-api";
+import { formatDateTime } from "@/lib/formatters";
+import { displayTimeZone } from "@/lib/time-zones";
 
 const COUNTS = ["queued", "sent", "failed", "unknown", "suppressed"] as const;
+
+function DeliveryStatus({
+  status,
+  pausedAt,
+}: {
+  status: string;
+  pausedAt?: string | null;
+}) {
+  const t = useTranslations("campaigns.progress");
+  const locale = useLocale();
+  const { data: me } = useMe();
+  const timeZone = displayTimeZone(me);
+
+  if (status === CAMPAIGN_STATUSES.sending) {
+    return (
+      <>
+        <Loader2 className="h-3.5 w-3.5 animate-spin text-info motion-reduce:animate-none" />
+        <span>{t("running")}</span>
+      </>
+    );
+  }
+  if (status === CAMPAIGN_STATUSES.paused) {
+    return (
+      <>
+        <PauseCircle className="h-3.5 w-3.5 text-warning" />
+        <span>{t("paused")}</span>
+        {pausedAt ? (
+          <span>
+            ·{" "}
+            {t("pausedAt", {
+              date: formatDateTime(pausedAt, locale, timeZone),
+            })}
+          </span>
+        ) : null}
+      </>
+    );
+  }
+  if (status === CAMPAIGN_STATUSES.failed) {
+    return (
+      <>
+        <CircleAlert className="h-3.5 w-3.5 text-destructive" />
+        <span>{t("failed")}</span>
+      </>
+    );
+  }
+  if (status === CAMPAIGN_STATUSES.cancelled) {
+    return (
+      <>
+        <Ban className="h-3.5 w-3.5 text-muted-foreground" />
+        <span>{t("cancelled")}</span>
+      </>
+    );
+  }
+  return (
+    <>
+      <CheckCircle2 className="h-3.5 w-3.5 text-success" />
+      <span>{t("finished")}</span>
+    </>
+  );
+}
 
 export function ProgressPanel({
   campaignId,
   status,
+  pausedAt = null,
 }: {
   campaignId: string;
   status: string;
+  pausedAt?: string | null;
 }) {
   const t = useTranslations("campaigns.progress");
   const locale = useLocale();
@@ -32,7 +103,6 @@ export function ProgressPanel({
 
   const summary = summarizeProgress(query.data);
   const number = new Intl.NumberFormat(locale);
-  const running = status === CAMPAIGN_STATUSES.sending;
 
   return (
     <section aria-labelledby="progress-title" className="space-y-4">
@@ -49,17 +119,7 @@ export function ProgressPanel({
           aria-live="polite"
           className="flex items-center gap-1.5 text-xs text-muted-foreground"
         >
-          {running ? (
-            <>
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-info motion-reduce:animate-none" />
-              <span>{t("running")}</span>
-            </>
-          ) : (
-            <>
-              <CheckCircle2 className="h-3.5 w-3.5 text-success" />
-              <span>{t("finished")}</span>
-            </>
-          )}
+          <DeliveryStatus status={status} pausedAt={pausedAt} />
         </p>
       </div>
 

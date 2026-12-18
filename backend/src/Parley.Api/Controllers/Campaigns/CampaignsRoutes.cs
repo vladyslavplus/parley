@@ -25,6 +25,16 @@ public static class CampaignsRoutes
 
     public const string CampaignStart = "campaigns/{id:guid}/start";
 
+    public const string CampaignCancel = "campaigns/{id:guid}/cancel";
+
+    public const string CampaignPause = "campaigns/{id:guid}/pause";
+
+    public const string CampaignResume = "campaigns/{id:guid}/resume";
+
+    public const string CampaignCopy = "campaigns/{id:guid}/copy";
+
+    public const string CampaignSchedule = "campaigns/{id:guid}/schedule";
+
     public const string CampaignProgress = "campaigns/{id:guid}/progress";
 
     public const string CampaignTestSend = "campaigns/{id:guid}/test-send";

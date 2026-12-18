@@ -13,6 +13,8 @@ namespace Parley.Campaigns.Features.Campaigns.Shared;
 /// <param name="TemplateId">Template the campaign sends.</param>
 /// <param name="SegmentId">Segment the audience comes from; null means every contact with an address.</param>
 /// <param name="Source">Who created the campaign: <c>user</c> or <c>demo_seed</c>. A demo campaign is labeled as such before it completes.</param>
+/// <param name="ScheduledAt">Planned send instant of a ready campaign; null when no send is planned.</param>
+/// <param name="PausedAt">Instant the send was paused; null while the campaign is not paused.</param>
 public sealed record CampaignSummaryView(
     Guid Id,
     string Name,
@@ -25,4 +27,6 @@ public sealed record CampaignSummaryView(
     uint Version,
     Guid TemplateId,
     Guid? SegmentId,
-    string Source);
+    string Source,
+    DateTime? ScheduledAt,
+    DateTime? PausedAt);

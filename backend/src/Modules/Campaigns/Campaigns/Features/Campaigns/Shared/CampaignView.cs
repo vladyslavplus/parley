@@ -16,6 +16,10 @@ namespace Parley.Campaigns.Features.Campaigns.Shared;
 /// <param name="TargetingModelName">Scoring model the frozen audience was ranked with; null for a campaign that does not target by score.</param>
 /// <param name="TargetingModelVersion">Version of that model, frozen with the audience; null when the audience is not frozen by score.</param>
 /// <param name="TargetingProvenance">Provenance of that model version as the registry held it at the freeze; null when not targeted by score.</param>
+/// <param name="ScheduledAt">Planned send instant of a ready campaign; null when no send is planned.</param>
+/// <param name="PausedAt">Instant the send was paused; null while the campaign is not paused.</param>
+/// <param name="StartedAt">Instant the campaign started sending; null before that.</param>
+/// <param name="CompletedAt">Instant every targeted recipient had an outcome; null before that.</param>
 public sealed record CampaignView(
     Guid Id,
     string Name,
@@ -31,4 +35,8 @@ public sealed record CampaignView(
     string Source,
     string? TargetingModelName,
     string? TargetingModelVersion,
-    string? TargetingProvenance);
+    string? TargetingProvenance,
+    DateTime? ScheduledAt,
+    DateTime? PausedAt,
+    DateTime? StartedAt,
+    DateTime? CompletedAt);

@@ -223,6 +223,7 @@ export function StatusHint() {
         { term: tUi0("preparing"), text: t("items.preparing.text") },
         { term: tUi0("ready"), text: t("items.ready.text") },
         { term: tUi0("sending"), text: t("items.sending.text") },
+        { term: tUi0("paused"), text: t("items.paused.text") },
         { term: tUi0("completed"), text: t("items.completed.text") },
         { term: tUi0("failed"), text: t("items.failed.text") },
         { term: tUi0("cancelled"), text: t("items.cancelled.text") },

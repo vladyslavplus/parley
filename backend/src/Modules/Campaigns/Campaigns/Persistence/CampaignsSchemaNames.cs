@@ -38,6 +38,8 @@ public static class CampaignsSchemaNames
 
     public const string CampaignListIndex = "ix_campaigns_organization_id_name_id";
 
+    public const string CampaignDueScheduledIndex = "ix_campaigns_due_scheduled";
+
     public const string RecipientArmIndex = "ix_recipients_organization_id_campaign_id_arm_is_targeted";
 
     public const string RecipientCampaignContactIndex = "ux_recipients_campaign_id_contact_id";

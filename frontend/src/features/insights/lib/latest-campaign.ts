@@ -6,6 +6,7 @@ import type { LatestCampaign } from "@/features/insights/types";
 // as the campaign results panel; an unknown value falls back to "too early".
 export const LATEST_VERDICT_KEYS = {
   measurable_lift: "verdict.measurable_lift",
+  harmful: "verdict.harmful",
   no_measurable_effect: "verdict.no_measurable_effect",
   too_early: "verdict.too_early",
   unreliable: "verdict.unreliable",
@@ -43,6 +44,7 @@ export function latestCampaignState(
   let tone: AlertTone = "info";
   if (unreliable) tone = "warning";
   else if (provisional || known === "too_early") tone = "neutral";
+  else if (known === "harmful") tone = "error";
   return {
     verdictKey,
     provisional,

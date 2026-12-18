@@ -23,6 +23,8 @@ public static class CampaignsErrorCodes
     public const string CampaignAudienceFrozen = "campaigns.campaign.audience_frozen";
     public const string CampaignNotDraft = "campaigns.campaign.not_draft";
     public const string CampaignInvalidState = "campaigns.campaign.invalid_state";
+    public const string CampaignScheduledAtInPast = "campaigns.campaign.scheduled_at_in_past";
+    public const string CampaignScheduledAtTooFar = "campaigns.campaign.scheduled_at_too_far";
     public const string CampaignVersionConflict = "campaigns.campaign.version_conflict";
     public const string CampaignHoldoutShareOutOfRange = "campaigns.campaign.holdout_share_out_of_range";
     public const string CampaignTargetingShareOutOfRange = "campaigns.campaign.targeting_share_out_of_range";

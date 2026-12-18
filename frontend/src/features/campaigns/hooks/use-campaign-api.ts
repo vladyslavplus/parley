@@ -12,7 +12,7 @@ import {
   type CampaignPage,
   type CampaignReview,
 } from "@/features/campaigns/types";
-import { shouldPollProgress } from "@/features/campaigns/progress/progress-state";
+import { campaignRefetchInterval } from "@/features/campaigns/progress/progress-state";
 import { backendJson } from "@/lib/api/bff-client";
 import type { Schemas } from "@/lib/api/schemas";
 import { BACKEND_PATHS } from "@/constants/routes";
@@ -113,10 +113,7 @@ export function useCampaign(id: string) {
       backendJson<Campaign>(BACKEND_PATHS.campaignById, { locale }, { id }),
     staleTime: 0,
     retry: false,
-    // A sending campaign changes status on its own (to completed).
-    refetchInterval: (state) =>
-      shouldPollProgress(state.state.data?.status)
-        ? LIMITS.campaignProgressPollMs
-        : false,
+    // A sending or scheduled campaign changes status on its own.
+    refetchInterval: (query) => campaignRefetchInterval(query.state.data),
   });
 }

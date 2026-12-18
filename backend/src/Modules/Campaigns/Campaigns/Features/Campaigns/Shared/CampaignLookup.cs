@@ -31,6 +31,10 @@ internal static class CampaignLookup
                 campaign.Source,
                 campaign.TargetingModelName,
                 campaign.TargetingModelVersion,
-                campaign.TargetingProvenance))
+                campaign.TargetingProvenance,
+                campaign.ScheduledAt,
+                campaign.PausedAt,
+                campaign.StartedAt,
+                campaign.CompletedAt))
             .FirstOrDefaultAsync(cancellationToken);
 }

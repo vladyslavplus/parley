@@ -149,7 +149,7 @@ public sealed class CampaignSendLeaseTests(PostgresFixture postgres, MailpitFixt
             var batch = await claimer.ClaimBatchAsync(campaignId, token);
             var claimed = batch.Sendable[0];
             submittedContact = claimed.ContactId;
-            (await claimer.RenewLeaseAsync(claimed, token)).Should().BeTrue();
+            (await claimer.RenewLeaseAsync(campaignId, claimed, token)).Should().BeTrue();
         }
 
         await ExecuteAsync(ExpireAllLeasesSql, (ParameterCampaign, campaignId), token);
@@ -211,7 +211,7 @@ public sealed class CampaignSendLeaseTests(PostgresFixture postgres, MailpitFixt
             var reclaimed = await claimer.ClaimBatchAsync(campaignId, token);
             fresh = reclaimed.Sendable.Single(send => send.ContactId == stale.ContactId);
             fresh.AttemptCount.Should().Be(stale.AttemptCount + 1, "a re-claim is a new generation");
-            (await claimer.RenewLeaseAsync(fresh, token)).Should().BeTrue();
+            (await claimer.RenewLeaseAsync(campaignId, fresh, token)).Should().BeTrue();
         }
 
         // The stale holder can neither renew the new generation nor write an outcome over it.
@@ -221,7 +221,7 @@ public sealed class CampaignSendLeaseTests(PostgresFixture postgres, MailpitFixt
             var claimer = scope.ServiceProvider.GetRequiredService<CampaignSendClaimer>();
             var recorder = scope.ServiceProvider.GetRequiredService<CampaignSendRecorder>();
 
-            (await claimer.RenewLeaseAsync(stale, token)).Should().BeFalse("the claim generation moved on");
+            (await claimer.RenewLeaseAsync(campaignId, stale, token)).Should().BeFalse("the claim generation moved on");
             await recorder.MarkUnknownAsync(stale, CampaignsErrorCodes.SendResultUnknown, token);
 
             var row = (await CampaignSendHarness.ReadSendRowsAsync(_connectionString, campaignId, token))

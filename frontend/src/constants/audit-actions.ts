@@ -24,6 +24,13 @@ export const AUDIT_ACTIONS = [
   "crm.order_webhook.deleted",
   "insights.ml_settings.changed",
   "insights.clv_refit.started",
+  "campaigns.campaign.started",
+  "campaigns.campaign.cancelled",
+  "campaigns.campaign.paused",
+  "campaigns.campaign.resumed",
+  "campaigns.campaign.scheduled",
+  "campaigns.campaign.deleted",
+  "campaigns.campaign.copied",
 ] as const;
 
 export type AuditActionCode = (typeof AUDIT_ACTIONS)[number];

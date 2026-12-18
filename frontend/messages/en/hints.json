@@ -269,8 +269,8 @@
           "text": "Is emailed at most once, even if the server restarts in the middle."
         },
         "after": {
-          "term": "After sending",
-          "text": "Emails already sent cannot be recalled or stopped."
+          "term": "Pausing and stopping",
+          "text": "You can pause and resume sending while it runs. Emails already delivered cannot be recalled or stopped."
         }
       },
       "note1": "Progress and results appear on this page."
@@ -298,6 +298,9 @@
         },
         "cancelled": {
           "text": "Stopped before it finished."
+        },
+        "paused": {
+          "text": "Sending is paused. Emails already delivered stay delivered; the rest wait until you resume."
         }
       }
     },

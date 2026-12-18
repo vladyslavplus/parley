@@ -95,7 +95,10 @@ public sealed class CampaignReadTests(PostgresFixture postgres, MailpitFixture m
         var drafts = await ListPages.ReadAllAsync(admin, CampaignsRoute + "?status=draft", token);
         drafts.Should().HaveCount(Names.Length - 1);
 
-        var unknownStatus = await admin.GetAsync(CampaignsRoute + "?status=paused", token);
+        var pausedStatus = await admin.GetAsync(CampaignsRoute + "?status=paused", token);
+        pausedStatus.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var unknownStatus = await admin.GetAsync(CampaignsRoute + "?status=unknown_status", token);
         unknownStatus.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await AuthTestClient.ReadJsonAsync(unknownStatus, token)).GetProperty(ProblemCodeProperty).GetString()
             .Should().Be(ErrorCodes.ValidationFailed);

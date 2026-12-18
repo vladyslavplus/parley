@@ -15,6 +15,7 @@ using Parley.Campaigns.Features.Campaigns.Dispatch.Outcomes;
 using Parley.Campaigns.Features.Campaigns.Dispatch.Pacing;
 using Parley.Campaigns.Features.Campaigns.Prepare;
 using Parley.Campaigns.Features.Campaigns.Results;
+using Parley.Campaigns.Features.Campaigns.Schedule;
 using Parley.Campaigns.Features.Campaigns.Start;
 using Parley.Campaigns.Features.Campaigns.TestSend;
 using Parley.Campaigns.Features.Segments.Create;
@@ -98,6 +99,10 @@ public static class Module
         services.AddScoped<CampaignSendJob>();
         services.AddScoped<CampaignSendScheduler>();
         services.AddScoped<CampaignSendRecoveryJob>();
+
+        // Scheduled delivery: the sweep starts due campaigns and queues their send jobs.
+        services.AddScoped<CampaignScheduledStarter>();
+        services.AddScoped<CampaignScheduleSweepJob>();
 
         return services;
     }
@@ -206,6 +211,17 @@ public static class Module
                     && options.TestSendWindow >= TimeSpan.FromSeconds(1)
                     && options.TestSendWindow <= CampaignsSendOptions.MaximumTestSendWindow,
                 "Campaigns:Send test-send rate limit is out of range.")
+            .ValidateOnStart();
+        services.AddOptions<CampaignsScheduleOptions>()
+            .Bind(configuration.GetSection(CampaignsScheduleOptions.SectionName))
+            .Validate(
+                options => options.SweepInterval >= CampaignsScheduleOptions.MinimumSweepInterval
+                    && options.SweepInterval <= CampaignsScheduleOptions.MaximumSweepInterval
+                    && options.SweepInterval.Ticks % TimeSpan.TicksPerMinute == 0,
+                "Campaigns:Schedule SweepInterval must be a whole number of minutes between 1 and 60.")
+            .Validate(
+                options => options.MaxLeadTime > TimeSpan.Zero && options.MaxLeadTime <= CampaignsScheduleOptions.MaximumLeadTime,
+                "Campaigns:Schedule MaxLeadTime must be greater than zero and at most 3650 days.")
             .ValidateOnStart();
         services.AddOptions<CampaignsAttributionOptions>()
             .Bind(configuration.GetSection(CampaignsAttributionOptions.SectionName))

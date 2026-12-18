@@ -126,7 +126,8 @@
         "measurable_lift": "A difference is measurable in this campaign",
         "no_measurable_effect": "No measurable difference in this campaign",
         "too_early": "Too early to draw a conclusion",
-        "unreliable": "Not reliable: group sizes differ from the plan"
+        "unreliable": "Not reliable: group sizes differ from the plan",
+        "harmful": "Significant negative difference: the emailed group converted less than the holdout"
       },
       "demo": "Demo",
       "simulated": "Simulated effect"

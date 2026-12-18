@@ -109,6 +109,21 @@ describe("result view", () => {
     expect(verdictTone(resultView(base))).toBe("info");
   });
 
+  it("marks a final harmful result as an error without reading it as provisional", () => {
+    const harmful = resultView({ ...base, verdict: "harmful" });
+    expect(harmful.verdict).toBe("harmful");
+    expect(harmful.provisional).toBe(false);
+    expect(verdictTone(harmful)).toBe("error");
+    expect(verdictTone(resultView({ ...open, verdict: "harmful" }))).toBe(
+      "neutral",
+    );
+    expect(
+      verdictTone(
+        resultView({ ...base, verdict: "harmful", srmWarning: true }),
+      ),
+    ).toBe("warning");
+  });
+
   it("recognises demo campaigns by their source", () => {
     expect(resultView({ ...base, source: "demo_seed" }).demo).toBe(true);
     expect(resultView(base).demo).toBe(false);

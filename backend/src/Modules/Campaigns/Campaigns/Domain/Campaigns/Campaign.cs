@@ -54,7 +54,13 @@ public sealed class Campaign : BusinessEntity
     /// <summary>Planned send instant of a prepared campaign; null when no send is planned.</summary>
     public DateTime? ScheduledAt { get; set; }
 
+    /// <summary>User who scheduled the planned send; null when no send is planned.</summary>
+    public Guid? ScheduledBy { get; set; }
+
     public DateTime? StartedAt { get; set; }
+
+    /// <summary>Instant the send was paused; null while the campaign is not paused.</summary>
+    public DateTime? PausedAt { get; set; }
 
     public DateTime? CompletedAt { get; set; }
 

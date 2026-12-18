@@ -75,6 +75,7 @@ export function verdictTone(view: ResultView): AlertTone {
   if (view.provisional || view.verdict === RESULT_VERDICTS.tooEarly) {
     return "neutral";
   }
+  if (view.verdict === RESULT_VERDICTS.harmful) return "error";
   return "info";
 }
 

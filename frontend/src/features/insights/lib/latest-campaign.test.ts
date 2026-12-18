@@ -67,6 +67,17 @@ describe("latest campaign state on the dashboard", () => {
     });
   });
 
+  it("marks a final harmful result as an error and keeps its numbers visible", () => {
+    expect(
+      latestCampaignState({ ...closed, verdict: "harmful" }),
+    ).toMatchObject({
+      verdictKey: "verdict.harmful",
+      provisional: false,
+      withheld: false,
+      tone: "error",
+    });
+  });
+
   it("falls back to the cautious verdict for a value it does not know", () => {
     expect(
       latestCampaignState({ ...closed, verdict: "proven" }).verdictKey,
