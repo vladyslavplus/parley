@@ -39,4 +39,11 @@ public static class CampaignsErrorCodes
     public const string SendTestAddressMissing = "campaigns.send.test_address_missing";
     public const string UnsubscribeTokenInvalid = "campaigns.unsubscribe.token_invalid";
     public const string UnsubscribeTokenExpired = "campaigns.unsubscribe.token_expired";
+    public const string SuppressionNotFound = "campaigns.suppression.not_found";
+    public const string SuppressionEmailInvalid = "campaigns.suppression.email_invalid";
+    public const string SuppressionAlreadyExists = "campaigns.suppression.already_exists";
+    public const string SuppressionNotRemovable = "campaigns.suppression.not_removable";
+    public const string DeliveryWebhookNotFound = "campaigns.delivery_webhook.not_found";
+    public const string DeliveryWebhookUnauthorized = "campaigns.delivery_webhook.unauthorized";
+    public const string DeliveryWebhookPayloadInvalid = "campaigns.delivery_webhook.payload_invalid";
 }

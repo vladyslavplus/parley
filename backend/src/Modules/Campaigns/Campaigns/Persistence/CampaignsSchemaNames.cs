@@ -15,6 +15,10 @@ public static class CampaignsSchemaNames
 
     public const string SuppressionsTable = "suppressions";
 
+    public const string DeliveryWebhooksTable = "delivery_webhooks";
+
+    public const string DeliveryWebhookEventsTable = "delivery_webhook_events";
+
     public const string SendRecordsTable = "send_records";
 
     public const string SendCampaignContactIndex = "ux_send_records_campaign_id_contact_id";
@@ -45,6 +49,12 @@ public static class CampaignsSchemaNames
     public const string RecipientCampaignContactIndex = "ux_recipients_campaign_id_contact_id";
 
     public const string SuppressionEmailIndex = "ux_suppressions_organization_id_email_normalized";
+
+    public const string SuppressionListIndex = "ix_suppressions_organization_id_suppressed_at_id";
+
+    public const string DeliveryWebhookOrganizationIndex = "ux_delivery_webhooks_organization_id";
+
+    public const string DeliveryWebhookEventExternalIndex = "ux_delivery_webhook_events_organization_id_external_event_id";
 
     public const string SegmentDefinitionColumn = "definition";
 }

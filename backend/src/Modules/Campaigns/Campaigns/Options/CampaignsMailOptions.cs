@@ -1,9 +1,10 @@
 using MailKit.Security;
+using Parley.Campaigns.Sending.Mail;
 
 namespace Parley.Campaigns.Options;
 
 /// <summary>
-/// SMTP settings of the campaign sender. The campaigns module binds the same <c>Email</c> section as the notifications
+/// Mail settings of the campaign sender. The campaigns module binds the same <c>Email</c> section as the notifications
 /// sender, with its own type: modules share configuration keys, never types. Validated on start.
 /// </summary>
 public sealed class CampaignsMailOptions
@@ -13,6 +14,12 @@ public sealed class CampaignsMailOptions
     public const int MinimumPort = 1;
 
     public const int MaximumPort = 65535;
+
+    /// <summary>Default Resend API base address.</summary>
+    public const string DefaultResendBaseUrl = "https://api.resend.com/";
+
+    /// <summary>Mail provider: <c>Smtp</c> (default) or <c>Resend</c>.</summary>
+    public string Provider { get; set; } = CampaignMailProviders.Smtp;
 
     /// <summary>SMTP server host. Environment data: configuration must set it.</summary>
     public string Host { get; set; } = string.Empty;
@@ -32,6 +39,12 @@ public sealed class CampaignsMailOptions
 
     /// <summary>SMTP password. Supplied through the environment in real deployments.</summary>
     public string Password { get; set; } = string.Empty;
+
+    /// <summary>Resend API base address. Used when <see cref="Provider"/> is <c>Resend</c>.</summary>
+    public string ResendBaseUrl { get; set; } = DefaultResendBaseUrl;
+
+    /// <summary>Resend API key. Supplied through the environment when the provider is <c>Resend</c>.</summary>
+    public string ResendApiKey { get; set; } = string.Empty;
 
     public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(30);
 }

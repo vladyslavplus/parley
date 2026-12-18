@@ -13,11 +13,12 @@ import { PERMISSIONS } from "@/constants/permissions";
 import { ROUTES } from "@/constants/routes";
 import { CampaignsList } from "@/features/campaigns/components/campaigns-list";
 import { SegmentsLibrary } from "@/features/campaigns/components/segments-library";
+import { SuppressionsPanel } from "@/features/campaigns/components/suppressions-panel";
 import { TemplatesLibrary } from "@/features/campaigns/components/templates-library";
 import { Can } from "@/features/session/components/can";
 import { Link } from "@/i18n/navigation";
 
-const VIEWS = ["campaigns", "templates", "segments"] as const;
+const VIEWS = ["campaigns", "templates", "segments", "suppressions"] as const;
 type HubView = (typeof VIEWS)[number];
 
 export function CampaignsHub() {
@@ -30,6 +31,7 @@ export function CampaignsHub() {
   // Search text and the page cursor belong to one library; a tab switch starts
   // the other one clean.
   const [, setStatus] = useQueryState("status", parseAsString.withDefault(""));
+  const [, setReason] = useQueryState("reason", parseAsString.withDefault(""));
   const [, setQ] = useQueryState("q", parseAsString.withDefault(""));
   const [, setAfter] = useQueryState("after", parseAsString.withDefault(""));
 
@@ -37,6 +39,7 @@ export function CampaignsHub() {
     { value: "campaigns", label: t("hub.campaigns") },
     { value: "templates", label: t("hub.templates") },
     { value: "segments", label: t("hub.segments") },
+    { value: "suppressions", label: t("hub.suppressions") },
   ];
 
   return (
@@ -72,6 +75,7 @@ export function CampaignsHub() {
           void setView(next);
           void setQ("");
           void setStatus(null);
+          void setReason(null);
           void setAfter("");
         }}
       />
@@ -79,6 +83,7 @@ export function CampaignsHub() {
       {view === "campaigns" ? <CampaignsList /> : null}
       {view === "templates" ? <TemplatesLibrary /> : null}
       {view === "segments" ? <SegmentsLibrary /> : null}
+      {view === "suppressions" ? <SuppressionsPanel /> : null}
     </div>
   );
 }

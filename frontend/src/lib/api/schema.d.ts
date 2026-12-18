@@ -9529,6 +9529,284 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/webhooks/email-events/{organizationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    organizationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["DeliveryWebhookReceiptView"];
+                        "application/json": components["schemas"]["DeliveryWebhookReceiptView"];
+                        "text/json": components["schemas"]["DeliveryWebhookReceiptView"];
+                    };
+                };
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["DeliveryWebhookReceiptView"];
+                        "application/json": components["schemas"]["DeliveryWebhookReceiptView"];
+                        "text/json": components["schemas"]["DeliveryWebhookReceiptView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Payload Too Large */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/campaigns/delivery-webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["DeliveryWebhookConfigView"];
+                        "application/json": components["schemas"]["DeliveryWebhookConfigView"];
+                        "text/json": components["schemas"]["DeliveryWebhookConfigView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["UpdateDeliveryWebhookRequest"];
+                    "text/json": null | components["schemas"]["UpdateDeliveryWebhookRequest"];
+                    "application/*+json": null | components["schemas"]["UpdateDeliveryWebhookRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["DeliveryWebhookConfigView"];
+                        "application/json": components["schemas"]["DeliveryWebhookConfigView"];
+                        "text/json": components["schemas"]["DeliveryWebhookConfigView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/campaigns/delivery-webhook/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["DeliveryWebhookSecretView"];
+                        "application/json": components["schemas"]["DeliveryWebhookSecretView"];
+                        "text/json": components["schemas"]["DeliveryWebhookSecretView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/segments": {
         parameters: {
             query?: never;
@@ -9865,6 +10143,200 @@ export interface paths {
             };
         };
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/suppressions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    after?: string;
+                    limit?: number | string;
+                    q?: string;
+                    reason?: string;
+                    sort?: string;
+                    order?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["KeysetCursorPageOfSuppressionView"];
+                        "application/json": components["schemas"]["KeysetCursorPageOfSuppressionView"];
+                        "text/json": components["schemas"]["KeysetCursorPageOfSuppressionView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["CreateSuppressionRequest"];
+                    "text/json": null | components["schemas"]["CreateSuppressionRequest"];
+                    "application/*+json": null | components["schemas"]["CreateSuppressionRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["SuppressionView"];
+                        "application/json": components["schemas"]["SuppressionView"];
+                        "text/json": components["schemas"]["SuppressionView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/suppressions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -11702,6 +12174,10 @@ export interface components {
             /** @description Name of the copy; omit or leave blank to use the localized copy name of the source campaign. */
             name: null | string;
         };
+        /** @description Body of a manual suppression: the email address to suppress. */
+        CreateSuppressionRequest: {
+            email: null | string;
+        };
         /** @description One localized row error of a preview. */
         CrmImportPreviewErrorView: {
             /** Format: int32 */
@@ -12010,6 +12486,40 @@ export interface components {
              */
             version: number | string;
         };
+        /** @description The delivery webhook configuration of the current organization, with the raw secret never included. */
+        DeliveryWebhookConfigView: {
+            configured: boolean;
+            enabled: boolean;
+            /** Format: uuid */
+            organizationId: string;
+            endpointPath: string;
+            secretPrefix: null | string;
+            /** Format: date-time */
+            secretRotatedAt: null | string;
+            /** Format: date-time */
+            lastReceivedAt: null | string;
+            timestampHeader: string;
+            signatureHeader: string;
+            /** Format: int32 */
+            replayWindowSeconds: number | string;
+        };
+        /** @description Outcome of an inbound delivery webhook request. */
+        DeliveryWebhookReceiptView: {
+            /**
+             * Format: uuid
+             * @description The suppression matching the event address, or null when a duplicate event has none.
+             */
+            suppressionId: null | string;
+            /** @description True when an event with the same external event id was already accepted. */
+            duplicate: boolean;
+            /** @description True when this request created a new suppression. */
+            created: boolean;
+        };
+        /** @description The delivery webhook configuration and the raw signing secret, returned only when a secret is issued or rotated. */
+        DeliveryWebhookSecretView: {
+            config: components["schemas"]["DeliveryWebhookConfigView"];
+            secret: string;
+        };
         /** @description Body of endpoints that take only an address. */
         EmailRequest: {
             email: null | string;
@@ -12227,6 +12737,16 @@ export interface components {
         KeysetCursorPageOfSegmentSummaryView: {
             /** @description Rows of this page, in list order. */
             items: components["schemas"]["SegmentSummaryView"][];
+            /** @description Opaque cursor for the following page, or null when this is the last page. */
+            nextCursor: null | string;
+        };
+        /**
+         * @description One page of a keyset list whose sort key is not a bare identifier. string? KeysetCursorPage&lt;TItem&gt;.NextCursor
+         *     encodes the sort value and identifier of the last item, and is null on the last page.
+         */
+        KeysetCursorPageOfSuppressionView: {
+            /** @description Rows of this page, in list order. */
+            items: components["schemas"]["SuppressionView"][];
             /** @description Opaque cursor for the following page, or null when this is the last page. */
             nextCursor: null | string;
         };
@@ -13236,6 +13756,28 @@ export interface components {
             email: null | string;
             password: null | string;
         };
+        /** @description One suppression row: the address, why it was suppressed and when. */
+        SuppressionView: {
+            /**
+             * Format: uuid
+             * @description Identifier of the suppression.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Linked live CRM contact, or null when no live contact has the address.
+             */
+            contactId: null | string;
+            /** @description Normalized address the suppression applies to. */
+            email: string;
+            /** @description One of IReadOnlyList&lt;string&gt; SuppressionReasons.All. */
+            reason: string;
+            /**
+             * Format: date-time
+             * @description Instant the address was suppressed, UTC.
+             */
+            suppressedAt: string;
+        };
         /** @description Body of tag create and update. */
         TagRequest: {
             name: null | string;
@@ -13516,6 +14058,10 @@ export interface components {
             /** Format: date */
             expectedCloseOn: null | string;
             customFields: null | Record<string, never>;
+        };
+        /** @description Body of the delivery webhook update: whether the receiver accepts signed delivery events. */
+        UpdateDeliveryWebhookRequest: {
+            enabled: boolean;
         };
         /** @description Body of a note update: the row version the client read and the new text. */
         UpdateNoteRequest: {

@@ -16,4 +16,14 @@ public static class CampaignsAuditActions
     public const string CampaignDeleted = "campaigns.campaign.deleted";
 
     public const string CampaignCopied = "campaigns.campaign.copied";
+
+    public const string SuppressionAdded = "campaigns.suppression.added";
+
+    public const string SuppressionRemoved = "campaigns.suppression.removed";
+
+    public const string DeliveryWebhookSecretRotated = "campaigns.delivery_webhook.secret_rotated";
+
+    public const string DeliveryWebhookUpdated = "campaigns.delivery_webhook.updated";
+
+    public const string DeliveryWebhookDeleted = "campaigns.delivery_webhook.deleted";
 }

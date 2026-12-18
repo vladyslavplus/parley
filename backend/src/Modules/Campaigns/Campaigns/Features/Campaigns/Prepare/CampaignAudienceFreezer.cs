@@ -362,11 +362,12 @@ public sealed class CampaignAudienceFreezer(
             .ToList();
         var found = await dbContext.Suppressions
             .AsNoTracking()
-            .Where(suppression => contactIds.Contains(suppression.ContactId) || emails.Contains(suppression.EmailNormalized))
+            .Where(suppression => (suppression.ContactId != null && contactIds.Contains(suppression.ContactId.Value))
+                || emails.Contains(suppression.EmailNormalized))
             .Select(suppression => new { suppression.ContactId, suppression.EmailNormalized })
             .ToListAsync(cancellationToken);
         return new SuppressedAudience(
-            found.Select(row => row.ContactId).ToHashSet(),
+            found.Where(row => row.ContactId is not null).Select(row => row.ContactId!.Value).ToHashSet(),
             found.Select(row => row.EmailNormalized).ToHashSet());
     }
 

@@ -46,6 +46,7 @@ public static class AuthRateLimiting
             AddPolicy(limiter, AuthRateLimitPolicies.InvitationCreate, options => options.InvitationCreate);
             AddPolicy(limiter, AuthRateLimitPolicies.InvitationAccept, options => options.InvitationAccept);
             AddUnsubscribePolicy(limiter);
+            AddDeliveryWebhookPolicy(limiter);
             AddTelegramWebhookPolicy(limiter);
             AddOrderWebhookPolicy(limiter);
         });
@@ -113,6 +114,29 @@ public static class AuthRateLimiting
                 {
                     PermitLimit = settings.UnsubscribePermitLimit,
                     Window = settings.UnsubscribeWindow,
+                    QueueLimit = QueueLimit,
+                    AutoReplenishment = true,
+                });
+        });
+    }
+
+    /// <summary>
+    /// The signed delivery webhook is public and carries no sign-in. Its limit is per client address with a window and
+    /// permit count from <see cref="CampaignsDeliveryWebhookOptions"/>, so a flood is stopped before any body is read.
+    /// </summary>
+    private static void AddDeliveryWebhookPolicy(RateLimiterOptions limiter)
+    {
+        limiter.AddPolicy<string>(CampaignsRateLimitPolicies.DeliveryWebhook, httpContext =>
+        {
+            var settings = httpContext.RequestServices.GetRequiredService<IOptions<CampaignsDeliveryWebhookOptions>>().Value;
+            var resolver = httpContext.RequestServices.GetRequiredService<ClientAddressResolver>();
+            var address = resolver.Resolve(httpContext)?.ToString() ?? AuthRateLimitPolicies.UnknownClientAddress;
+            return RateLimitPartition.GetFixedWindowLimiter(
+                $"{CampaignsRateLimitPolicies.DeliveryWebhook}:{address}",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = settings.PermitLimit,
+                    Window = settings.Window,
                     QueueLimit = QueueLimit,
                     AutoReplenishment = true,
                 });

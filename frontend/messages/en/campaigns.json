@@ -6,7 +6,8 @@
     "templates": "Templates",
     "segments": "Segments",
     "viewLabel": "Campaign library",
-    "campaigns": "Campaigns"
+    "campaigns": "Campaigns",
+    "suppressions": "Suppressions"
   },
   "library": {
     "retry": "Try again"
@@ -556,6 +557,102 @@
       "hidden": "Hidden",
       "hiddenNote": "Some email addresses are hidden because your access does not include all contacts."
     }
+  },
+  "suppressions": {
+    "searchPlaceholder": "Search by email",
+    "retry": "Try again",
+    "add": {
+      "button": "Add suppression",
+      "title": "Add suppression",
+      "description": "Add an email address to the suppression list so no campaign sends to it until you remove it.",
+      "email": "Email address",
+      "emailPlaceholder": "name@example.com",
+      "emailHint": "The address is lowercased before it is saved.",
+      "submit": "Add address",
+      "created": "{email} was added to the suppression list."
+    },
+    "columns": {
+      "email": "Email",
+      "reason": "Reason",
+      "suppressedAt": "Suppressed"
+    },
+    "filters": {
+      "reason": "Reason",
+      "reasonSearch": "Search reasons",
+      "reasonEmpty": "No matching reason"
+    },
+    "reasons": {
+      "unsubscribed": "Unsubscribed",
+      "manual": "Added manually",
+      "hard_bounce": "Hard bounce",
+      "complaint": "Complaint"
+    },
+    "empty": {
+      "title": "No suppressed addresses yet",
+      "description": "When a contact unsubscribes or a message bounces, the address appears here and every campaign skips it."
+    },
+    "emptyFiltered": {
+      "title": "No suppressed addresses match",
+      "description": "Try a different search or clear the filters."
+    },
+    "removeAction": "Remove suppression",
+    "removedToast": "{email} was removed from the suppression list.",
+    "confirmRemove": {
+      "title": "Remove this suppression?",
+      "description": "\"{email}\" will be able to receive campaign emails again. This cannot be undone.",
+      "confirm": "Remove suppression"
+    }
+  },
+  "deliveryWebhook": {
+    "title": "Inbound delivery webhook",
+    "subtitle": "Receive signed bounce and complaint events from your email provider.",
+    "description": "Your email provider sends delivery events to this endpoint, signed with HMAC-SHA256 so Parley can verify each request. Hard bounces and complaints suppress the address so future campaigns skip it.",
+    "loadFailed": "Could not load the delivery webhook settings.",
+    "generate": "Generate signing secret",
+    "generating": "Generating...",
+    "enabledLabel": "Accept signed delivery events",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "enabledSaved": "Delivery webhook enabled.",
+    "disabledSaved": "Delivery webhook disabled.",
+    "endpointLabel": "Endpoint",
+    "endpointCopy": "Copy endpoint path",
+    "endpointCopied": "Endpoint path copied.",
+    "copyFailed": "Could not copy to the clipboard.",
+    "secretLabel": "Signing secret",
+    "secretMasked": "{prefix}...",
+    "rotatedLabel": "Secret rotated",
+    "lastReceivedLabel": "Last received",
+    "neverReceived": "Never received",
+    "replayWindowLabel": "Replay window",
+    "replayWindowValue": "{seconds} s",
+    "timestampHeaderLabel": "Timestamp header",
+    "signatureHeaderLabel": "Signature header",
+    "oneTimeTitle": "Copy this signing secret now",
+    "oneTimeBody": "This secret is shown only once and cannot be recovered. If you lose it, rotate the secret to get a new one.",
+    "signingSecretLabel": "New signing secret",
+    "copySecret": "Copy secret",
+    "secretCopied": "Signing secret copied.",
+    "dismiss": "Dismiss",
+    "signingGuideTitle": "How to sign a request",
+    "signingGuideBody": "Send the Unix timestamp in seconds in the timestamp header and the signature with the v1= prefix in the signature header. The hex digest is HMAC-SHA256 of the timestamp, a dot, and the exact raw request body:",
+    "signingFormulaLabel": "Signature",
+    "payloadExampleLabel": "Delivery event example",
+    "payloadNote": "eventType is either hard_bounce or complaint. Send a unique eventId and the email address the event applies to; occurredAt is optional.",
+    "rotate": "Rotate secret",
+    "rotating": "Rotating...",
+    "rotateTitle": "Rotate signing secret?",
+    "rotateDescription": "The previous secret stops working immediately. Any email provider still using it will be rejected until it is updated with the new secret.",
+    "rotateConfirm": "Rotate secret",
+    "rotated": "Signing secret rotated. Copy the new secret now.",
+    "remove": "Remove webhook",
+    "removing": "Removing...",
+    "removeTitle": "Remove delivery webhook?",
+    "removeDescription": "Inbound delivery events will be rejected until you generate a new signing secret. Existing suppressions stay in place.",
+    "removeConfirm": "Remove webhook",
+    "removed": "Delivery webhook removed.",
+    "skeletonLabel": "Loading delivery webhook settings",
+    "generated": "Signing secret generated. Copy it now."
   },
   "actions": {
     "copy": "Copy campaign",

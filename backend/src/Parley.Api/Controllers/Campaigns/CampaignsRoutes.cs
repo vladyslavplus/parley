@@ -46,4 +46,12 @@ public static class CampaignsRoutes
     public const string CampaignResultsRefresh = "campaigns/{id:guid}/results/refresh";
 
     public const string CampaignRecipients = "campaigns/{id:guid}/recipients";
+
+    public const string DeliveryWebhook = "campaigns/delivery-webhook";
+
+    public const string DeliveryWebhookRotate = "campaigns/delivery-webhook/rotate";
+
+    public const string Suppressions = "suppressions";
+
+    public const string SuppressionById = "suppressions/{id:guid}";
 }

@@ -4,4 +4,8 @@ namespace Parley.Campaigns.Contracts.Audit;
 public static class CampaignsAuditTargetTypes
 {
     public const string Campaign = "campaign";
+
+    public const string Suppression = "suppression";
+
+    public const string DeliveryWebhook = "delivery_webhook";
 }

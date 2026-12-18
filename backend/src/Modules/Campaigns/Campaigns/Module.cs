@@ -3,6 +3,7 @@ using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Npgsql;
 using Parley.Campaigns.Contracts.DemoSeed;
 using Parley.Campaigns.Contracts.Results;
@@ -87,7 +88,18 @@ public static class Module
         services.AddSingleton<DemoCampaignMailSender>();
 
         // Send pipeline. The pacer is a singleton: its gate spaces the sends of every job in this process.
-        services.AddSingleton<ICampaignMailSender, MailKitCampaignMailSender>();
+        services.AddHttpClient(CampaignsHttpClients.Resend, (provider, client) =>
+        {
+            var mailOptions = provider.GetRequiredService<IOptions<CampaignsMailOptions>>().Value;
+            client.BaseAddress = new Uri(mailOptions.ResendBaseUrl);
+            client.Timeout = mailOptions.Timeout;
+        }).RemoveAllLoggers();
+        services.AddSingleton<MailKitCampaignMailSender>();
+        services.AddSingleton<ResendCampaignMailSender>();
+        services.AddSingleton<ICampaignMailSender>(provider =>
+            provider.GetRequiredService<IOptions<CampaignsMailOptions>>().Value.Provider == CampaignMailProviders.Resend
+                ? provider.GetRequiredService<ResendCampaignMailSender>()
+                : provider.GetRequiredService<MailKitCampaignMailSender>());
         services.AddSingleton<CampaignSendPacer>();
         services.AddSingleton<CampaignTestSendLimiter>();
         services.AddSingleton<CampaignMessageRenderer>();
@@ -223,6 +235,21 @@ public static class Module
                 options => options.MaxLeadTime > TimeSpan.Zero && options.MaxLeadTime <= CampaignsScheduleOptions.MaximumLeadTime,
                 "Campaigns:Schedule MaxLeadTime must be greater than zero and at most 3650 days.")
             .ValidateOnStart();
+        services.AddOptions<CampaignsDeliveryWebhookOptions>()
+            .Bind(configuration.GetSection(CampaignsDeliveryWebhookOptions.SectionName))
+            .Validate(
+                options => options.ReplayWindow >= CampaignsDeliveryWebhookOptions.MinimumReplayWindow
+                    && options.ReplayWindow <= CampaignsDeliveryWebhookOptions.MaximumReplayWindow,
+                "Campaigns:DeliveryWebhook ReplayWindow must be between one minute and one hour.")
+            .Validate(
+                options => options.PermitLimit is >= CampaignsDeliveryWebhookOptions.MinimumPermitLimit
+                    and <= CampaignsDeliveryWebhookOptions.MaximumPermitLimit,
+                "Campaigns:DeliveryWebhook PermitLimit is out of range.")
+            .Validate(
+                options => options.Window >= CampaignsDeliveryWebhookOptions.MinimumWindow
+                    && options.Window <= CampaignsDeliveryWebhookOptions.MaximumWindow,
+                "Campaigns:DeliveryWebhook Window must be between one second and one hour.")
+            .ValidateOnStart();
         services.AddOptions<CampaignsAttributionOptions>()
             .Bind(configuration.GetSection(CampaignsAttributionOptions.SectionName))
             .Validate(
@@ -235,17 +262,28 @@ public static class Module
         services.AddOptions<CampaignsMailOptions>()
             .Bind(configuration.GetSection(CampaignsMailOptions.SectionName))
             .Validate(
-                options => ConfigurationPlaceholders.IsSet(options.Host),
-                "Email host is missing or still a placeholder. Set Email__Host.")
-            .Validate(
-                options => options.Port is >= CampaignsMailOptions.MinimumPort and <= CampaignsMailOptions.MaximumPort,
-                "Email port is out of range. Set Email__Port.")
+                options => CampaignMailProviders.IsKnown(options.Provider),
+                "Email provider must be Smtp or Resend. Set Email__Provider.")
             .Validate(
                 options => ConfigurationPlaceholders.IsSet(options.FromAddress),
                 "Email from address is missing or still a placeholder. Set Email__FromAddress.")
             .Validate(
-                options => string.IsNullOrWhiteSpace(options.Username) == string.IsNullOrWhiteSpace(options.Password),
+                options => options.Provider != CampaignMailProviders.Smtp || ConfigurationPlaceholders.IsSet(options.Host),
+                "Email host is missing or still a placeholder. Set Email__Host.")
+            .Validate(
+                options => options.Provider != CampaignMailProviders.Smtp
+                    || options.Port is >= CampaignsMailOptions.MinimumPort and <= CampaignsMailOptions.MaximumPort,
+                "Email port is out of range. Set Email__Port.")
+            .Validate(
+                options => options.Provider != CampaignMailProviders.Smtp
+                    || string.IsNullOrWhiteSpace(options.Username) == string.IsNullOrWhiteSpace(options.Password),
                 "Email username and password must be provided together.")
+            .Validate(
+                options => options.Provider != CampaignMailProviders.Resend || WebAddresses.IsAbsoluteHttp(options.ResendBaseUrl),
+                "Email Resend base URL must be an absolute http or https address. Set Email__ResendBaseUrl.")
+            .Validate(
+                options => options.Provider != CampaignMailProviders.Resend || ConfigurationPlaceholders.IsSet(options.ResendApiKey),
+                "Email Resend API key is missing or still a placeholder. Set Email__ResendApiKey.")
             .ValidateOnStart();
     }
 }

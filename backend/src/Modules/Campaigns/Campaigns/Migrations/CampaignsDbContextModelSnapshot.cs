@@ -575,7 +575,7 @@ namespace Parley.Campaigns.Migrations
                 {
                     b.HasBaseType("Parley.SharedKernel.Persistence.Entities.BusinessEntity");
 
-                    b.Property<Guid>("ContactId")
+                    b.Property<Guid?>("ContactId")
                         .HasColumnType("uuid")
                         .HasColumnName("contact_id");
 
@@ -598,6 +598,9 @@ namespace Parley.Campaigns.Migrations
                     b.HasIndex("OrganizationId", "EmailNormalized")
                         .IsUnique()
                         .HasDatabaseName("ux_suppressions_organization_id_email_normalized");
+
+                    b.HasIndex("OrganizationId", "SuppressedAt", "Id")
+                        .HasDatabaseName("ix_suppressions_organization_id_suppressed_at_id");
 
                     b.ToTable("suppressions", "campaigns");
                 });
@@ -637,6 +640,74 @@ namespace Parley.Campaigns.Migrations
                         .HasDatabaseName("ix_templates_organization_id_name_id");
 
                     b.ToTable("templates", "campaigns");
+                });
+
+            modelBuilder.Entity("Parley.Campaigns.Domain.Webhooks.DeliveryWebhook", b =>
+                {
+                    b.HasBaseType("Parley.SharedKernel.Persistence.Entities.BusinessEntity");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("enabled");
+
+                    b.Property<DateTime?>("LastReceivedAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("last_received_at");
+
+                    b.Property<string>("SecretPrefix")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("secret_prefix");
+
+                    b.Property<DateTime>("SecretRotatedAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("secret_rotated_at");
+
+                    b.Property<string>("SigningSecret")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("signing_secret");
+
+                    b.HasIndex("OrganizationId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_delivery_webhooks_organization_id");
+
+                    b.ToTable("delivery_webhooks", "campaigns");
+                });
+
+            modelBuilder.Entity("Parley.Campaigns.Domain.Webhooks.DeliveryWebhookEvent", b =>
+                {
+                    b.HasBaseType("Parley.SharedKernel.Persistence.Entities.BusinessEntity");
+
+                    b.Property<string>("EmailNormalized")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)")
+                        .HasColumnName("email_normalized");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("event_type");
+
+                    b.Property<string>("ExternalEventId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("external_event_id");
+
+                    b.Property<DateTime>("ReceivedAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("received_at");
+
+                    b.HasIndex("OrganizationId", "ExternalEventId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_delivery_webhook_events_organization_id_external_event_id");
+
+                    b.ToTable("delivery_webhook_events", "campaigns");
                 });
 
             modelBuilder.Entity("Parley.SharedKernel.Idempotency.Persistence.IdempotencyKey", b =>

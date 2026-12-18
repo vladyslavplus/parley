@@ -205,7 +205,12 @@
       "campaigns_campaign_resumed": "Campaign resumed",
       "campaigns_campaign_scheduled": "Campaign scheduled",
       "campaigns_campaign_deleted": "Campaign deleted",
-      "campaigns_campaign_copied": "Campaign copied"
+      "campaigns_campaign_copied": "Campaign copied",
+      "campaigns_suppression_added": "Suppression added",
+      "campaigns_suppression_removed": "Suppression removed",
+      "campaigns_delivery_webhook_secret_rotated": "Delivery webhook secret rotated",
+      "campaigns_delivery_webhook_updated": "Delivery webhook updated",
+      "campaigns_delivery_webhook_deleted": "Delivery webhook deleted"
     },
     "invalidDateRange": "The start date must not be after the end date.",
     "empty": "No events yet.",

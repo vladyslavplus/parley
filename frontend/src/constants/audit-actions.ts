@@ -31,6 +31,11 @@ export const AUDIT_ACTIONS = [
   "campaigns.campaign.scheduled",
   "campaigns.campaign.deleted",
   "campaigns.campaign.copied",
+  "campaigns.suppression.added",
+  "campaigns.suppression.removed",
+  "campaigns.delivery_webhook.secret_rotated",
+  "campaigns.delivery_webhook.updated",
+  "campaigns.delivery_webhook.deleted",
 ] as const;
 
 export type AuditActionCode = (typeof AUDIT_ACTIONS)[number];

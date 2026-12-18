@@ -49,3 +49,29 @@ describe("campaign lifecycle proxy routes", () => {
     ).toEqual({ kind: "not-found" });
   });
 });
+
+describe("suppression and delivery webhook proxy routes", () => {
+  const id = "11111111-2222-3333-4444-555555555555";
+
+  it.each([
+    ["GET", ["suppressions"]],
+    ["POST", ["suppressions"]],
+    ["DELETE", ["suppressions", id]],
+    ["GET", ["campaigns", "delivery-webhook"]],
+    ["POST", ["campaigns", "delivery-webhook", "rotate"]],
+    ["PUT", ["campaigns", "delivery-webhook"]],
+    ["DELETE", ["campaigns", "delivery-webhook"]],
+  ] as const)("allows %s %s", (method, segments) => {
+    expect(matchProxyRoute(method, [...segments])).toEqual({ kind: "allowed" });
+  });
+
+  it("refuses unknown methods and non-GUID suppression ids", () => {
+    expect(matchProxyRoute("PUT", ["suppressions"])).toEqual({
+      kind: "method-not-allowed",
+      allowed: ["GET", "POST"],
+    });
+    expect(matchProxyRoute("DELETE", ["suppressions", "not-a-guid"])).toEqual({
+      kind: "not-found",
+    });
+  });
+});

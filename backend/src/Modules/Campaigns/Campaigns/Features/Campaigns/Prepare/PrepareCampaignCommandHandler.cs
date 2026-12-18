@@ -173,10 +173,14 @@ public sealed class PrepareCampaignCommandHandler(
                     .Distinct()
                     .ToList();
                 var suppressed = await dbContext.Suppressions.AsNoTracking()
-                    .Where(suppression => contactIds.Contains(suppression.ContactId) || emails.Contains(suppression.EmailNormalized))
+                    .Where(suppression => (suppression.ContactId != null && contactIds.Contains(suppression.ContactId.Value))
+                        || emails.Contains(suppression.EmailNormalized))
                     .Select(suppression => new { suppression.ContactId, suppression.EmailNormalized })
                     .ToListAsync(cancellationToken);
-                var suppressedContacts = suppressed.Select(row => row.ContactId).ToHashSet();
+                var suppressedContacts = suppressed
+                    .Where(row => row.ContactId is not null)
+                    .Select(row => row.ContactId!.Value)
+                    .ToHashSet();
                 var suppressedEmails = suppressed.Select(row => row.EmailNormalized).ToHashSet();
                 var eligible = matched
                     .Where(row => !suppressedContacts.Contains(row.ContactId)
