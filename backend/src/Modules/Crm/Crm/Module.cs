@@ -91,6 +91,7 @@ public static class Module
         services.AddScoped<ICrmPriorityFactsReader, CrmPriorityFactsReader>();
         services.AddScoped<ICrmDashboardReader, CrmDashboardReader>();
         services.AddScoped<ICrmAudienceReader, CrmAudienceReader>();
+        services.AddScoped<ICrmAudienceMetadataReader, CrmAudienceMetadataReader>();
         services.AddScoped<ICrmRecipientProfileReader, CrmRecipientProfileReader>();
         services.AddScoped<ICrmContactEmailLookup, CrmContactEmailLookup>();
         services.AddScoped<ICrmOutcomeReader, CrmOutcomeReader>();

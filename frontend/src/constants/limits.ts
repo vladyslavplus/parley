@@ -116,6 +116,12 @@ export const LIMITS = {
   segmentDaysSinceLastOrderMax: 3650,
   segmentCountryCodeLength: 2,
   segmentPreviewDebounceMs: 400,
+  // Mirror the server bounds of a segment rule tree (CampaignsLimits).
+  segmentMaxDepth: 3,
+  segmentMaxGroupsPerLevel: 10,
+  segmentMaxTotalNodes: 25,
+  segmentCustomFieldMaxCount: 20,
+  segmentCustomFieldValueMaxLength: 200,
   libraryPageSize: 20,
   // Mirror the server options Campaigns:Holdout (bounds) and
   // Campaigns:Analysis:PreviewBaselineRateBps; change them together.

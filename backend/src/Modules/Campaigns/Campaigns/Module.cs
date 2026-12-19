@@ -20,6 +20,7 @@ using Parley.Campaigns.Features.Campaigns.Schedule;
 using Parley.Campaigns.Features.Campaigns.Start;
 using Parley.Campaigns.Features.Campaigns.TestSend;
 using Parley.Campaigns.Features.Segments.Create;
+using Parley.Campaigns.Features.Segments.Shared;
 using Parley.Campaigns.Options;
 using Parley.Campaigns.Persistence;
 using Parley.Campaigns.Sending.Mail;
@@ -70,6 +71,8 @@ public static class Module
 
         // The score reader is the insights module's; the campaigns module only reads through its contract.
         services.AddScoped<CampaignAudienceFreezer>();
+        services.AddScoped<SegmentAudienceCompiler>();
+        services.AddScoped<SegmentCustomFieldValidator>();
         services.AddScoped<PrepareCampaignJob>();
         services.AddScoped<CampaignPrepareScheduler>();
         services.AddScoped<CampaignPrepareRecoveryJob>();

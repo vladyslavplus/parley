@@ -1,75 +1,45 @@
 using Mediator;
-using Parley.Campaigns.Contracts.Errors;
-using Parley.Campaigns.Domain.Segments;
 using Parley.Campaigns.Features.Segments.Shared;
 using Parley.Campaigns.Shared;
 using Parley.Crm.Contracts.Audience;
-using Parley.Crm.Contracts.Metrics;
-using Parley.Insights.Contracts.Clv;
-using Parley.Insights.Contracts.Scores;
 using Parley.SharedKernel.Results;
 
 namespace Parley.Campaigns.Features.Segments.Preview;
 
 /// <summary>
-/// Counts with <see cref="SegmentAudienceRules"/>, the same rule the audience freeze uses, and with the RFM and CLV
-/// filters of the score readers when the definition has them. A filter before its scores exist is reported with its own code.
+/// Counts the eligible contacts a definition selects through the SQL-compiled CRM audience filter, the same path the
+/// campaign audience freeze uses. Custom field filters are validated against the organization's definitions first, and a
+/// score filter before its scores exist is reported with its own code.
 /// </summary>
 public sealed class PreviewSegmentQueryHandler(
     ICrmAudienceReader audienceReader,
-    IScoreReader scores,
-    IClvSegmentReader clvSegments,
+    SegmentAudienceCompiler audienceCompiler,
+    SegmentCustomFieldValidator customFieldValidator,
     TimeProvider timeProvider)
     : IRequestHandler<PreviewSegmentQuery, Result<SegmentPreviewView>>
 {
     public async ValueTask<Result<SegmentPreviewView>> Handle(PreviewSegmentQuery query, CancellationToken cancellationToken)
     {
         var definition = SegmentDefinitionRules.Normalize(query.Definition);
-        if (SegmentAudienceRules.NeedsRfm(definition) && !await scores.HasScoresAsync(ScoreKinds.Rfm, cancellationToken))
+        if (await customFieldValidator.ValidateAsync(definition, allowArchived: true, cancellationToken) is { } customFieldError)
         {
-            return Result<SegmentPreviewView>.Failure(Error.Validation(CampaignsErrorCodes.SegmentRfmNotAvailable));
+            return Result<SegmentPreviewView>.Failure(customFieldError);
         }
 
-        if (SegmentAudienceRules.NeedsClv(definition) && !await scores.HasScoresAsync(ScoreKinds.Clv, cancellationToken))
+        var compiled = await audienceCompiler.CompileAsync(
+            definition,
+            timeProvider.GetUtcNow().UtcDateTime,
+            requireScoreAvailability: true,
+            cancellationToken);
+        if (compiled.Value is not { } filter)
         {
-            return Result<SegmentPreviewView>.Failure(Error.Validation(CampaignsErrorCodes.SegmentClvNotAvailable));
+            return Result<SegmentPreviewView>.Failure(compiled.Error!);
         }
 
-        var asOfUtc = timeProvider.GetUtcNow().UtcDateTime;
-        var rfmDay = await scores.ReadLatestRfmDayAsync(cancellationToken);
-        var clvRunId = SegmentAudienceRules.NeedsClv(definition)
-            ? await scores.ReadLatestScoringRunAsync(ScoreKinds.Clv, cancellationToken)
-            : null;
-        var count = 0;
-        var sample = new List<Guid>(CampaignsLimits.SegmentPreviewSampleSize);
-        Guid? afterContactId = null;
-        while (true)
-        {
-            var batch = await audienceReader.ReadEligibleBatchAsync(afterContactId, CrmCustomerMetricsContract.MaximumBatchSize, cancellationToken);
-            var matched = await RfmSegmentFilter.ApplyAsync(
-                batch.Where(row => SegmentAudienceRules.Matches(row, definition, asOfUtc)).ToList(),
-                definition,
-                scores,
-                rfmDay,
-                cancellationToken);
-            matched = await ClvSegmentFilter.ApplyAsync(matched, definition, clvSegments, clvRunId, cancellationToken);
-            foreach (var row in matched)
-            {
-                count++;
-                if (sample.Count < CampaignsLimits.SegmentPreviewSampleSize)
-                {
-                    sample.Add(row.ContactId);
-                }
-            }
-
-            if (batch.Count < CrmCustomerMetricsContract.MaximumBatchSize)
-            {
-                break;
-            }
-
-            afterContactId = batch[^1].ContactId;
-        }
-
-        return Result<SegmentPreviewView>.Success(new SegmentPreviewView(count, sample));
+        var preview = await audienceReader.CountAndSampleEligibleAsync(
+            filter,
+            CampaignsLimits.SegmentPreviewSampleSize,
+            cancellationToken);
+        return Result<SegmentPreviewView>.Success(new SegmentPreviewView(preview.Count, preview.Sample));
     }
 }

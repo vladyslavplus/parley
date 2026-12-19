@@ -19,6 +19,7 @@ import { useSegment } from "@/features/campaigns/hooks/use-library";
 import { useLibraryMutations } from "@/features/campaigns/hooks/use-library-mutations";
 import {
   definitionFromValues,
+  previewDefinitionFromValues,
   valuesFromDefinition,
 } from "@/features/campaigns/lib/segment-definition";
 import {
@@ -50,27 +51,19 @@ function EditorBody({
   const tValidation = useTranslations("validation");
   const { createSegment, updateSegment } = useLibraryMutations();
   const [saved, setSaved] = useState<Segment | null>(initial);
-  const rfmSegments = initial?.definition.rfmSegments ?? [];
+  const [initialValues] = useState(() =>
+    valuesFromDefinition(initial?.name ?? "", initial?.definition),
+  );
 
   const { form, onSubmit, formError, alertRef } = useApiForm<SegmentFormValues>(
     {
       schema: segmentFormSchema(tValidation),
-      defaultValues: valuesFromDefinition(
-        initial?.name ?? "",
-        initial?.definition,
-      ),
-      fields: [
-        "name",
-        "ownerUserIds",
-        "countryCodes",
-        "tagIds",
-        "clvSegments",
-        "daysSinceLastOrder",
-      ],
+      defaultValues: initialValues,
+      fields: ["name", "root"],
       submit: async (values) => {
         const body = {
           name: values.name,
-          definition: definitionFromValues(values, rfmSegments),
+          definition: definitionFromValues(values),
         };
         const result = saved
           ? await updateSegment(saved.id, { ...body, version: saved.version })
@@ -87,24 +80,12 @@ function EditorBody({
     register,
     formState: { errors, isSubmitting, isDirty },
   } = form;
-  const owners = useWatch({ control: form.control, name: "ownerUserIds" });
-  const countries = useWatch({ control: form.control, name: "countryCodes" });
-  const tagIds = useWatch({ control: form.control, name: "tagIds" });
-  const clvSegments = useWatch({
-    control: form.control,
-    name: "clvSegments",
+  const name = useWatch({ control: form.control, name: "name" });
+  const root = useWatch({ control: form.control, name: "root" });
+  const definition = previewDefinitionFromValues({
+    name: name ?? "",
+    root: root ?? initialValues.root,
   });
-  const days = useWatch({ control: form.control, name: "daysSinceLastOrder" });
-  const definition = definitionFromValues(
-    {
-      ownerUserIds: owners,
-      countryCodes: countries,
-      tagIds,
-      clvSegments,
-      daysSinceLastOrder: days ?? "",
-    },
-    rfmSegments,
-  );
 
   return (
     <form
@@ -128,7 +109,7 @@ function EditorBody({
         />
       </FormField>
 
-      <SegmentFilterFields form={form} rfmSegments={rfmSegments} />
+      <SegmentFilterFields form={form} />
 
       <SegmentCount definition={definition} />
 
@@ -137,7 +118,7 @@ function EditorBody({
           type="submit"
           form={SEGMENT_FORM_ID}
           className="w-full"
-          disabled={isSubmitting || (!!initial && !isDirty)}
+          disabled={isSubmitting || !isDirty}
         >
           {isSubmitting ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -174,7 +155,7 @@ function LoadedEditor({
   }
   return (
     <EditorBody
-      key={query.data?.id ?? "new"}
+      key={segmentId ?? "new"}
       initial={query.data ?? null}
       onClose={onClose}
       onSaved={onSaved}
@@ -195,6 +176,7 @@ export function SegmentEditorDialog({
       onOpenChange={onOpenChange}
       title={segmentId ? t("editTitle") : t("newTitle")}
       description={t("dialogDescription")}
+      size="xl"
     >
       <LoadedEditor
         segmentId={segmentId}

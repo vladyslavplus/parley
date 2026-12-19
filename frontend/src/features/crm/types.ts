@@ -7,6 +7,17 @@ export type CrmEntityNamespace = "crm.contacts" | "crm.companies";
 
 export type CustomFieldDefinition = Schemas["CustomFieldDefinitionView"];
 
+export const CUSTOM_FIELD_TYPES = {
+  text: "text",
+  number: "number",
+  date: "date",
+  boolean: "boolean",
+  select: "select",
+} as const;
+export const CUSTOM_FIELD_TYPE_LIST = Object.values(CUSTOM_FIELD_TYPES);
+export type CustomFieldType =
+  (typeof CUSTOM_FIELD_TYPES)[keyof typeof CUSTOM_FIELD_TYPES];
+
 export type ContactPage = Schemas["KeysetCursorPageOfContactView"];
 export type CompanyPage = Schemas["KeysetCursorPageOfCompanyView"];
 

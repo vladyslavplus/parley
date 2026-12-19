@@ -2,16 +2,24 @@
 
 import { useSegmentCount } from "@/features/campaigns/components/segment-count";
 import { useSegment } from "@/features/campaigns/hooks/use-library";
-import type { SegmentDefinition } from "@/features/campaigns/types";
+import {
+  SEGMENT_MATCH_MODES,
+  type SegmentDefinition,
+} from "@/features/campaigns/types";
 
 // No filter at all: every contact with an address.
 export const EVERYONE_DEFINITION: SegmentDefinition = {
+  match: SEGMENT_MATCH_MODES.all,
   ownerUserIds: [],
   countryCodes: [],
   tagIds: [],
   rfmSegments: [],
   clvSegments: [],
+  upliftSegments: [],
   daysSinceLastOrder: null,
+  dealStageIds: [],
+  customFields: [],
+  groups: [],
 };
 
 // Size of the audience a draft points at (a saved segment, or everyone).
