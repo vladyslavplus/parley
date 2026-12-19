@@ -1,15 +1,21 @@
 "use client";
 
-import type { ColumnDef } from "@tanstack/react-table";
+import type { ColumnDef, VisibilityState } from "@tanstack/react-table";
 import { Download, Gem, Layers, Upload } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { parseAsString, useQueryState } from "nuqs";
 import { useState } from "react";
 
+import {
+  hiddenColumnsFromVisibility,
+  visibilityFromHiddenColumns,
+  type TableDensity,
+} from "@/components/data-table";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useStaticFilter } from "@/components/filters/use-static-filter";
 import { ERROR_CODES } from "@/constants/error-codes";
+import { LIMITS } from "@/constants/limits";
 import { PERMISSIONS } from "@/constants/permissions";
 import {
   companyRecordRoute,
@@ -22,6 +28,8 @@ import { ContactPreviewDrawer } from "@/features/crm/components/contact-preview-
 import { ContactQuickCreateDialog } from "@/features/crm/components/contact-quick-create-dialog";
 import { CrmRecordListView } from "@/features/crm/components/crm-record-list-view";
 import { CrmTagBadge } from "@/features/crm/components/crm-tag-badge";
+import { SavedViewsMenu } from "@/features/crm/components/saved-views-menu";
+import { useSegmentMembers } from "@/features/campaigns/hooks/use-segment-members";
 import { useContactCreateParam } from "@/features/crm/hooks/use-contact-create-param";
 import { useContacts } from "@/features/crm/hooks/use-contacts";
 import { useCrmListState } from "@/features/crm/hooks/use-crm-list-state";
@@ -32,6 +40,16 @@ import {
 } from "@/features/crm/filters/use-filter-dimensions";
 import { useTags } from "@/features/crm/hooks/use-tags";
 import {
+  SAVED_VIEW_TABLES,
+  savedViewDensity,
+  savedViewFilter,
+  savedViewOrder,
+  savedViewPageSize,
+  savedViewSort,
+  savedViewStatesEqual,
+  type SavedTableViewState,
+} from "@/features/crm/saved-views/saved-view-state";
+import {
   ClvSegmentBadge,
   RfmSegmentBadge,
 } from "@/features/insights/components/segment-badge";
@@ -41,11 +59,26 @@ import {
   clvSegmentLabelKey,
   segmentLabelKey,
 } from "@/features/insights/lib/codes";
-import type { Contact } from "@/features/crm/types";
+import {
+  BULK_TAG_MODES,
+  type BulkTagMode,
+  type Contact,
+} from "@/features/crm/types";
 import { Can, useCan } from "@/features/session/components/can";
 import { Link } from "@/i18n/navigation";
 import { formatCurrency, formatDate, formatNumber } from "@/lib/formatters";
 import { toApiError } from "@/lib/errors";
+
+const CONTACTS_VIEW_SORT_FIELDS = ["name", "created"] as const;
+
+const CONTACTS_DEFAULT_VIEW_STATE: SavedTableViewState = {
+  filters: {},
+  sort: "name",
+  order: "asc",
+  pageSize: LIMITS.defaultTablePageSize,
+  density: "compact",
+  hiddenColumns: [],
+};
 
 export function ContactsListView() {
   const t = useTranslations("crm.contacts");
@@ -75,6 +108,8 @@ export function ContactsListView() {
 
   const [quickCreateOpen, setQuickCreateOpen] = useContactCreateParam();
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
+  const [density, setDensity] = useState<TableDensity>("compact");
+  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
 
   const contactsQuery = useContacts({
     q: list.q || undefined,
@@ -119,8 +154,14 @@ export function ContactsListView() {
   }
 
   const tagsQuery = useTags();
-  const { bulkAssignContactOwner, bulkDeleteContacts, restoreContact } =
-    useCrmMutations();
+  const {
+    bulkAssignContactOwner,
+    bulkDeleteContacts,
+    restoreContact,
+    bulkAttachContactTags,
+    bulkDetachContactTags,
+  } = useCrmMutations();
+  const { addSegmentMembers } = useSegmentMembers();
 
   const tags = tagsQuery.data?.items ?? [];
   const tagMap = new Map(tags.map((tg) => [tg.id, tg]));
@@ -415,6 +456,51 @@ export function ContactsListView() {
     });
   }
 
+  const viewState: SavedTableViewState = {
+    filters: {
+      q: list.q,
+      tagId,
+      ownerUserId,
+      segment,
+      clvSegment,
+    },
+    sort: list.sort || "name",
+    order: list.order,
+    pageSize: list.paging.pageSize,
+    density,
+    hiddenColumns: hiddenColumnsFromVisibility(columnVisibility),
+  };
+
+  function applySavedView(state: SavedTableViewState) {
+    const nextQ = savedViewFilter(state, "q");
+    list.setSearchInput(nextQ);
+    void list.setQ(nextQ);
+    void setTagId(savedViewFilter(state, "tagId"));
+    void setOwnerUserId(savedViewFilter(state, "ownerUserId"));
+    void setSegment(savedViewFilter(state, "segment"));
+    void setClvSegment(savedViewFilter(state, "clvSegment"));
+    void list.setSort(savedViewSort(state, CONTACTS_VIEW_SORT_FIELDS, "name"));
+    void list.setOrder(savedViewOrder(state, "asc"));
+    list.paging.setPageSize(savedViewPageSize(state));
+    list.paging.resetPaging();
+    setDensity(savedViewDensity(state, "compact"));
+    setColumnVisibility(visibilityFromHiddenColumns(state.hiddenColumns));
+  }
+
+  function resetTableView() {
+    list.clearSearch();
+    void list.setSort("name");
+    void list.setOrder("asc");
+    void setTagId("");
+    void setOwnerUserId("");
+    void setSegment("");
+    void setClvSegment("");
+    list.paging.setPageSize(LIMITS.defaultTablePageSize);
+    list.paging.resetPaging();
+    setDensity("compact");
+    setColumnVisibility({});
+  }
+
   return (
     <CrmRecordListView<Contact>
       namespace="crm.contacts"
@@ -422,6 +508,10 @@ export function ContactsListView() {
       query={contactsQuery}
       columns={columns}
       filters={[tagDimension, ownerDimension, segmentFilter, clvSegmentFilter]}
+      density={density}
+      onDensityChange={setDensity}
+      columnVisibility={columnVisibility}
+      onColumnVisibilityChange={setColumnVisibility}
       filtersActive={Boolean(tagId || ownerUserId || segment || clvSegment)}
       onResetFilters={() => {
         void setTagId("");
@@ -433,6 +523,15 @@ export function ContactsListView() {
       onCreate={() => setQuickCreateOpen(true)}
       toolbarActions={
         <>
+          <SavedViewsMenu
+            tableKey={SAVED_VIEW_TABLES.contacts}
+            currentState={viewState}
+            isModified={
+              !savedViewStatesEqual(viewState, CONTACTS_DEFAULT_VIEW_STATE)
+            }
+            onApply={applySavedView}
+            onReset={resetTableView}
+          />
           <Can permission={PERMISSIONS.contactsWrite}>
             <Link
               href={ROUTES.contactsImport}
@@ -473,6 +572,30 @@ export function ContactsListView() {
         assignOwner: bulkAssignContactOwner,
         deleteRecords: bulkDeleteContacts,
         restoreRecord: restoreContact,
+        tagContacts: async (
+          ids: string[],
+          mode: BulkTagMode,
+          tagIds: string[],
+        ) => {
+          if (mode === BULK_TAG_MODES.add) {
+            await bulkAttachContactTags(ids, tagIds);
+          } else {
+            await bulkDetachContactTags(ids, tagIds);
+          }
+        },
+        addToSegment: async (
+          ids: string[],
+          segmentId: string,
+          segmentName: string,
+          idempotencyKey: string,
+        ) => {
+          const result = await addSegmentMembers(
+            segmentId,
+            ids,
+            idempotencyKey,
+          );
+          return toNumber(result?.changedCount);
+        },
       }}
       renderPreview={({ record, open, onOpenChange }) => (
         <ContactPreviewDrawer

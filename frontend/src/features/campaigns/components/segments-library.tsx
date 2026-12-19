@@ -1,16 +1,19 @@
 "use client";
 
+import type { ColumnDef } from "@tanstack/react-table";
+import { UserPlus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { useServerTableState } from "@/components/data-table/use-server-table-state";
+import { Badge } from "@/components/ui/badge";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { PERMISSIONS } from "@/constants/permissions";
 import { LibraryPanel } from "@/features/campaigns/components/library-panel";
 import { SegmentEditorDialog } from "@/features/campaigns/components/segment-editor-dialog";
 import { useSegments } from "@/features/campaigns/hooks/use-library";
 import { useLibraryMutations } from "@/features/campaigns/hooks/use-library-mutations";
-import type { SegmentSummary } from "@/features/campaigns/types";
+import { toNumber, type SegmentSummary } from "@/features/campaigns/types";
 import { useCan } from "@/features/session/components/can";
 import { showSuccessToast } from "@/lib/toasts";
 
@@ -36,6 +39,24 @@ export function SegmentsLibrary() {
     setEditingId(id);
     setEditorOpen(true);
   }
+
+  const columns: ColumnDef<SegmentSummary, unknown>[] = [
+    {
+      id: "manualMembers",
+      header: t("columns.manualMembers"),
+      enableSorting: false,
+      size: 170,
+      cell: ({ row }) => {
+        const count = toNumber(row.original.manualMemberCount);
+        if (count <= 0) return null;
+        return (
+          <Badge tone="neutral" shape="pill" icon={UserPlus}>
+            {t("manualMembersCount", { count })}
+          </Badge>
+        );
+      },
+    },
+  ];
 
   async function confirmArchive() {
     if (!archiving) return;
@@ -67,6 +88,7 @@ export function SegmentsLibrary() {
         loadError={t("loadError")}
         retryLabel={tLibrary("retry")}
         nameLabel={t("columns.name")}
+        extraColumns={columns}
       />
 
       <SegmentEditorDialog

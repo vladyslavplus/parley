@@ -828,4 +828,25 @@
   <data name="crm.import.summary.error" xml:space="preserve">
     <value>Містить помилки, буде пропущено.</value>
   </data>
+  <data name="crm.saved_view.not_found" xml:space="preserve">
+    <value>Збережений вигляд не знайдено.</value>
+  </data>
+  <data name="crm.saved_view.name_taken" xml:space="preserve">
+    <value>Збережений вигляд із такою назвою вже існує.</value>
+  </data>
+  <data name="crm.saved_view.version_conflict" xml:space="preserve">
+    <value>Збережений вигляд було змінено іншим запитом. Оновіть дані та спробуйте ще раз.</value>
+  </data>
+  <data name="crm.saved_view.limit_exceeded" xml:space="preserve">
+    <value>Досягнуто максимальної кількості збережених виглядів.</value>
+  </data>
+  <data name="crm.saved_view.share_not_permitted" xml:space="preserve">
+    <value>Лише адміністратори організації можуть спільно використовувати збережені вигляди або керувати ними.</value>
+  </data>
+  <data name="campaigns.segment.contact_not_found" xml:space="preserve">
+    <value>Контакт не знайдено.</value>
+  </data>
+  <data name="campaigns.segment.members_limit_exceeded" xml:space="preserve">
+    <value>Сегмент не може містити більше учасників, доданих вручну.</value>
+  </data>
 </root>

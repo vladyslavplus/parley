@@ -9,6 +9,7 @@ using Parley.Crm.Domain.Imports;
 using Parley.Crm.Domain.Notes;
 using Parley.Crm.Domain.Orders;
 using Parley.Crm.Domain.Pipelines;
+using Parley.Crm.Domain.SavedViews;
 using Parley.Crm.Domain.Tags;
 using Parley.Crm.Domain.Tasks;
 using Parley.Crm.Domain.Webhooks;
@@ -62,6 +63,8 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options, ITenant
     public DbSet<CrmTask> Tasks => Set<CrmTask>();
 
     public DbSet<Note> Notes => Set<Note>();
+
+    public DbSet<SavedTableView> SavedTableViews => Set<SavedTableView>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

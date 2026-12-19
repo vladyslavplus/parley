@@ -4,6 +4,7 @@ import type {
   PaginationState,
   SortingState,
   Table,
+  VisibilityState,
 } from "@tanstack/react-table";
 import type { ReactNode } from "react";
 
@@ -35,6 +36,10 @@ export interface DataTableProps<TData> {
   onPaginationChange?: OnChangeFn<PaginationState>;
   globalFilter?: string;
   onGlobalFilterChange?: OnChangeFn<string>;
+  columnVisibility?: VisibilityState;
+  onColumnVisibilityChange?: OnChangeFn<VisibilityState>;
+  density?: TableDensity;
+  onDensityChange?: (density: TableDensity) => void;
 
   // Server mode
   manualPagination?: boolean;

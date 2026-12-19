@@ -12,17 +12,21 @@ import { cn } from "@/lib/utils";
 
 interface Props {
   definition: SegmentDefinition;
+  segmentId?: string | null;
   className?: string;
 }
 
 // Matching-contact count for a definition, debounced; shared by the card below
 // and by steps that need the number (the query key dedupes the request).
-export function useSegmentCount(definition: SegmentDefinition) {
+export function useSegmentCount(
+  definition: SegmentDefinition,
+  segmentId?: string | null,
+) {
   const debounced = useDebouncedValue(
     definition,
     LIMITS.segmentPreviewDebounceMs,
   );
-  const query = useSegmentPreview(debounced, true);
+  const query = useSegmentPreview(debounced, true, segmentId);
   return {
     count: query.data ? toNumber(query.data.count) : null,
     error: query.error,
@@ -30,11 +34,11 @@ export function useSegmentCount(definition: SegmentDefinition) {
 }
 
 // Live number of contacts a filter definition matches, from the server.
-export function SegmentCount({ definition, className }: Props) {
+export function SegmentCount({ definition, segmentId, className }: Props) {
   const t = useTranslations("campaigns.audience");
   const locale = useLocale();
   const errorText = useErrorText();
-  const { count, error } = useSegmentCount(definition);
+  const { count, error } = useSegmentCount(definition, segmentId);
 
   return (
     <div

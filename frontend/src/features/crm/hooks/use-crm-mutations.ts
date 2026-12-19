@@ -211,6 +211,34 @@ export function useCrmMutations() {
     await queryClient.invalidateQueries({ queryKey: queryKeys.contactLists() });
   }
 
+  async function bulkAttachContactTags(
+    contactIds: string[],
+    tagIds: string[],
+  ): Promise<void> {
+    const body: Schemas["BulkContactTagsRequest"] = { contactIds, tagIds };
+    await backendVoid(BACKEND_PATHS.contactsBulkTags, {
+      method: "POST",
+      body,
+      locale,
+    });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.contactLists() });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.contactsAll() });
+  }
+
+  async function bulkDetachContactTags(
+    contactIds: string[],
+    tagIds: string[],
+  ): Promise<void> {
+    const body: Schemas["BulkContactTagsRequest"] = { contactIds, tagIds };
+    await backendVoid(BACKEND_PATHS.contactsBulkTagsRemove, {
+      method: "POST",
+      body,
+      locale,
+    });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.contactLists() });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.contactsAll() });
+  }
+
   async function createTag(name: string, colorIndex = 0): Promise<Tag> {
     const body: Schemas["TagRequest"] = {
       name,
@@ -334,6 +362,8 @@ export function useCrmMutations() {
     bulkDeleteContacts,
     attachContactTags,
     detachContactTag,
+    bulkAttachContactTags,
+    bulkDetachContactTags,
     createTag,
     createCompany,
     updateCompany,

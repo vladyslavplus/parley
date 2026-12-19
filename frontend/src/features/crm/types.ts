@@ -18,6 +18,14 @@ export const CUSTOM_FIELD_TYPE_LIST = Object.values(CUSTOM_FIELD_TYPES);
 export type CustomFieldType =
   (typeof CUSTOM_FIELD_TYPES)[keyof typeof CUSTOM_FIELD_TYPES];
 
+export const BULK_TAG_MODES = {
+  add: "add",
+  remove: "remove",
+} as const;
+export type BulkTagMode = (typeof BULK_TAG_MODES)[keyof typeof BULK_TAG_MODES];
+
+export type SegmentMembersUpdate = Schemas["SegmentMembersUpdateView"];
+
 export type ContactPage = Schemas["KeysetCursorPageOfContactView"];
 export type CompanyPage = Schemas["KeysetCursorPageOfCompanyView"];
 

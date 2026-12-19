@@ -51,7 +51,49 @@ vi.mock("@/features/crm/hooks/use-owners", () => ({
   }),
 }));
 
-afterEach(cleanup);
+vi.mock("@/features/crm/hooks/use-tags", () => ({
+  useTags: () => ({
+    isPending: false,
+    error: null,
+    refetch: vi.fn(),
+    data: {
+      items: [
+        { id: "t-1", name: "VIP", colorIndex: 0 },
+        { id: "t-2", name: "Lead", colorIndex: 1 },
+      ],
+    },
+  }),
+}));
+
+vi.mock("@/features/campaigns/hooks/use-library", () => ({
+  useSegments: () => ({
+    isPending: false,
+    error: null,
+    refetch: vi.fn(),
+    data: {
+      items: [{ id: "s-1", name: "Customers in Poland" }],
+    },
+  }),
+}));
+
+const toastMocks = vi.hoisted(() => ({
+  success: vi.fn(),
+  info: vi.fn(),
+}));
+
+vi.mock("@/lib/toasts", () => ({
+  showSuccessToast: (...args: unknown[]) => toastMocks.success(...args),
+  showInfoToast: (...args: unknown[]) => toastMocks.info(...args),
+  showErrorToast: vi.fn(),
+  showWarningToast: vi.fn(),
+  useUndoToast: () => vi.fn(),
+}));
+
+afterEach(() => {
+  cleanup();
+  toastMocks.success.mockReset();
+  toastMocks.info.mockReset();
+});
 
 describe("CrmBulkBar permissions and actions", () => {
   it("hides delete button when user lacks delete permission (sales_rep role)", () => {
@@ -198,5 +240,248 @@ describe("CrmBulkBar permissions and actions", () => {
         screen.queryByRole("heading", { name: "assignOwnerDialogTitle" }),
       ).toBeNull();
     });
+  });
+});
+
+function apiError(detail: string) {
+  return new ApiError({
+    kind: "not_found",
+    status: 404,
+    code: ERROR_CODES.contactNotFound,
+    detail,
+    traceId: null,
+    fieldErrors: {},
+  });
+}
+
+describe("CrmBulkBar contact bulk actions", () => {
+  const baseProps = {
+    selectedCount: 2,
+    writePermission: PERMISSIONS.contactsWrite,
+    deletePermission: PERMISSIONS.contactsDelete,
+    onAssignOwner: vi.fn(),
+    onDelete: vi.fn(),
+  };
+
+  it("gates tag and segment buttons by permission and only shows them when supported", () => {
+    activePermissions = [];
+    render(
+      <CrmBulkBar
+        {...baseProps}
+        clearSelection={vi.fn()}
+        onTagContacts={vi.fn()}
+        onAddToSegment={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText("tags")).toBeNull();
+    expect(screen.queryByText("addToSegment")).toBeNull();
+    cleanup();
+
+    activePermissions = [PERMISSIONS.contactsWrite];
+    render(
+      <CrmBulkBar
+        {...baseProps}
+        clearSelection={vi.fn()}
+        onTagContacts={vi.fn()}
+        onAddToSegment={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("tags")).toBeInTheDocument();
+    expect(screen.queryByText("addToSegment")).toBeNull();
+    cleanup();
+
+    activePermissions = [PERMISSIONS.campaignsManage];
+    render(
+      <CrmBulkBar
+        {...baseProps}
+        clearSelection={vi.fn()}
+        onTagContacts={vi.fn()}
+        onAddToSegment={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("addToSegment")).toBeInTheDocument();
+    expect(screen.queryByText("tags")).toBeNull();
+    cleanup();
+
+    activePermissions = [
+      PERMISSIONS.contactsWrite,
+      PERMISSIONS.campaignsManage,
+    ];
+    render(<CrmBulkBar {...baseProps} clearSelection={vi.fn()} />);
+    expect(screen.queryByText("tags")).toBeNull();
+    expect(screen.queryByText("addToSegment")).toBeNull();
+  });
+
+  it("adds tags through the modal and clears selection on success", async () => {
+    activePermissions = [PERMISSIONS.contactsWrite];
+    const onTagContacts = vi.fn().mockResolvedValue(undefined);
+    const clearSelection = vi.fn();
+    render(
+      <CrmBulkBar
+        {...baseProps}
+        clearSelection={clearSelection}
+        onTagContacts={onTagContacts}
+      />,
+    );
+
+    fireEvent.click(screen.getByText("tags"));
+    expect(
+      screen.getByRole("heading", { name: "tagDialogTitle" }),
+    ).toBeInTheDocument();
+    const submit = screen.getByRole("button", { name: "tagAddSubmit" });
+    expect(submit).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "VIP" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lead" }));
+    expect(submit).not.toBeDisabled();
+
+    fireEvent.click(submit);
+    await waitFor(() => {
+      expect(onTagContacts).toHaveBeenCalledWith("add", ["t-1", "t-2"]);
+      expect(clearSelection).toHaveBeenCalled();
+    });
+    expect(toastMocks.success).toHaveBeenCalledWith("tagsAdded");
+    expect(
+      screen.queryByRole("heading", { name: "tagDialogTitle" }),
+    ).toBeNull();
+  });
+
+  it("removes tags in remove mode", async () => {
+    activePermissions = [PERMISSIONS.contactsWrite];
+    const onTagContacts = vi.fn().mockResolvedValue(undefined);
+    render(
+      <CrmBulkBar
+        {...baseProps}
+        clearSelection={vi.fn()}
+        onTagContacts={onTagContacts}
+      />,
+    );
+
+    fireEvent.click(screen.getByText("tags"));
+    fireEvent.click(screen.getByRole("button", { name: "tagModeRemove" }));
+    fireEvent.click(screen.getByRole("button", { name: "VIP" }));
+    fireEvent.click(screen.getByRole("button", { name: "tagRemoveSubmit" }));
+
+    await waitFor(() => {
+      expect(onTagContacts).toHaveBeenCalledWith("remove", ["t-1"]);
+    });
+  });
+
+  it("shows a localized error and keeps selection and chosen tags when tagging fails", async () => {
+    activePermissions = [PERMISSIONS.contactsWrite];
+    const onTagContacts = vi.fn().mockRejectedValue(apiError("Row not found"));
+    const clearSelection = vi.fn();
+    render(
+      <CrmBulkBar
+        {...baseProps}
+        clearSelection={clearSelection}
+        onTagContacts={onTagContacts}
+      />,
+    );
+
+    fireEvent.click(screen.getByText("tags"));
+    fireEvent.click(screen.getByRole("button", { name: "VIP" }));
+    fireEvent.click(screen.getByRole("button", { name: "tagAddSubmit" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Row not found")).toBeInTheDocument();
+    });
+    expect(clearSelection).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "VIP" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(
+      screen.getByRole("button", { name: "tagAddSubmit" }),
+    ).not.toBeDisabled();
+    expect(toastMocks.success).not.toHaveBeenCalled();
+  });
+
+  it("adds contacts to a segment with an idempotency key and shows a success toast", async () => {
+    activePermissions = [PERMISSIONS.campaignsManage];
+    const onAddToSegment = vi.fn().mockResolvedValue(2);
+    const clearSelection = vi.fn();
+    render(
+      <CrmBulkBar
+        {...baseProps}
+        clearSelection={clearSelection}
+        onAddToSegment={onAddToSegment}
+      />,
+    );
+
+    fireEvent.click(screen.getByText("addToSegment"));
+    expect(
+      screen.getByRole("heading", { name: "addToSegmentDialogTitle" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "segmentAddSubmit" }),
+    ).toBeDisabled();
+
+    fireEvent.click(
+      screen.getByRole("option", { name: "Customers in Poland" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "segmentAddSubmit" }));
+
+    await waitFor(() => {
+      expect(onAddToSegment).toHaveBeenCalledWith(
+        "s-1",
+        "Customers in Poland",
+        expect.any(String),
+      );
+      expect(clearSelection).toHaveBeenCalled();
+    });
+    expect(toastMocks.success).toHaveBeenCalledWith("addedToSegment");
+  });
+
+  it("notes when all selected contacts are already in the segment", async () => {
+    activePermissions = [PERMISSIONS.campaignsManage];
+    const onAddToSegment = vi.fn().mockResolvedValue(0);
+    render(
+      <CrmBulkBar
+        {...baseProps}
+        clearSelection={vi.fn()}
+        onAddToSegment={onAddToSegment}
+      />,
+    );
+
+    fireEvent.click(screen.getByText("addToSegment"));
+    fireEvent.click(
+      screen.getByRole("option", { name: "Customers in Poland" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "segmentAddSubmit" }));
+
+    await waitFor(() => {
+      expect(toastMocks.info).toHaveBeenCalledWith("segmentAllAlreadyMembers");
+    });
+  });
+
+  it("keeps the selected segment and contact selection when adding to a segment fails", async () => {
+    activePermissions = [PERMISSIONS.campaignsManage];
+    const onAddToSegment = vi
+      .fn()
+      .mockRejectedValue(apiError("Segment missing"));
+    const clearSelection = vi.fn();
+    render(
+      <CrmBulkBar
+        {...baseProps}
+        clearSelection={clearSelection}
+        onAddToSegment={onAddToSegment}
+      />,
+    );
+
+    fireEvent.click(screen.getByText("addToSegment"));
+    fireEvent.click(
+      screen.getByRole("option", { name: "Customers in Poland" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "segmentAddSubmit" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Segment missing")).toBeInTheDocument();
+    });
+    expect(clearSelection).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("option", { name: "Customers in Poland" }),
+    ).toHaveAttribute("aria-selected", "true");
+    expect(toastMocks.success).not.toHaveBeenCalled();
   });
 });

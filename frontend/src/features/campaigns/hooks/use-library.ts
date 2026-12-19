@@ -129,15 +129,18 @@ export function useTemplatePreview(
 export function useSegmentPreview(
   definition: SegmentDefinition,
   enabled: boolean,
+  segmentId?: string | null,
 ) {
   const locale = useLocale();
+  const savedSegmentId = segmentId ?? null;
   return useQuery({
-    queryKey: queryKeys.segmentPreview(definition),
+    queryKey: queryKeys.segmentPreview(definition, savedSegmentId),
     queryFn: () =>
       backendJson<SegmentPreview>(BACKEND_PATHS.segmentsPreview, {
         method: "POST",
         locale,
         body: definition,
+        query: { segmentId: savedSegmentId ?? undefined },
       }),
     enabled,
     retry: false,

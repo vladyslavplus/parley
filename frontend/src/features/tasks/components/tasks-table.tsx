@@ -4,12 +4,14 @@ import type {
   ColumnDef,
   OnChangeFn,
   SortingState,
+  VisibilityState,
 } from "@tanstack/react-table";
 import { Building2, Calendar, Edit2, Kanban, Trash2, User } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { DataTable } from "@/components/data-table/data-table";
+import type { TableDensity } from "@/components/data-table/types";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { PERMISSIONS } from "@/constants/permissions";
 import {
@@ -41,6 +43,11 @@ interface Props {
   isFetching?: boolean;
   sorting?: SortingState;
   onSortingChange?: OnChangeFn<SortingState>;
+  density?: TableDensity;
+  onDensityChange?: (density: TableDensity) => void;
+  columnVisibility?: VisibilityState;
+  onColumnVisibilityChange?: OnChangeFn<VisibilityState>;
+  toolbar?: React.ReactNode;
   paginationSlot?: React.ReactNode;
   onRefresh?: () => void;
 }
@@ -51,6 +58,11 @@ export function TasksTable({
   isFetching,
   sorting,
   onSortingChange,
+  density,
+  onDensityChange,
+  columnVisibility,
+  onColumnVisibilityChange,
+  toolbar,
   paginationSlot,
 }: Props) {
   const t = useTranslations("crm.tasks");
@@ -284,8 +296,13 @@ export function TasksTable({
         manualSorting={Boolean(sorting && onSortingChange)}
         sorting={sorting}
         onSortingChange={onSortingChange}
+        density={density}
+        onDensityChange={onDensityChange}
+        columnVisibility={columnVisibility}
+        onColumnVisibilityChange={onColumnVisibilityChange}
         paginationSlot={paginationSlot}
-        hideToolbar
+        toolbar={toolbar}
+        hideToolbar={!toolbar}
         getRowClassName={(task) =>
           isTaskOverdue(task.dueAt, task.isCompleted)
             ? OVERDUE_ROW_ACCENT

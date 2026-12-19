@@ -36,7 +36,10 @@ public sealed class ListSegmentsQueryHandler(CampaignsDbContext dbContext)
             NameSortField,
             segment => segment.Name,
             segment => segment.Id,
-            segment => new SegmentSummaryView(segment.Id, segment.Name),
+            segment => new SegmentSummaryView(
+                segment.Id,
+                segment.Name,
+                dbContext.SegmentMembers.Count(member => member.SegmentId == segment.Id)),
             summary => summary.Name,
             summary => summary.Id,
             KeysetOrdering.ParseText,

@@ -1,20 +1,37 @@
 "use client";
 
-import type { ColumnDef } from "@tanstack/react-table";
+import type { ColumnDef, VisibilityState } from "@tanstack/react-table";
 import { Ban, Plus, Tag, Upload } from "lucide-react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import {
   DataTable,
+  DataTableColumnsMenu,
+  DataTableDensityToggle,
   DataTableSearchFilterBar,
+  hiddenColumnsFromVisibility,
   useServerTableState,
+  visibilityFromHiddenColumns,
+  type TableDensity,
 } from "@/components/data-table";
 import { useStaticFilter } from "@/components/filters/use-static-filter";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { LIMITS } from "@/constants/limits";
 import { PERMISSIONS } from "@/constants/permissions";
 import { ROUTES, contactRecordRoute } from "@/constants/routes";
 import { KeysetPagination } from "@/features/crm/components/keyset-pagination";
+import { SavedViewsMenu } from "@/features/crm/components/saved-views-menu";
+import {
+  SAVED_VIEW_TABLES,
+  savedViewDensity,
+  savedViewFilter,
+  savedViewOrder,
+  savedViewPageSize,
+  savedViewSort,
+  savedViewStatesEqual,
+  type SavedTableViewState,
+} from "@/features/crm/saved-views/saved-view-state";
 import { CancelOrderDialog } from "@/features/orders/components/cancel-order-dialog";
 import { OrderDateRangeFilter } from "@/features/orders/components/order-date-range-filter";
 import { OrdersSummaryStrip } from "@/features/orders/components/orders-summary-strip";
@@ -50,6 +67,15 @@ const SOURCE_LABEL_KEYS = {
   webhook: "sources.webhook",
 } as const satisfies Record<OrderSource, string>;
 
+const ORDERS_DEFAULT_VIEW_STATE: SavedTableViewState = {
+  filters: {},
+  sort: "ordered",
+  order: "desc",
+  pageSize: LIMITS.defaultTablePageSize,
+  density: "compact",
+  hiddenColumns: [],
+};
+
 const CANCELLATION_LABEL_KEYS = {
   include: "cancellationFilter.include",
   exclude: "cancellationFilter.exclude",
@@ -83,6 +109,8 @@ function OrdersPageContent() {
   });
   const [recordOpen, setRecordOpen] = useState(false);
   const [cancelTarget, setCancelTarget] = useState<Order | null>(null);
+  const [density, setDensity] = useState<TableDensity>("compact");
+  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
 
   const dateRange = toZonedAuditDateRangeUtc(
     filters.orderedFrom,
@@ -143,6 +171,61 @@ function OrdersPageContent() {
     searchPlaceholder: t("filters.searchCancellations"),
     emptyLabel: t("filters.noCancellations"),
   });
+
+  const viewState: SavedTableViewState = {
+    filters: {
+      q: tableState.q,
+      orderedFrom: filters.orderedFrom,
+      orderedTo: filters.orderedTo,
+      source: filters.source ?? "",
+      cancellations: filters.cancellations ?? "",
+    },
+    sort: tableState.sort || "ordered",
+    order: tableState.order,
+    pageSize: tableState.pageSize,
+    density,
+    hiddenColumns: hiddenColumnsFromVisibility(columnVisibility),
+  };
+
+  function applySavedView(state: SavedTableViewState) {
+    const nextQ = savedViewFilter(state, "q");
+    tableState.setSearchInput(nextQ);
+    void tableState.setQ(nextQ);
+    void filters.setOrderedFrom(savedViewFilter(state, "orderedFrom"));
+    void filters.setOrderedTo(savedViewFilter(state, "orderedTo"));
+    const nextSource = savedViewFilter(state, "source");
+    void filters.setSource(
+      ORDER_SOURCES.find((option) => option === nextSource) ?? null,
+    );
+    const nextCancellations = savedViewFilter(state, "cancellations");
+    void filters.setCancellations(
+      ORDER_CANCELLATION_FILTERS.find(
+        (option) => option === nextCancellations,
+      ) ?? null,
+    );
+    tableState.setSort(savedViewSort(state, ORDER_SORTS, "ordered"));
+    tableState.setOrder(savedViewOrder(state, "desc"));
+    tableState.setPageSize(savedViewPageSize(state));
+    tableState.resetPaging();
+    setDensity(savedViewDensity(state, "compact"));
+    setColumnVisibility(visibilityFromHiddenColumns(state.hiddenColumns));
+  }
+
+  function resetTableView() {
+    tableState.resetAll(
+      () => {
+        void filters.setOrderedFrom("");
+        void filters.setOrderedTo("");
+        void filters.setSource(null);
+        void filters.setCancellations(null);
+      },
+      { sort: "ordered", order: "desc" },
+    );
+    tableState.setPageSize(LIMITS.defaultTablePageSize);
+    tableState.resetPaging();
+    setDensity("compact");
+    setColumnVisibility({});
+  }
 
   if (orders.isError && !orders.data) {
     return <Alert>{t("loadFailed")}</Alert>;
@@ -350,6 +433,10 @@ function OrdersPageContent() {
         manualSorting
         sorting={tableState.sorting}
         onSortingChange={tableState.onSortingChange}
+        density={density}
+        onDensityChange={setDensity}
+        columnVisibility={columnVisibility}
+        onColumnVisibilityChange={setColumnVisibility}
         emptyTitle={hasActiveFilters ? t("emptyFiltered") : t("empty")}
         emptyAction={
           hasActiveFilters ? undefined : (
@@ -380,6 +467,21 @@ function OrdersPageContent() {
                 void filters.setSource(null);
                 void filters.setCancellations(null);
               })
+            }
+            actions={
+              <>
+                <SavedViewsMenu
+                  tableKey={SAVED_VIEW_TABLES.orders}
+                  currentState={viewState}
+                  isModified={
+                    !savedViewStatesEqual(viewState, ORDERS_DEFAULT_VIEW_STATE)
+                  }
+                  onApply={applySavedView}
+                  onReset={resetTableView}
+                />
+                <DataTableDensityToggle />
+                <DataTableColumnsMenu />
+              </>
             }
           >
             <OrderDateRangeFilter

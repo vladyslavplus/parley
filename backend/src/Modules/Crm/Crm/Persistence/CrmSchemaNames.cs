@@ -173,4 +173,12 @@ public static class CrmSchemaNames
     public const string NoteCompanyIndex = "ix_notes_organization_id_company_id_created_at_id";
 
     public const string NoteSubjectCheck = "ck_notes_subject_single";
+
+    public const string SavedTableViewsTable = "saved_table_views";
+
+    public const string SavedTableViewUserIndex = "ix_saved_table_views_organization_id_table_key_user_id";
+
+    public const string SavedTableViewPrivateNameIndex = "ux_saved_table_views_private_name";
+
+    public const string SavedTableViewSharedNameIndex = "ux_saved_table_views_shared_name";
 }

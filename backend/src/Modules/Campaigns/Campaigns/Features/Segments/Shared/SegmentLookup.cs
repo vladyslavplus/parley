@@ -20,6 +20,7 @@ internal static class SegmentLookup
                 segment.Id,
                 segment.Name,
                 segment.Definition,
-                EF.Property<uint>(segment, PersistenceConstants.XminPropertyName)))
+                EF.Property<uint>(segment, PersistenceConstants.XminPropertyName),
+                dbContext.SegmentMembers.Count(member => member.SegmentId == segment.Id)))
             .FirstOrDefaultAsync(cancellationToken);
 }

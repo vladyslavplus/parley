@@ -302,7 +302,30 @@
     "delete": "Delete",
     "deleteConfirmTitle": "Delete selected records?",
     "deleteConfirmDescription": "This will soft-delete {count} record(s). You can restore them from the notification toast.",
-    "deleted": "{count} record(s) moved to trash."
+    "deleted": "{count} record(s) moved to trash.",
+    "tags": "Tags",
+    "tagDialogTitle": "Tag contacts",
+    "tagDialogDescription": "Add or remove tags on {count} selected contact(s).",
+    "tagModeLabel": "Tag action",
+    "tagModeAdd": "Add tags",
+    "tagModeRemove": "Remove tags",
+    "selectTags": "Choose tags",
+    "noTags": "No tags created yet.",
+    "tagSelectLimit": "Choose up to {max} tags.",
+    "tagAddSubmit": "Add tags",
+    "tagRemoveSubmit": "Remove tags",
+    "tagsAdded": "Tags added to {count} contact(s).",
+    "tagsRemoved": "Tags removed from {count} contact(s).",
+    "addToSegment": "Add to segment",
+    "addToSegmentDialogTitle": "Add contacts to segment",
+    "addToSegmentDialogDescription": "Choose a saved segment for {count} selected contact(s).",
+    "searchSegments": "Search segments...",
+    "noSegments": "No segments match your search.",
+    "segmentListLabel": "Saved segments",
+    "segmentAddSubmit": "Add to segment",
+    "addedToSegment": "Added {added} contacts to {segment}.",
+    "segmentAllAlreadyMembers": "All selected contacts are already in {segment}.",
+    "retry": "Try again"
   },
   "tags": {
     "title": "Tags",
@@ -833,5 +856,40 @@
     "removed": "Order webhook removed.",
     "skeletonLabel": "Loading order webhook settings",
     "generated": "Signing secret generated. Copy it now."
+  },
+  "savedViews": {
+    "trigger": "Views",
+    "title": "Saved views",
+    "empty": "No saved views yet.",
+    "retry": "Try again",
+    "saveCurrent": "Save current view",
+    "reset": "Reset view",
+    "shared": "Shared",
+    "update": "Update view with current settings",
+    "updateAria": "Update view {name} with current settings",
+    "rename": "Rename view",
+    "renameAria": "Rename view {name}",
+    "delete": "Delete view",
+    "deleteAria": "Delete view {name}",
+    "saved": "View \"{name}\" saved.",
+    "updated": "View \"{name}\" updated.",
+    "renamed": "View renamed to \"{name}\".",
+    "deleted": "View \"{name}\" deleted.",
+    "deleteConfirm": {
+      "title": "Delete this view?",
+      "description": "\"{name}\" will be removed for everyone who can see it. This cannot be undone."
+    },
+    "dialog": {
+      "saveTitle": "Save current view",
+      "saveDescription": "Save the current filters, sort, columns, density and page size as a reusable view.",
+      "renameTitle": "Rename view",
+      "renameDescription": "Change the view name or whether it is shared with the organization.",
+      "nameLabel": "View name",
+      "namePlaceholder": "For example, VIP customers in Poland",
+      "shareLabel": "Share with organization",
+      "shareHint": "Anyone in the organization can see and use this view.",
+      "save": "Save view",
+      "renameSubmit": "Save changes"
+    }
   }
 }

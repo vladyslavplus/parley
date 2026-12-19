@@ -828,4 +828,25 @@
   <data name="crm.import.summary.error" xml:space="preserve">
     <value>Has errors, will be skipped.</value>
   </data>
+  <data name="crm.saved_view.not_found" xml:space="preserve">
+    <value>The saved view was not found.</value>
+  </data>
+  <data name="crm.saved_view.name_taken" xml:space="preserve">
+    <value>A saved view with this name already exists.</value>
+  </data>
+  <data name="crm.saved_view.version_conflict" xml:space="preserve">
+    <value>The saved view was changed by another request. Reload and try again.</value>
+  </data>
+  <data name="crm.saved_view.limit_exceeded" xml:space="preserve">
+    <value>You have reached the maximum number of saved views.</value>
+  </data>
+  <data name="crm.saved_view.share_not_permitted" xml:space="preserve">
+    <value>Only organization administrators can share saved views or manage shared views.</value>
+  </data>
+  <data name="campaigns.segment.contact_not_found" xml:space="preserve">
+    <value>The contact was not found.</value>
+  </data>
+  <data name="campaigns.segment.members_limit_exceeded" xml:space="preserve">
+    <value>The segment cannot hold more manual members.</value>
+  </data>
 </root>

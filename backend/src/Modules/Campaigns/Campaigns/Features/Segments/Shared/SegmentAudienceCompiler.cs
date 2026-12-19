@@ -25,7 +25,8 @@ public sealed class SegmentAudienceCompiler(
         SegmentDefinition definition,
         DateTime asOfUtc,
         bool requireScoreAvailability,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IReadOnlyList<Guid>? manualMemberIds = null)
     {
         ArgumentNullException.ThrowIfNull(definition);
         if (requireScoreAvailability)
@@ -66,23 +67,24 @@ public sealed class SegmentAudienceCompiler(
             upliftRunId,
             new Dictionary<string, IReadOnlyList<Guid>>(StringComparer.Ordinal),
             cancellationToken);
-        return Result<CrmAudienceFilter>.Success(filter);
+        return Result<CrmAudienceFilter>.Success(ApplyManualMembers(definition, filter, manualMemberIds));
     }
 
     /// <summary>
     /// Compiles the filter against the exact RFM day and scoring runs the caller pinned, so every batch of one frozen
     /// audience reads the same scores. A missing pin for a needed score kind yields an empty membership set.
     /// </summary>
-    public Task<CrmAudienceFilter> CompilePinnedAsync(
+    public async Task<CrmAudienceFilter> CompilePinnedAsync(
         SegmentDefinition definition,
         DateTime asOfUtc,
         DateOnly? rfmDay,
         Guid? clvRunId,
         Guid? upliftRunId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IReadOnlyList<Guid>? manualMemberIds = null)
     {
         ArgumentNullException.ThrowIfNull(definition);
-        return CompileTreeAsync(
+        var filter = await CompileTreeAsync(
             definition,
             asOfUtc,
             rfmDay,
@@ -90,6 +92,37 @@ public sealed class SegmentAudienceCompiler(
             upliftRunId,
             new Dictionary<string, IReadOnlyList<Guid>>(StringComparer.Ordinal),
             cancellationToken);
+        return ApplyManualMembers(definition, filter, manualMemberIds);
+    }
+
+    /// <summary>
+    /// Combines a compiled definition with manually added members: a rule segment matches rules or manual members,
+    /// while a segment without rules selects only its manual members instead of every eligible contact.
+    /// </summary>
+    private static CrmAudienceFilter ApplyManualMembers(
+        SegmentDefinition definition,
+        CrmAudienceFilter compiled,
+        IReadOnlyList<Guid>? manualMemberIds)
+    {
+        if (manualMemberIds is not { Count: > 0 })
+        {
+            return compiled;
+        }
+
+        if (!SegmentAudienceRules.HasAnyCriterion(definition))
+        {
+            return new CrmAudienceFilter { IncludedContactIdSets = [manualMemberIds] };
+        }
+
+        return new CrmAudienceFilter
+        {
+            Match = CrmAudienceMatchModes.Any,
+            Groups =
+            [
+                compiled,
+                new CrmAudienceFilter { IncludedContactIdSets = [manualMemberIds] },
+            ],
+        };
     }
 
     private async Task<CrmAudienceFilter> CompileTreeAsync(

@@ -2,12 +2,14 @@ using Mediator;
 using Microsoft.AspNetCore.Mvc;
 using Parley.Api.Controllers.Campaigns.Requests;
 using Parley.Api.Controllers.Common;
+using Parley.Api.Idempotency;
 using Parley.Api.Localization;
 using Parley.Campaigns.Domain.Segments;
 using Parley.Campaigns.Features.Segments.Archive;
 using Parley.Campaigns.Features.Segments.Create;
 using Parley.Campaigns.Features.Segments.Get;
 using Parley.Campaigns.Features.Segments.List;
+using Parley.Campaigns.Features.Segments.Members;
 using Parley.Campaigns.Features.Segments.Preview;
 using Parley.Campaigns.Features.Segments.Shared;
 using Parley.Campaigns.Features.Segments.Update;
@@ -17,7 +19,7 @@ using Parley.SharedKernel.Paging;
 
 namespace Parley.Api.Controllers.Campaigns;
 
-/// <summary>Audience segments: library list, create, read, replace, archive and the count preview.</summary>
+/// <summary>Audience segments: library list, create, read, replace, archive, manual members and the count preview.</summary>
 public sealed class SegmentsController(IMediator mediator, ErrorTextLocalizer errorTexts) : ApiControllerBase(errorTexts)
 {
     [HttpGet(CampaignsRoutes.Segments)]
@@ -89,9 +91,51 @@ public sealed class SegmentsController(IMediator mediator, ErrorTextLocalizer er
     [ProducesResponseType<SegmentPreviewView>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> Preview([FromBody] SegmentDefinitionRequest? request, CancellationToken cancellationToken)
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Preview(
+        [FromBody] SegmentDefinitionRequest? request,
+        [FromQuery] Guid? segmentId = null,
+        CancellationToken cancellationToken = default)
     {
-        var result = await mediator.Send(new PreviewSegmentQuery(request?.ToDefinition() ?? new SegmentDefinition()), cancellationToken);
+        var result = await mediator.Send(
+            new PreviewSegmentQuery(request?.ToDefinition() ?? new SegmentDefinition(), segmentId),
+            cancellationToken);
+        return FromResult(result, Ok);
+    }
+
+    [HttpPost(CampaignsRoutes.SegmentMembers)]
+    [RequiresPermission(Permissions.CampaignsManage)]
+    [CampaignsIdempotencyKey]
+    [ProducesResponseType<SegmentMembersUpdateView>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> AddMembers(
+        Guid id,
+        [FromBody] SegmentMembersRequest? request,
+        CancellationToken cancellationToken)
+    {
+        var result = await mediator.Send(
+            new AddSegmentMembersCommand(id, request?.ContactIds ?? Array.Empty<Guid>()),
+            cancellationToken);
+        return FromResult(result, Ok);
+    }
+
+    [HttpPost(CampaignsRoutes.SegmentMembersRemove)]
+    [RequiresPermission(Permissions.CampaignsManage)]
+    [CampaignsIdempotencyKey]
+    [ProducesResponseType<SegmentMembersUpdateView>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RemoveMembers(
+        Guid id,
+        [FromBody] SegmentMembersRequest? request,
+        CancellationToken cancellationToken)
+    {
+        var result = await mediator.Send(
+            new RemoveSegmentMembersCommand(id, request?.ContactIds ?? Array.Empty<Guid>()),
+            cancellationToken);
         return FromResult(result, Ok);
     }
 }

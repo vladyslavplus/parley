@@ -75,3 +75,36 @@ describe("suppression and delivery webhook proxy routes", () => {
     });
   });
 });
+
+describe("saved views and bulk action proxy routes", () => {
+  const id = "11111111-2222-3333-4444-555555555555";
+
+  it.each([
+    ["POST", ["contacts", "bulk-tags"]],
+    ["POST", ["contacts", "bulk-tags", "remove"]],
+    ["POST", ["segments", id, "members"]],
+    ["GET", ["saved-views"]],
+    ["POST", ["saved-views"]],
+    ["PUT", ["saved-views", id]],
+    ["DELETE", ["saved-views", id]],
+  ] as const)("allows %s %s", (method, segments) => {
+    expect(matchProxyRoute(method, [...segments])).toEqual({ kind: "allowed" });
+  });
+
+  it("refuses other methods and non-GUID saved view or segment ids", () => {
+    expect(matchProxyRoute("GET", ["contacts", "bulk-tags"])).toEqual({
+      kind: "method-not-allowed",
+      allowed: ["POST"],
+    });
+    expect(matchProxyRoute("PATCH", ["saved-views"])).toEqual({
+      kind: "method-not-allowed",
+      allowed: ["GET", "POST"],
+    });
+    expect(matchProxyRoute("PUT", ["saved-views", "not-a-guid"])).toEqual({
+      kind: "not-found",
+    });
+    expect(
+      matchProxyRoute("POST", ["segments", "not-a-guid", "members"]),
+    ).toEqual({ kind: "not-found" });
+  });
+});

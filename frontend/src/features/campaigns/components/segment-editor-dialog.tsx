@@ -26,7 +26,7 @@ import {
   segmentFormSchema,
   type SegmentFormValues,
 } from "@/features/campaigns/schemas/segment-schema";
-import type { Segment } from "@/features/campaigns/types";
+import { toNumber, type Segment } from "@/features/campaigns/types";
 import { showSuccessToast } from "@/lib/toasts";
 
 interface Props {
@@ -109,9 +109,17 @@ function EditorBody({
         />
       </FormField>
 
+      {initial && toNumber(initial.manualMemberCount) > 0 ? (
+        <Alert tone="neutral">
+          {t("manualMembersNote", {
+            count: toNumber(initial.manualMemberCount),
+          })}
+        </Alert>
+      ) : null}
+
       <SegmentFilterFields form={form} />
 
-      <SegmentCount definition={definition} />
+      <SegmentCount definition={definition} segmentId={saved?.id ?? null} />
 
       <ModalFooter>
         <Button

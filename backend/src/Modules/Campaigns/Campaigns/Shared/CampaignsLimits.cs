@@ -54,6 +54,12 @@ public static class CampaignsLimits
     /// <summary>Contact identifiers returned as the sample of a segment preview.</summary>
     public const int SegmentPreviewSampleSize = 20;
 
+    /// <summary>Most contacts one add or remove members request accepts.</summary>
+    public const int SegmentMembersBulkMaximumCount = 200;
+
+    /// <summary>Most manually added contacts one segment holds.</summary>
+    public const int SegmentMembersMaximumCount = 10_000;
+
     /// <summary>
     /// Most recipient rows one recipients-list request scans, whatever the filters match. A filter that matches few rows
     /// returns the items found so far with a cursor at the scan position, so the client asks for the next part.

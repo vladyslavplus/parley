@@ -48,6 +48,36 @@ namespace Parley.Campaigns.Migrations
                     b.ToTable("attribution_refresh_requests", "campaigns");
                 });
 
+            modelBuilder.Entity("Parley.Campaigns.Domain.Segments.SegmentMember", b =>
+                {
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid>("SegmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("segment_id");
+
+                    b.Property<Guid>("ContactId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contact_id");
+
+                    b.Property<DateTime>("AddedAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("added_at");
+
+                    b.HasKey("OrganizationId", "SegmentId", "ContactId")
+                        .HasName("pk_segment_members");
+
+                    b.HasIndex("SegmentId")
+                        .HasDatabaseName("ix_segment_members_segment_id");
+
+                    b.HasIndex("OrganizationId", "ContactId")
+                        .HasDatabaseName("ix_segment_members_organization_id_contact_id");
+
+                    b.ToTable("segment_members", "campaigns");
+                });
+
             modelBuilder.Entity("Parley.SharedKernel.Outbox.Messages.InboxMessage", b =>
                 {
                     b.Property<string>("Consumer")
@@ -752,6 +782,16 @@ namespace Parley.Campaigns.Migrations
                         .HasDatabaseName("uq_idempotency_keys_organization_key");
 
                     b.ToTable("idempotency_keys", "campaigns");
+                });
+
+            modelBuilder.Entity("Parley.Campaigns.Domain.Segments.SegmentMember", b =>
+                {
+                    b.HasOne("Parley.Campaigns.Domain.Segments.Segment", null)
+                        .WithMany()
+                        .HasForeignKey("SegmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_segment_members_segments_segment_id");
                 });
 #pragma warning restore 612, 618
         }

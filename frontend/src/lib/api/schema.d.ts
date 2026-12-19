@@ -4493,6 +4493,150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/contacts/bulk-tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["BulkContactTagsRequest"];
+                    "text/json": null | components["schemas"]["BulkContactTagsRequest"];
+                    "application/*+json": null | components["schemas"]["BulkContactTagsRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contacts/bulk-tags/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["BulkContactTagsRequest"];
+                    "text/json": null | components["schemas"]["BulkContactTagsRequest"];
+                    "application/*+json": null | components["schemas"]["BulkContactTagsRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/contacts/{id}/tags": {
         parameters: {
             query?: never;
@@ -7228,6 +7372,257 @@ export interface paths {
         };
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/saved-views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    table?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["SavedTableViewDto"][];
+                        "application/json": components["schemas"]["SavedTableViewDto"][];
+                        "text/json": components["schemas"]["SavedTableViewDto"][];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["CreateSavedViewRequest"];
+                    "text/json": null | components["schemas"]["CreateSavedViewRequest"];
+                    "application/*+json": null | components["schemas"]["CreateSavedViewRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["SavedTableViewDto"];
+                        "application/json": components["schemas"]["SavedTableViewDto"];
+                        "text/json": components["schemas"]["SavedTableViewDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/saved-views/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["UpdateSavedViewRequest"];
+                    "text/json": null | components["schemas"]["UpdateSavedViewRequest"];
+                    "application/*+json": null | components["schemas"]["UpdateSavedViewRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["SavedTableViewDto"];
+                        "application/json": components["schemas"]["SavedTableViewDto"];
+                        "text/json": components["schemas"]["SavedTableViewDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -10094,7 +10489,9 @@ export interface paths {
         put?: never;
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    segmentId?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -10131,6 +10528,173 @@ export interface paths {
                 };
                 /** @description Forbidden */
                 403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/segments/{id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["SegmentMembersRequest"];
+                    "text/json": null | components["schemas"]["SegmentMembersRequest"];
+                    "application/*+json": null | components["schemas"]["SegmentMembersRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["SegmentMembersUpdateView"];
+                        "application/json": components["schemas"]["SegmentMembersUpdateView"];
+                        "text/json": components["schemas"]["SegmentMembersUpdateView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/segments/{id}/members/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["SegmentMembersRequest"];
+                    "text/json": null | components["schemas"]["SegmentMembersRequest"];
+                    "application/*+json": null | components["schemas"]["SegmentMembersRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["SegmentMembersUpdateView"];
+                        "application/json": components["schemas"]["SegmentMembersUpdateView"];
+                        "text/json": components["schemas"]["SegmentMembersUpdateView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -11425,6 +11989,11 @@ export interface components {
              */
             refreshTokenExpiresAt: string;
         };
+        /** @description Body of a bulk tag attach or detach request for contacts. */
+        BulkContactTagsRequest: {
+            contactIds: null | string[];
+            tagIds: null | string[];
+        };
         /** @description Body of a bulk delete for contacts or companies. */
         BulkIdsRequest: {
             ids: null | string[];
@@ -12173,6 +12742,16 @@ export interface components {
         CopyCampaignRequest: {
             /** @description Name of the copy; omit or leave blank to use the localized copy name of the source campaign. */
             name: null | string;
+        };
+        /** @description Body of a saved table view create request. */
+        CreateSavedViewRequest: {
+            /** @description Table the view targets. */
+            tableKey: null | string;
+            /** @description Display name. */
+            name: null | string;
+            /** @description True for an organization-shared view. */
+            isShared: null | boolean;
+            state: null | components["schemas"]["SavedTableViewState"];
         };
         /** @description Body of a manual suppression: the email address to suppress. */
         CreateSuppressionRequest: {
@@ -13519,6 +14098,49 @@ export interface components {
              */
             count: number | string;
         };
+        /** @description A saved table view returned by the saved views endpoints. */
+        SavedTableViewDto: {
+            /**
+             * Format: uuid
+             * @description Saved view identifier.
+             */
+            id: string;
+            /** @description Table the view targets. */
+            tableKey: string;
+            /** @description Display name. */
+            name: string;
+            /** @description True when the view is shared across the organization. */
+            isShared: boolean;
+            /** @description True when the signed-in user owns the view. */
+            isOwner: boolean;
+            /** @description Typed table state. */
+            state: components["schemas"]["SavedTableViewState"];
+            /**
+             * Format: uint32
+             * @description Row version to send back on update; a stale row answers 409.
+             */
+            version: number | string;
+        };
+        /** @description Typed table state stored with a saved view: filters, sort, page size, density and hidden columns. */
+        SavedTableViewState: {
+            /** @description Filter values keyed by the table's allowed filter key. */
+            filters?: {
+                [key: string]: string;
+            };
+            /** @description Selected sort field, or null for the table default. */
+            sort?: null | string;
+            /** @description `asc` or `desc`, or null for the table default. */
+            order?: null | string;
+            /**
+             * Format: int32
+             * @description Rows per page: 20, 50 or 100.
+             */
+            pageSize?: null | number | string;
+            /** @description `compact` or `comfortable`, or null for the default density. */
+            density?: null | string;
+            /** @description Column keys hidden in the table. */
+            hiddenColumns?: string[];
+        };
         /** @description Body of a campaign schedule request. */
         ScheduleCampaignRequest: {
             /**
@@ -13739,6 +14361,28 @@ export interface components {
             /** @description Nested rule groups. */
             groups?: null | components["schemas"]["SegmentDefinitionRequest"][];
         };
+        /** @description Body of a manual segment membership add or remove request. */
+        SegmentMembersRequest: {
+            contactIds: null | string[];
+        };
+        /** @description Result of adding or removing manual members of one segment. */
+        SegmentMembersUpdateView: {
+            /**
+             * Format: uuid
+             * @description Segment identifier.
+             */
+            segmentId: string;
+            /**
+             * Format: int32
+             * @description Number of memberships added or removed by this call.
+             */
+            changedCount: number | string;
+            /**
+             * Format: int32
+             * @description Number of manual memberships the segment holds afterwards.
+             */
+            totalMemberCount: number | string;
+        };
         /**
          * @description Size of the audience a definition selects, and a sample of contact identifiers. The preview carries no contact
          *     names or addresses.
@@ -13772,8 +14416,13 @@ export interface components {
             id: string;
             /** @description Segment name. */
             name: string;
+            /**
+             * Format: int32
+             * @description Number of contacts added to the segment manually.
+             */
+            manualMemberCount: number | string;
         };
-        /** @description A segment with its filter definition. */
+        /** @description A segment with its filter definition and manual membership count. */
         SegmentView: {
             /**
              * Format: uuid
@@ -13789,6 +14438,11 @@ export interface components {
              * @description Row version to send back on update; a changed row answers 409.
              */
             version: number | string;
+            /**
+             * Format: int32
+             * @description Number of contacts added to the segment manually.
+             */
+            manualMemberCount: number | string;
         };
         /** @description Body of `login`. */
         SignInRequest: {
@@ -14124,6 +14778,19 @@ export interface components {
             timeZone: null | string;
             defaultLocale: null | string;
             currency: null | string;
+        };
+        /** @description Body of a saved table view replace request. */
+        UpdateSavedViewRequest: {
+            /** @description Display name. */
+            name: null | string;
+            /** @description True for an organization-shared view. */
+            isShared: null | boolean;
+            state: null | components["schemas"]["SavedTableViewState"];
+            /**
+             * Format: uint32
+             * @description Row version the client read.
+             */
+            version: null | number | string;
         };
         /** @description Body of a task update: the row version the client read, then the editable fields. A null assignee or type keeps the current one. */
         UpdateTaskRequest: {

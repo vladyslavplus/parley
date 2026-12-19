@@ -13,6 +13,10 @@ public static class CrmRoutes
 
     public const string ContactsBulkDelete = "contacts/bulk-delete";
 
+    public const string ContactsBulkTags = "contacts/bulk-tags";
+
+    public const string ContactsBulkTagsRemove = "contacts/bulk-tags/remove";
+
     public const string ContactTags = "contacts/{id:guid}/tags";
 
     public const string ContactTag = "contacts/{id:guid}/tags/{tagId:guid}";
@@ -114,4 +118,8 @@ public static class CrmRoutes
     public const string CustomFieldById = "custom-fields/{id:guid}";
 
     public const string CustomFieldArchive = "custom-fields/{id:guid}/archive";
+
+    public const string SavedViews = "saved-views";
+
+    public const string SavedViewById = "saved-views/{id:guid}";
 }

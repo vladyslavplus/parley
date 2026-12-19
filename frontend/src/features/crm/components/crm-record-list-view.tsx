@@ -1,6 +1,10 @@
 "use client";
 
-import type { ColumnDef } from "@tanstack/react-table";
+import type {
+  ColumnDef,
+  OnChangeFn,
+  VisibilityState,
+} from "@tanstack/react-table";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { Plus, RefreshCw } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -11,6 +15,7 @@ import {
   DataTableColumnsMenu,
   DataTableDensityToggle,
   DataTableSearchFilterBar,
+  type TableDensity,
 } from "@/components/data-table";
 import type { FilterDimension } from "@/components/filters/types";
 import { Button } from "@/components/ui/button";
@@ -18,7 +23,7 @@ import type { Permission } from "@/constants/permissions";
 import { CrmBulkBar } from "@/features/crm/components/crm-bulk-bar";
 import { KeysetPagination } from "@/features/crm/components/keyset-pagination";
 import type { CrmListState } from "@/features/crm/hooks/use-crm-list-state";
-import type { CrmEntityNamespace } from "@/features/crm/types";
+import type { BulkTagMode, CrmEntityNamespace } from "@/features/crm/types";
 import { Can } from "@/features/session/components/can";
 import { showSuccessToast, useUndoToast } from "@/lib/toasts";
 
@@ -37,6 +42,17 @@ interface CrmBulkHandlers {
   assignOwner: (ids: string[], ownerId: string) => Promise<unknown>;
   deleteRecords: (ids: string[]) => Promise<unknown>;
   restoreRecord: (id: string) => Promise<unknown>;
+  tagContacts?: (
+    ids: string[],
+    mode: BulkTagMode,
+    tagIds: string[],
+  ) => Promise<unknown>;
+  addToSegment?: (
+    ids: string[],
+    segmentId: string,
+    segmentName: string,
+    idempotencyKey: string,
+  ) => Promise<number>;
 }
 
 interface CrmPreviewProps<T> {
@@ -54,6 +70,10 @@ interface Props<T extends CrmListRecord> {
   >;
   columns: ColumnDef<T, unknown>[];
   filters: readonly FilterDimension[];
+  density?: TableDensity;
+  onDensityChange?: (density: TableDensity) => void;
+  columnVisibility?: VisibilityState;
+  onColumnVisibilityChange?: OnChangeFn<VisibilityState>;
   /** Any entity filter is set; shows the reset control in the toolbar and the reset action of the empty list. */
   filtersActive: boolean;
   /** Clears entity filters. Search and paging reset is handled here. */
@@ -73,6 +93,10 @@ export function CrmRecordListView<T extends CrmListRecord>({
   query,
   columns,
   filters,
+  density,
+  onDensityChange,
+  columnVisibility,
+  onColumnVisibilityChange,
   filtersActive,
   onResetFilters,
   createPermission,
@@ -132,6 +156,10 @@ export function CrmRecordListView<T extends CrmListRecord>({
         isFetching={query.isFetching}
         manualPagination
         manualSorting
+        density={density}
+        onDensityChange={onDensityChange}
+        columnVisibility={columnVisibility}
+        onColumnVisibilityChange={onColumnVisibilityChange}
         onRowClick={(row) => {
           setSelectedRecord(row);
           setPreviewOpen(true);
@@ -211,31 +239,50 @@ export function CrmRecordListView<T extends CrmListRecord>({
             itemCount={records.length}
           />
         }
-        bulkActions={(selectedRows, clearSelection) => (
-          <CrmBulkBar
-            selectedCount={selectedRows.length}
-            writePermission={bulk.writePermission}
-            deletePermission={bulk.deletePermission}
-            onAssignOwner={async (ownerId) => {
-              const ids = selectedRows.map((r) => r.id);
-              await bulk.assignOwner(ids, ownerId);
-              showSuccessToast(tCrm("bulk.assigned", { count: ids.length }));
-            }}
-            onDelete={async () => {
-              const ids = selectedRows.map((r) => r.id);
-              await bulk.deleteRecords(ids);
-              undoToast({
-                message: tCrm("bulk.deleted", { count: ids.length }),
-                onUndo: async () => {
-                  for (const id of ids) {
-                    await bulk.restoreRecord(id);
-                  }
-                },
-              });
-            }}
-            clearSelection={clearSelection}
-          />
-        )}
+        bulkActions={(selectedRows, clearSelection) => {
+          const ids = selectedRows.map((r) => r.id);
+          return (
+            <CrmBulkBar
+              selectedCount={selectedRows.length}
+              writePermission={bulk.writePermission}
+              deletePermission={bulk.deletePermission}
+              onAssignOwner={async (ownerId) => {
+                await bulk.assignOwner(ids, ownerId);
+                showSuccessToast(tCrm("bulk.assigned", { count: ids.length }));
+              }}
+              onDelete={async () => {
+                await bulk.deleteRecords(ids);
+                undoToast({
+                  message: tCrm("bulk.deleted", { count: ids.length }),
+                  onUndo: async () => {
+                    for (const id of ids) {
+                      await bulk.restoreRecord(id);
+                    }
+                  },
+                });
+              }}
+              onTagContacts={
+                bulk.tagContacts
+                  ? async (mode, tagIds) => {
+                      await bulk.tagContacts!(ids, mode, tagIds);
+                    }
+                  : undefined
+              }
+              onAddToSegment={
+                bulk.addToSegment
+                  ? async (segmentId, segmentName, idempotencyKey) =>
+                      bulk.addToSegment!(
+                        ids,
+                        segmentId,
+                        segmentName,
+                        idempotencyKey,
+                      )
+                  : undefined
+              }
+              clearSelection={clearSelection}
+            />
+          );
+        }}
       />
 
       {renderPreview({
