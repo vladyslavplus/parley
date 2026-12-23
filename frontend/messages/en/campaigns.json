@@ -85,7 +85,8 @@
       "description": "Create a segment to target a part of your contacts. Without one, a campaign goes to everyone with an email address."
     },
     "columns": {
-      "name": "Name"
+      "name": "Name",
+      "manualMembers": "Manual members"
     },
     "form": {
       "name": "Name",
@@ -94,7 +95,9 @@
     "save": "Save segment",
     "create": "Create segment",
     "created": "Segment created.",
-    "updated": "Segment saved."
+    "updated": "Segment saved.",
+    "manualMembersCount": "Manual members: {count}",
+    "manualMembersNote": "{count} manually added contacts are included in this segment."
   },
   "audience": {
     "countLabel": "{count, plural, one {contact matches} other {contacts match}}",

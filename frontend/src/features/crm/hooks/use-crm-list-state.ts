@@ -70,11 +70,14 @@ export function useCrmListState() {
 
   return {
     q,
+    setQ,
     searchInput,
     setSearchInput,
     clearSearch,
     sort,
+    setSort,
     order,
+    setOrder,
     sorting,
     onSortingChange,
     paging,

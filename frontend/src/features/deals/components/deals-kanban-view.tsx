@@ -7,15 +7,36 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PERMISSIONS } from "@/constants/permissions";
+import { SavedViewsMenu } from "@/features/crm/components/saved-views-menu";
+import {
+  SAVED_VIEW_TABLES,
+  savedViewFilter,
+  savedViewStatesEqual,
+  type SavedTableViewState,
+} from "@/features/crm/saved-views/saved-view-state";
 import { Can } from "@/features/session/components/can";
 import { dealRecordRoute } from "@/constants/routes";
 import { DealsKanbanBoard } from "@/features/deals/components/deals-kanban-board";
 import { DealsToolbar } from "@/features/deals/components/deals-toolbar";
 import { DealQuickCreateDialog } from "@/features/deals/components/deal-quick-create-dialog";
-import { useDealFilters } from "@/features/deals/hooks/use-deal-filters";
+import {
+  useDealFilters,
+  type DealStatusFilter,
+} from "@/features/deals/hooks/use-deal-filters";
 import { useDefaultPipeline } from "@/features/deals/hooks/use-pipelines";
 import { useOrganizationCurrency } from "@/features/deals/hooks/use-organization-currency";
 import { useRouter } from "@/i18n/navigation";
+
+const DEALS_DEFAULT_VIEW_STATE: SavedTableViewState = {
+  filters: {},
+};
+
+function dealStatusFromFilter(value: string): DealStatusFilter {
+  return value === "open" || value === "won" || value === "lost"
+    ? value
+    : "all";
+}
+
 export function DealsKanbanView() {
   const t = useTranslations("crm.deals");
   const tToolbar = useTranslations("crm.deals.toolbar");
@@ -27,6 +48,26 @@ export function DealsKanbanView() {
 
   // The same filters drive the columns' deal lists and the totals in their
   // headers, so a header never counts deals the column hides.
+  const viewState: SavedTableViewState = {
+    filters: {
+      q: filters.q,
+      ownerUserId: filters.ownerUserId,
+      companyId: filters.companyId,
+      status: filters.status === "all" ? "" : filters.status,
+    },
+  };
+
+  function applySavedView(state: SavedTableViewState) {
+    filters.applySearch(savedViewFilter(state, "q"));
+    filters.setOwnerUserId(savedViewFilter(state, "ownerUserId"));
+    filters.setCompanyId(savedViewFilter(state, "companyId"));
+    filters.setStatus(dealStatusFromFilter(savedViewFilter(state, "status")));
+  }
+
+  function resetTableView() {
+    filters.clearFilters();
+  }
+
   const boardFilters = {
     q: filters.q,
     ownerUserId: filters.ownerUserId,
@@ -71,6 +112,17 @@ export function DealsKanbanView() {
         onStatusChange={filters.setStatus}
         hasActiveFilters={filters.hasActiveFilters}
         onClearFilters={filters.clearFilters}
+        actions={
+          <SavedViewsMenu
+            tableKey={SAVED_VIEW_TABLES.deals}
+            currentState={viewState}
+            isModified={
+              !savedViewStatesEqual(viewState, DEALS_DEFAULT_VIEW_STATE)
+            }
+            onApply={applySavedView}
+            onReset={resetTableView}
+          />
+        }
       />
 
       {/* Board or Skeleton */}

@@ -1,4 +1,8 @@
-export { DataTable } from "./data-table";
+export {
+  DataTable,
+  hiddenColumnsFromVisibility,
+  visibilityFromHiddenColumns,
+} from "./data-table";
 export { DataTableColumnsMenu } from "./data-table-columns-menu";
 export { DataTableDensityToggle } from "./data-table-density-toggle";
 export { DataTablePagination } from "./data-table-pagination";

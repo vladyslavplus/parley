@@ -51,6 +51,11 @@ export function useDealFilters() {
     q || ownerUserId || companyId || status !== DEFAULT_STATUS,
   );
 
+  function applySearch(next: string) {
+    setSearchInput(next);
+    void setQ(next);
+  }
+
   function clearFilters() {
     setSearchInput("");
     void setQ("");
@@ -63,6 +68,7 @@ export function useDealFilters() {
     q,
     searchInput,
     setSearchInput,
+    applySearch,
     ownerUserId,
     setOwnerUserId: (val: string) => void setOwnerUserId(val),
     companyId,

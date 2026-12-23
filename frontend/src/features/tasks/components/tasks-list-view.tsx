@@ -1,10 +1,18 @@
 "use client";
 
+import type { VisibilityState } from "@tanstack/react-table";
 import { Plus, Shapes } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
 import { useState } from "react";
 
+import {
+  hiddenColumnsFromVisibility,
+  visibilityFromHiddenColumns,
+  type TableDensity,
+} from "@/components/data-table";
+import { DataTableColumnsMenu } from "@/components/data-table/data-table-columns-menu";
+import { DataTableDensityToggle } from "@/components/data-table/data-table-density-toggle";
 import { DataTableSearchFilterBar } from "@/components/data-table/data-table-search-filter-bar";
 import { TableProgressBar } from "@/components/data-table/table-progress-bar";
 import { useServerTableState } from "@/components/data-table/use-server-table-state";
@@ -14,9 +22,21 @@ import {
   type SegmentedOption,
 } from "@/components/ui/segmented-control";
 import { useStaticFilter } from "@/components/filters/use-static-filter";
+import { LIMITS } from "@/constants/limits";
 import { PERMISSIONS } from "@/constants/permissions";
 import { KeysetPagination } from "@/features/crm/components/keyset-pagination";
 import { useOwnerDimension } from "@/features/crm/filters/use-filter-dimensions";
+import { SavedViewsMenu } from "@/features/crm/components/saved-views-menu";
+import {
+  SAVED_VIEW_TABLES,
+  savedViewDensity,
+  savedViewFilter,
+  savedViewOrder,
+  savedViewPageSize,
+  savedViewSort,
+  savedViewStatesEqual,
+  type SavedTableViewState,
+} from "@/features/crm/saved-views/saved-view-state";
 import { TaskModal } from "@/features/tasks/components/task-modal";
 import { TasksTable } from "@/features/tasks/components/tasks-table";
 import {
@@ -40,6 +60,21 @@ const TASK_TABS = ["mine", "all"] as const;
 type TaskTab = (typeof TASK_TABS)[number];
 
 const TASK_SORTS = ["due", "title", "created"] as const;
+
+const TASKS_DEFAULT_VIEW_STATE: SavedTableViewState = {
+  filters: { tab: "mine", status: "open" },
+  sort: "due",
+  order: "asc",
+  pageSize: LIMITS.defaultTablePageSize,
+  density: "compact",
+  hiddenColumns: [],
+};
+
+function taskStatusFromFilter(value: string): TaskStatusFilter {
+  return (TASK_STATUSES as readonly string[]).includes(value)
+    ? (value as TaskStatusFilter)
+    : "open";
+}
 
 export function TasksListView() {
   const t = useTranslations("crm.tasks");
@@ -71,6 +106,8 @@ export function TasksListView() {
   });
 
   const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [density, setDensity] = useState<TableDensity>("compact");
+  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
 
   const isMine = tab === "mine";
 
@@ -159,6 +196,54 @@ export function TasksListView() {
           count: overdueBadgeText(overdueCount.data),
         });
 
+  const viewState: SavedTableViewState = {
+    filters: {
+      q: tableState.q,
+      tab,
+      status,
+      assigneeUserId: isMine ? "" : assigneeUserId,
+      type: type ?? "",
+    },
+    sort: tableState.sort || "due",
+    order: tableState.order,
+    pageSize: tableState.pageSize,
+    density,
+    hiddenColumns: hiddenColumnsFromVisibility(columnVisibility),
+  };
+
+  function applySavedView(state: SavedTableViewState) {
+    const nextQ = savedViewFilter(state, "q");
+    tableState.setSearchInput(nextQ);
+    void tableState.setQ(nextQ);
+    void setTab(savedViewFilter(state, "tab") === "all" ? "all" : "mine");
+    void setStatus(taskStatusFromFilter(savedViewFilter(state, "status")));
+    void setAssigneeUserId(savedViewFilter(state, "assigneeUserId"));
+    const nextType = savedViewFilter(state, "type");
+    void setTypeParam(isTaskType(nextType) ? nextType : "");
+    tableState.setSort(savedViewSort(state, TASK_SORTS, "due"));
+    tableState.setOrder(savedViewOrder(state, "asc"));
+    tableState.setPageSize(savedViewPageSize(state));
+    tableState.resetPaging();
+    setDensity(savedViewDensity(state, "compact"));
+    setColumnVisibility(visibilityFromHiddenColumns(state.hiddenColumns));
+  }
+
+  function resetTableView() {
+    tableState.resetAll(
+      () => {
+        void setTab("mine");
+        void setStatus("open");
+        void setAssigneeUserId("");
+        void setTypeParam("");
+      },
+      { sort: "due", order: "asc" },
+    );
+    tableState.setPageSize(LIMITS.defaultTablePageSize);
+    tableState.resetPaging();
+    setDensity("compact");
+    setColumnVisibility({});
+  }
+
   const statusOptions: SegmentedOption<TaskStatusFilter>[] = [
     { value: "open", label: t("status.open") },
     { value: "overdue", label: overdueLabel },
@@ -191,59 +276,35 @@ export function TasksListView() {
         </Can>
       </div>
 
-      {/* Tabs & Toolbar */}
-      <div className="space-y-3">
-        {canReadAll && (
-          <div className="flex border-b border-border">
-            <button
-              type="button"
-              onClick={() => handleTabChange("mine")}
-              className={cn(
-                "pb-2.5 px-3 text-xs font-semibold transition-colors border-b-2 -mb-px",
-                tab === "mine"
-                  ? "border-primary text-foreground"
-                  : "border-transparent text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {t("tabs.mine")}
-            </button>
-            <button
-              type="button"
-              onClick={() => handleTabChange("all")}
-              className={cn(
-                "pb-2.5 px-3 text-xs font-semibold transition-colors border-b-2 -mb-px",
-                tab === "all"
-                  ? "border-primary text-foreground"
-                  : "border-transparent text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {t("tabs.all")}
-            </button>
-          </div>
-        )}
-
-        <DataTableSearchFilterBar
-          searchInput={tableState.searchInput}
-          onSearchInputChange={tableState.setSearchInput}
-          onClearSearch={tableState.clearSearch}
-          searchPlaceholder={t("searchPlaceholder")}
-          filters={
-            isMine ? [typeDimension] : [assigneeDimension, typeDimension]
-          }
-          hasActiveFilters={hasActiveFilters}
-          onResetFilters={handleResetFilters}
-        >
-          <SegmentedControl
-            value={status}
-            options={statusOptions}
-            ariaLabel={t("statusLabel")}
-            onChange={(next) => {
-              void setStatus(next);
-              tableState.resetPaging();
-            }}
-          />
-        </DataTableSearchFilterBar>
-      </div>
+      {/* Tabs */}
+      {canReadAll && (
+        <div className="flex border-b border-border">
+          <button
+            type="button"
+            onClick={() => handleTabChange("mine")}
+            className={cn(
+              "pb-2.5 px-3 text-xs font-semibold transition-colors border-b-2 -mb-px",
+              tab === "mine"
+                ? "border-primary text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {t("tabs.mine")}
+          </button>
+          <button
+            type="button"
+            onClick={() => handleTabChange("all")}
+            className={cn(
+              "pb-2.5 px-3 text-xs font-semibold transition-colors border-b-2 -mb-px",
+              tab === "all"
+                ? "border-primary text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {t("tabs.all")}
+          </button>
+        </div>
+      )}
 
       <TableProgressBar active={activeQuery.isFetching} />
 
@@ -254,6 +315,48 @@ export function TasksListView() {
         isFetching={activeQuery.isFetching}
         sorting={tableState.sorting}
         onSortingChange={tableState.onSortingChange}
+        density={density}
+        onDensityChange={setDensity}
+        columnVisibility={columnVisibility}
+        onColumnVisibilityChange={setColumnVisibility}
+        toolbar={
+          <DataTableSearchFilterBar
+            searchInput={tableState.searchInput}
+            onSearchInputChange={tableState.setSearchInput}
+            onClearSearch={tableState.clearSearch}
+            searchPlaceholder={t("searchPlaceholder")}
+            filters={
+              isMine ? [typeDimension] : [assigneeDimension, typeDimension]
+            }
+            hasActiveFilters={hasActiveFilters}
+            onResetFilters={handleResetFilters}
+            actions={
+              <>
+                <SavedViewsMenu
+                  tableKey={SAVED_VIEW_TABLES.tasks}
+                  currentState={viewState}
+                  isModified={
+                    !savedViewStatesEqual(viewState, TASKS_DEFAULT_VIEW_STATE)
+                  }
+                  onApply={applySavedView}
+                  onReset={resetTableView}
+                />
+                <DataTableDensityToggle />
+                <DataTableColumnsMenu />
+              </>
+            }
+          >
+            <SegmentedControl
+              value={status}
+              options={statusOptions}
+              ariaLabel={t("statusLabel")}
+              onChange={(next) => {
+                void setStatus(next);
+                tableState.resetPaging();
+              }}
+            />
+          </DataTableSearchFilterBar>
+        }
         paginationSlot={
           <KeysetPagination
             hasPreviousPage={tableState.hasPreviousPage}

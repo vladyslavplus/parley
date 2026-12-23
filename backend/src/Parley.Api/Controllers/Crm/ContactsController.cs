@@ -5,6 +5,7 @@ using Parley.Api.Controllers.Crm.Requests;
 using Parley.Api.Localization;
 using Parley.Crm.Features.Contacts.BulkAssignOwner;
 using Parley.Crm.Features.Contacts.BulkDelete;
+using Parley.Crm.Features.Contacts.BulkTags;
 using Parley.Crm.Features.Contacts.Create;
 using Parley.Crm.Features.Contacts.Delete;
 using Parley.Crm.Features.Contacts.Get;
@@ -19,7 +20,7 @@ using Parley.SharedKernel.Paging;
 
 namespace Parley.Api.Controllers.Crm;
 
-/// <summary>Contact records: list, read, create, update, soft delete and restore, bulk owner and bulk delete, and tag attachments.</summary>
+/// <summary>Contact records: list, read, create, update, soft delete and restore, bulk owner, bulk delete and bulk tags, and tag attachments.</summary>
 public sealed class ContactsController(IMediator mediator, ErrorTextLocalizer errorTexts) : ApiControllerBase(errorTexts)
 {
     [HttpGet(CrmRoutes.Contacts)]
@@ -155,6 +156,38 @@ public sealed class ContactsController(IMediator mediator, ErrorTextLocalizer er
     public async Task<IActionResult> BulkDelete([FromBody] BulkIdsRequest? request, CancellationToken cancellationToken)
     {
         var result = await mediator.Send(new BulkDeleteContactsCommand(request?.Ids ?? Array.Empty<Guid>()), cancellationToken);
+        return FromResult(result);
+    }
+
+    [HttpPost(CrmRoutes.ContactsBulkTags)]
+    [RequiresPermission(Permissions.ContactsWrite)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> BulkAttachTags([FromBody] BulkContactTagsRequest? request, CancellationToken cancellationToken)
+    {
+        var result = await mediator.Send(
+            new BulkAttachContactTagsCommand(
+                request?.ContactIds ?? Array.Empty<Guid>(),
+                request?.TagIds ?? Array.Empty<Guid>()),
+            cancellationToken);
+        return FromResult(result);
+    }
+
+    [HttpPost(CrmRoutes.ContactsBulkTagsRemove)]
+    [RequiresPermission(Permissions.ContactsWrite)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> BulkDetachTags([FromBody] BulkContactTagsRequest? request, CancellationToken cancellationToken)
+    {
+        var result = await mediator.Send(
+            new BulkDetachContactTagsCommand(
+                request?.ContactIds ?? Array.Empty<Guid>(),
+                request?.TagIds ?? Array.Empty<Guid>()),
+            cancellationToken);
         return FromResult(result);
     }
 

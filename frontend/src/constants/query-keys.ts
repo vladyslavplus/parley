@@ -1,5 +1,8 @@
 export const queryKeys = {
   all: ["api"] as const,
+  savedViewsAll: () => ["api", "saved-views"] as const,
+  savedViewsList: (tableKey: string) =>
+    ["api", "saved-views", tableKey] as const,
   insightsPriority: (filters: Record<string, unknown>) =>
     [...queryKeys.all, "insights", "priority", filters] as const,
   insightsPrioritySegments: () =>
@@ -119,8 +122,14 @@ export const queryKeys = {
   segmentsAll: () => [...queryKeys.all, "segments"] as const,
   segmentsList: (filters?: Record<string, unknown>) =>
     [...queryKeys.all, "segments", "list", filters] as const,
-  segmentPreview: (definition: unknown) =>
-    [...queryKeys.all, "segments", "preview", definition] as const,
+  segmentPreview: (definition: unknown, segmentId?: string | null) =>
+    [
+      ...queryKeys.all,
+      "segments",
+      "preview",
+      segmentId ?? null,
+      definition,
+    ] as const,
   templatePreview: (id: string, version: number | string) =>
     [...queryKeys.all, "templates", "preview", id, version] as const,
   campaignsAll: () => [...queryKeys.all, "campaigns"] as const,

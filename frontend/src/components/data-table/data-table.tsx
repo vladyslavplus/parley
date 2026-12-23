@@ -13,6 +13,7 @@ import {
   type RowSelectionState,
   type SortingState,
   type VisibilityState,
+  type OnChangeFn,
 } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -30,6 +31,28 @@ import { DataTableToolbar } from "./data-table-toolbar";
 import { TABLE_ROOT_PROPS, TABLE_SCROLL_PROPS } from "./scroll-to-table-top";
 import { TableProgressBar } from "./table-progress-bar";
 import type { DataTableProps, TableDensity } from "./types";
+
+// Column visibility stored with saved views lists the hidden column keys; the
+// table works with the inverse map. Both helpers are pure, so the saved views
+// menu and the table share one representation.
+export function hiddenColumnsFromVisibility(
+  visibility: VisibilityState,
+): string[] {
+  return Object.entries(visibility)
+    .filter(([, visible]) => visible === false)
+    .map(([columnId]) => columnId)
+    .sort();
+}
+
+export function visibilityFromHiddenColumns(
+  hiddenColumns: readonly string[] | null | undefined,
+): VisibilityState {
+  const visibility: VisibilityState = {};
+  for (const columnId of hiddenColumns ?? []) {
+    visibility[columnId] = false;
+  }
+  return visibility;
+}
 
 export function DataTable<TData>({
   columns,
@@ -50,6 +73,10 @@ export function DataTable<TData>({
   onPaginationChange: setControlledPagination,
   globalFilter: controlledGlobalFilter,
   onGlobalFilterChange: setControlledGlobalFilter,
+  columnVisibility: controlledColumnVisibility,
+  onColumnVisibilityChange: setControlledColumnVisibility,
+  density: controlledDensity,
+  onDensityChange: setControlledDensity,
   manualPagination = false,
   manualSorting = false,
   pageCount,
@@ -69,9 +96,11 @@ export function DataTable<TData>({
       pageSize: initialPageSize,
     },
   );
-  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
+  const [internalColumnVisibility, setInternalColumnVisibility] =
+    useState<VisibilityState>({});
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
-  const [density, setDensity] = useState<TableDensity>("compact");
+  const [internalDensity, setInternalDensity] =
+    useState<TableDensity>("compact");
   const [activeIndex, setActiveIndex] = useState<number>(-1);
 
   const tableRef = useRef<HTMLTableElement>(null);
@@ -83,6 +112,12 @@ export function DataTable<TData>({
   const onSortingChange = setControlledSorting ?? setInternalSorting;
   const activePagination = controlledPagination ?? internalPagination;
   const onPaginationChange = setControlledPagination ?? setInternalPagination;
+  const activeColumnVisibility =
+    controlledColumnVisibility ?? internalColumnVisibility;
+  const onColumnVisibilityChange: OnChangeFn<VisibilityState> =
+    setControlledColumnVisibility ?? setInternalColumnVisibility;
+  const activeDensity = controlledDensity ?? internalDensity;
+  const setDensity = setControlledDensity ?? setInternalDensity;
 
   // eslint-disable-next-line react-hooks/incompatible-library
   const table = useReactTable({
@@ -96,7 +131,7 @@ export function DataTable<TData>({
       sorting: activeSorting,
       pagination: activePagination,
       globalFilter: searchValue,
-      columnVisibility,
+      columnVisibility: activeColumnVisibility,
       rowSelection,
     },
     manualPagination,
@@ -107,7 +142,7 @@ export function DataTable<TData>({
     onSortingChange,
     onPaginationChange,
     onGlobalFilterChange: onSearchChange,
-    onColumnVisibilityChange: setColumnVisibility,
+    onColumnVisibilityChange,
     getCoreRowModel: getCoreRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
@@ -166,7 +201,7 @@ export function DataTable<TData>({
       : undefined;
 
   const densityPadding =
-    density === "compact" ? "py-2.5 px-4 text-xs" : "py-3.5 px-4 text-sm";
+    activeDensity === "compact" ? "py-2.5 px-4 text-xs" : "py-3.5 px-4 text-sm";
 
   // Column widths come from the column definitions, never from the content, so
   // the loading skeleton and the loaded rows share one layout and nothing
@@ -182,7 +217,7 @@ export function DataTable<TData>({
 
   const contextValue = {
     table,
-    density,
+    density: activeDensity,
     setDensity,
     searchValue,
     onSearchChange,

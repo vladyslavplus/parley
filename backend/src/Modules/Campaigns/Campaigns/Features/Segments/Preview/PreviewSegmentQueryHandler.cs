@@ -1,5 +1,8 @@
 using Mediator;
+using Microsoft.EntityFrameworkCore;
+using Parley.Campaigns.Contracts.Errors;
 using Parley.Campaigns.Features.Segments.Shared;
+using Parley.Campaigns.Persistence;
 using Parley.Campaigns.Shared;
 using Parley.Crm.Contracts.Audience;
 using Parley.SharedKernel.Results;
@@ -12,6 +15,7 @@ namespace Parley.Campaigns.Features.Segments.Preview;
 /// score filter before its scores exist is reported with its own code.
 /// </summary>
 public sealed class PreviewSegmentQueryHandler(
+    CampaignsDbContext dbContext,
     ICrmAudienceReader audienceReader,
     SegmentAudienceCompiler audienceCompiler,
     SegmentCustomFieldValidator customFieldValidator,
@@ -20,6 +24,24 @@ public sealed class PreviewSegmentQueryHandler(
 {
     public async ValueTask<Result<SegmentPreviewView>> Handle(PreviewSegmentQuery query, CancellationToken cancellationToken)
     {
+        IReadOnlyList<Guid>? manualMemberIds = null;
+        if (query.SegmentId is { } segmentId)
+        {
+            var live = await dbContext.Segments
+                .AsNoTracking()
+                .AnyAsync(segment => segment.Id == segmentId && segment.ArchivedAt == null, cancellationToken);
+            if (!live)
+            {
+                return Result<SegmentPreviewView>.Failure(Error.NotFound(CampaignsErrorCodes.SegmentNotFound));
+            }
+
+            manualMemberIds = await dbContext.SegmentMembers
+                .AsNoTracking()
+                .Where(member => member.SegmentId == segmentId)
+                .Select(member => member.ContactId)
+                .ToListAsync(cancellationToken);
+        }
+
         var definition = SegmentDefinitionRules.Normalize(query.Definition);
         if (await customFieldValidator.ValidateAsync(definition, allowArchived: true, cancellationToken) is { } customFieldError)
         {
@@ -30,7 +52,8 @@ public sealed class PreviewSegmentQueryHandler(
             definition,
             timeProvider.GetUtcNow().UtcDateTime,
             requireScoreAvailability: true,
-            cancellationToken);
+            cancellationToken,
+            manualMemberIds);
         if (compiled.Value is not { } filter)
         {
             return Result<SegmentPreviewView>.Failure(compiled.Error!);

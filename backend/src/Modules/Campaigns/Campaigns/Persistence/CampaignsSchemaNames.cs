@@ -9,6 +9,12 @@ public static class CampaignsSchemaNames
 
     public const string SegmentsTable = "segments";
 
+    public const string SegmentMembersTable = "segment_members";
+
+    public const string SegmentMemberPrimaryKey = "pk_segment_members";
+
+    public const string SegmentMemberContactIndex = "ix_segment_members_organization_id_contact_id";
+
     public const string CampaignsTable = "campaigns";
 
     public const string RecipientsTable = "recipients";

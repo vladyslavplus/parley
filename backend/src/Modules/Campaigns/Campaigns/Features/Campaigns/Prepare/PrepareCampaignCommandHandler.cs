@@ -98,7 +98,11 @@ public sealed class PrepareCampaignCommandHandler(
         }
 
         if (campaign.TargetingMode == CampaignTargetingModes.TopExpectedValue
-            && !await HasProfitableRecipientAsync(definition ?? new SegmentDefinition(), campaign.TargetingShareBps, cancellationToken))
+            && !await HasProfitableRecipientAsync(
+                definition ?? new SegmentDefinition(),
+                campaign.SegmentId,
+                campaign.TargetingShareBps,
+                cancellationToken))
         {
             return Result<CampaignView>.Failure(Error.Validation(CampaignsErrorCodes.CampaignNoProfitableRecipients));
         }
@@ -132,12 +136,23 @@ public sealed class PrepareCampaignCommandHandler(
     /// </summary>
     private async Task<bool> HasProfitableRecipientAsync(
         SegmentDefinition definition,
+        Guid? segmentId,
         int? targetingShareBps,
         CancellationToken cancellationToken)
     {
         if (targetingShareBps is not { } shareBps)
         {
             return false;
+        }
+
+        IReadOnlyList<Guid>? manualMemberIds = null;
+        if (segmentId is { } id)
+        {
+            manualMemberIds = await dbContext.SegmentMembers
+                .AsNoTracking()
+                .Where(member => member.SegmentId == id)
+                .Select(member => member.ContactId)
+                .ToListAsync(cancellationToken);
         }
 
         var upliftRunId = await scoreReader.ReadLatestScoringRunAsync(ScoreKinds.Uplift, cancellationToken);
@@ -156,7 +171,8 @@ public sealed class PrepareCampaignCommandHandler(
             rfmDay,
             clvRunId,
             upliftRunId,
-            cancellationToken);
+            cancellationToken,
+            manualMemberIds);
         var nonDndCount = 0;
         var positiveCount = 0;
         Guid? afterContactId = null;

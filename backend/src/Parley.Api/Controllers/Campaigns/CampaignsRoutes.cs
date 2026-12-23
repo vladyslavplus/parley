@@ -15,6 +15,10 @@ public static class CampaignsRoutes
 
     public const string SegmentPreview = "segments/preview";
 
+    public const string SegmentMembers = "segments/{id:guid}/members";
+
+    public const string SegmentMembersRemove = "segments/{id:guid}/members/remove";
+
     public const string Campaigns = "campaigns";
 
     public const string CampaignById = "campaigns/{id:guid}";

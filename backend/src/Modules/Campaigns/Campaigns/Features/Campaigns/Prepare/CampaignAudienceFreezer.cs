@@ -152,6 +152,7 @@ public sealed class CampaignAudienceFreezer(
             .ExecuteDeleteAsync(cancellationToken);
 
         var definition = await LoadDefinitionAsync(input.SegmentId, cancellationToken);
+        var manualMemberIds = await LoadManualMemberIdsAsync(input.SegmentId, cancellationToken);
         var locale = await dbContext.Templates
             .AsNoTracking()
             .Where(template => template.Id == input.TemplateId)
@@ -204,7 +205,8 @@ public sealed class CampaignAudienceFreezer(
             rfmDay,
             clvSegmentRunId,
             upliftSegmentRunId,
-            cancellationToken);
+            cancellationToken,
+            manualMemberIds);
 
         Guid? afterContactId = null;
         while (true)
@@ -354,6 +356,20 @@ public sealed class CampaignAudienceFreezer(
             .FirstOrDefaultAsync(cancellationToken)
             ?? throw new InvalidOperationException("The campaign segment no longer exists.");
         return SegmentDefinitionRules.Normalize(definition);
+    }
+
+    private async Task<IReadOnlyList<Guid>?> LoadManualMemberIdsAsync(Guid? segmentId, CancellationToken cancellationToken)
+    {
+        if (segmentId is not { } id)
+        {
+            return null;
+        }
+
+        return await dbContext.SegmentMembers
+            .AsNoTracking()
+            .Where(member => member.SegmentId == id)
+            .Select(member => member.ContactId)
+            .ToListAsync(cancellationToken);
     }
 
     /// <summary>Suppressions that apply to a batch: by contact id, or by normalized address.</summary>

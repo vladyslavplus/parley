@@ -12,5 +12,6 @@ namespace Parley.Campaigns.Features.Segments.Preview;
 /// marketing permission because the count covers the whole organization, as the campaign audience does.
 /// </summary>
 /// <param name="Definition">The typed filter tree to count.</param>
+/// <param name="SegmentId">Saved segment whose manual members join the preview; null previews the definition alone.</param>
 [RequiresPermission(Permissions.CampaignsManage)]
-public sealed record PreviewSegmentQuery(SegmentDefinition Definition) : IRequest<Result<SegmentPreviewView>>;
+public sealed record PreviewSegmentQuery(SegmentDefinition Definition, Guid? SegmentId = null) : IRequest<Result<SegmentPreviewView>>;

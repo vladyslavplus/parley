@@ -95,6 +95,29 @@ vi.mock("@/features/crm/hooks/use-crm-mutations", () => ({
     bulkAssignContactOwner: vi.fn(),
     bulkDeleteContacts: vi.fn(),
     restoreContact: vi.fn(),
+    bulkAttachContactTags: vi.fn(),
+    bulkDetachContactTags: vi.fn(),
+  }),
+}));
+
+vi.mock("@/features/campaigns/hooks/use-segment-members", () => ({
+  useSegmentMembers: () => ({
+    addSegmentMembers: vi.fn(),
+  }),
+}));
+
+vi.mock("@/features/crm/hooks/use-saved-views", () => ({
+  useSavedViews: () => ({
+    data: [],
+    isPending: false,
+    isFetching: false,
+    error: null,
+    refetch: vi.fn(),
+  }),
+  useSavedViewMutations: () => ({
+    create: vi.fn(),
+    update: vi.fn(),
+    remove: vi.fn(),
   }),
 }));
 

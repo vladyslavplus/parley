@@ -105,4 +105,9 @@ public static class CrmErrorCodes
     public const string ImportCancellationSign = "crm.import.cancellation_sign";
     public const string ImportLineCountInvalid = "crm.import.line_count_invalid";
     public const string ImportBooleanInvalid = "crm.import.boolean_invalid";
+    public const string SavedViewNotFound = "crm.saved_view.not_found";
+    public const string SavedViewNameTaken = "crm.saved_view.name_taken";
+    public const string SavedViewVersionConflict = "crm.saved_view.version_conflict";
+    public const string SavedViewLimitExceeded = "crm.saved_view.limit_exceeded";
+    public const string SavedViewShareNotPermitted = "crm.saved_view.share_not_permitted";
 }

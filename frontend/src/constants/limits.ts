@@ -61,6 +61,8 @@ export const LIMITS = {
   companyCountryMaxLength: 2,
   companyIndustryMaxLength: 100,
   crmLookupLimit: 100,
+  savedViewNameMaxLength: 100,
+  bulkTagsMaxCount: 50,
   companyPickerLimit: 20,
   contactPickerLimit: 20,
   tagColorCount: 5,

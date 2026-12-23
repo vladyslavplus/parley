@@ -15,6 +15,8 @@ public static class CampaignsErrorCodes
     public const string TemplateRenderFailed = "campaigns.template.render_failed";
     public const string TemplateVersionConflict = "campaigns.template.version_conflict";
     public const string SegmentNotFound = "campaigns.segment.not_found";
+    public const string SegmentContactNotFound = "campaigns.segment.contact_not_found";
+    public const string SegmentMembersLimitExceeded = "campaigns.segment.members_limit_exceeded";
     public const string SegmentRfmNotAvailable = "campaigns.segment.rfm_not_available";
     public const string SegmentClvNotAvailable = "campaigns.segment.clv_not_available";
     public const string SegmentUpliftNotAvailable = "campaigns.segment.uplift_not_available";

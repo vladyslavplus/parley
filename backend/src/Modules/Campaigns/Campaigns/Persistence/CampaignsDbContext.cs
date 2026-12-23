@@ -29,6 +29,8 @@ public sealed class CampaignsDbContext(DbContextOptions<CampaignsDbContext> opti
 
     public DbSet<Segment> Segments => Set<Segment>();
 
+    public DbSet<SegmentMember> SegmentMembers => Set<SegmentMember>();
+
     public DbSet<Campaign> Campaigns => Set<Campaign>();
 
     public DbSet<Recipient> Recipients => Set<Recipient>();
@@ -57,5 +59,6 @@ public sealed class CampaignsDbContext(DbContextOptions<CampaignsDbContext> opti
         builder.ApplyConfigurationsFromAssembly(typeof(CampaignsDbContext).Assembly);
         // AttributionRefreshRequest is not a tenant row by base type, so its organization filter is declared here.
         builder.Entity<AttributionRefreshRequest>().HasQueryFilter(request => request.OrganizationId == TenantContext.OrganizationId);
+        builder.Entity<SegmentMember>().HasQueryFilter(member => member.OrganizationId == TenantContext.OrganizationId);
     }
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
 
 import { DataTableSearchFilterBar } from "@/components/data-table/data-table-search-filter-bar";
 import {
@@ -24,6 +25,7 @@ interface Props {
   onStatusChange: (status: DealStatusFilter) => void;
   hasActiveFilters: boolean;
   onClearFilters: () => void;
+  actions?: ReactNode;
 }
 
 export function DealsToolbar({
@@ -37,6 +39,7 @@ export function DealsToolbar({
   onStatusChange,
   hasActiveFilters,
   onClearFilters,
+  actions,
 }: Props) {
   const t = useTranslations("crm.deals.toolbar");
 
@@ -65,6 +68,7 @@ export function DealsToolbar({
       filters={[ownerDimension, companyDimension]}
       hasActiveFilters={hasActiveFilters}
       onResetFilters={onClearFilters}
+      actions={actions}
     >
       <SegmentedControl
         value={status}

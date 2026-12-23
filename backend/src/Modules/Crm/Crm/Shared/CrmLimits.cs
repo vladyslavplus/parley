@@ -101,6 +101,20 @@ public static class CrmLimits
 
     public const int BulkMaximumCount = 200;
 
+    public const int BulkTagsMaximumCount = 50;
+
+    public const int SavedViewNameMaximumLength = 100;
+
+    public const int SavedViewTableKeyMaximumLength = 32;
+
+    public const int SavedViewsPerUserTableMaximum = 50;
+
+    public const int SavedViewHiddenColumnsMaximum = 30;
+
+    public const int SavedViewFilterValueMaximumLength = 128;
+
+    public const int SavedViewColumnKeyMaximumLength = 64;
+
     /// <summary>Owners returned by a lookup when the request gives no limit.</summary>
     public const int OwnerLookupDefaultLimit = 20;
 

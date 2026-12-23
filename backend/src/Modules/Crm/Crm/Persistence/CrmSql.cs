@@ -59,6 +59,10 @@ public static class CrmSql
 
     public const string DealContactStageFilter = "\"deleted_at\" IS NULL AND \"contact_id\" IS NOT NULL";
 
+    public const string SavedTableViewPrivateFilter = "\"is_shared\" = false";
+
+    public const string SavedTableViewSharedFilter = "\"is_shared\" = true";
+
     public static string TagColorCheck { get; } =
         $"\"color_index\" BETWEEN {CrmLimits.TagColorMinimumIndex} AND {CrmLimits.TagColorMaximumIndex}";
 }

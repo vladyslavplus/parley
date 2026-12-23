@@ -10,6 +10,8 @@ export const ERROR_CODES = {
   campaignNotFound: "campaigns.campaign.not_found",
   testSendRateLimited: "campaigns.test_send.rate_limited",
   contactsSegmentTooLarge: "crm.contacts.segment_too_large",
+  savedViewVersionConflict: "crm.saved_view.version_conflict",
+  savedViewNotFound: "crm.saved_view.not_found",
   notificationsPreferencesVersionConflict:
     "notifications.preferences.version_conflict",
   mlSettingsVersionConflict: "insights.ml_settings.version_conflict",

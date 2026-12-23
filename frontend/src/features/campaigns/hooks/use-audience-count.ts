@@ -28,7 +28,7 @@ export function useAudienceCount(segmentId: string | null) {
   const definition = segmentId
     ? (segment.data?.definition ?? null)
     : EVERYONE_DEFINITION;
-  const counted = useSegmentCount(definition ?? EVERYONE_DEFINITION);
+  const counted = useSegmentCount(definition ?? EVERYONE_DEFINITION, segmentId);
   return {
     count: definition ? counted.count : null,
     error: segment.error ?? counted.error,
